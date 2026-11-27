@@ -9,6 +9,8 @@ const config = {
   organizationName: 'thpoiani',
   projectName: 'dio-reference-architecture',
 
+  onBrokenLinks: 'throw',
+
   i18n: {
     defaultLocale: 'pt-BR',
     locales: ['pt-BR'],
@@ -25,6 +27,9 @@ const config = {
 
   markdown: {
     mermaid: true,
+    hooks: {
+      onBrokenMarkdownLinks: 'throw',
+    },
   },
 
   presets: [

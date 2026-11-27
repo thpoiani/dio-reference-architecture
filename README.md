@@ -27,9 +27,11 @@ Datas previstas no artefato de referência, ainda a confirmar:
 
 ```bash
 cd website
-npm install
+npm ci
 npm start
 ```
+
+Use Node.js 24, a mesma versão fixada no workflow de CI.
 
 Para verificar o build exatamente como será conferido depois:
 

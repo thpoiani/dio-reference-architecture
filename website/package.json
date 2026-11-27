@@ -6,7 +6,7 @@
     "start": "docusaurus start",
     "build": "docusaurus build",
     "serve": "docusaurus serve",
-    "test": "node scripts/verify-build.mjs"
+    "test": "node scripts/verify-build.mjs && node scripts/verify-ci.mjs"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",

@@ -1,54 +1,38 @@
-import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { createVerifier } from './verify-helpers.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const build = path.join(root, 'build');
-const failures = [];
+const website = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const verifier = createVerifier();
 
-async function readBuiltPage(file) {
-  try {
-    return await readFile(path.join(build, file), 'utf8');
-  } catch {
-    failures.push(`página ausente no build: ${file}`);
-    return '';
-  }
-}
-
-const abertura = await readBuiltPage('index.html');
-const slides = await readBuiltPage(path.join('slides', 'index.html'));
+const abertura = await verifier.read(path.join(website, 'build', 'index.html'), website);
+const slides = await verifier.read(
+  path.join(website, 'build', 'slides', 'index.html'),
+  website,
+);
 
 const expectedContent = [
-  ['idioma pt-BR no HTML', 'lang="pt-BR"'],
+  [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
   [
-    'título completo da série',
+    abertura,
+    'título completo da série na abertura',
     'Arquitetura Evolutiva e System Design na Prática: Como projetar, proteger e observar uma plataforma SaaS com arquitetura agnóstica e Inteligência Artificial',
   ],
-  ['resumo de 30 segundos', 'Em 30 segundos'],
-  ['fundamento recolhível', '<details'],
-  ['topologia alvo em notação C4', 'C4 Context'],
-  ['referência DIO', 'dio.me'],
-  ['referência AWS Well-Architected', 'Well-Architected'],
-  ['referência CNCF', 'landscape.cncf.io'],
-  ['referência Martin Fowler', 'martinfowler.com'],
-  ['referência Mark Richards', 'developertoarchitect.com'],
+  [abertura, 'resumo de 30 segundos na abertura', 'Em 30 segundos'],
+  [abertura, 'fundamento recolhível na abertura', '<details'],
+  [abertura, 'topologia alvo em notação C4 na abertura', 'C4 Context'],
+  [abertura, 'referência DIO na abertura', 'dio.me'],
+  [abertura, 'referência AWS Well-Architected na abertura', 'Well-Architected'],
+  [abertura, 'referência CNCF na abertura', 'landscape.cncf.io'],
+  [abertura, 'referência Martin Fowler na abertura', 'martinfowler.com'],
+  [abertura, 'referência Mark Richards na abertura', 'developertoarchitect.com'],
+  [slides, 'página de slides', 'Slides'],
 ];
 
-for (const [label, needle] of expectedContent) {
-  if (!abertura.includes(needle)) {
-    failures.push(`${label} ausente na abertura: ${needle}`);
-  }
+for (const [source, label, needle] of expectedContent) {
+  verifier.expect(source, label, needle);
 }
 
-if (slides && !slides.includes('Slides')) {
-  failures.push('página de slides sem conteúdo');
-}
-
-if (failures.length > 0) {
-  console.error(failures.map((failure) => `- ${failure}`).join('\n'));
-  process.exit(1);
-}
-
-console.log(
+verifier.finish(
   'Build verificado: abertura com título, camadas de leitura, topologia C4, referências e caminho dos slides presentes.',
 );
