@@ -6,9 +6,13 @@
 
 **Status:** ready-for-agent
 
-- [ ] O glossário contém os termos centrais dos três domínios derivados das especificações e dos ADRs
-- [ ] Cada termo tem uma definição curta em português e indica o domínio ao qual pertence
-- [ ] Pedido, evento, comando, produto, categoria e pagamento têm significados distintos e não se sobrepõem
-- [ ] Termos que dependem de implementação ainda não realizada não aparecem como se fossem decisão tomada
-- [ ] O glossário está publicado no site e linkado a partir da página de abertura, com o build verificado
-- [ ] Nenhum código de serviço, contrato ou infraestrutura é criado neste ticket
+- [x] O glossário contém os termos centrais dos três domínios derivados das especificações e dos ADRs
+- [x] Cada termo tem uma definição curta em português e indica o domínio ao qual pertence
+- [x] Pedido, evento, comando, produto, categoria e pagamento têm significados distintos e não se sobrepõem
+- [x] Termos que dependem de implementação ainda não realizada não aparecem como se fossem decisão tomada
+- [x] O glossário está publicado no site e linkado a partir da página de abertura, com o build verificado
+- [x] Nenhum código de serviço, contrato ou infraestrutura é criado neste ticket
+
+## Comments
+
+- 2026-11-27: implementado no commit `f9d7be9`. O glossário canônico está em `GLOSSARY.md` na raiz, com o conteúdo em `docs/glossary/GLOSSARY.md` e publicação em `/glossario` por terceira instância de docs do site; a separação de diretórios evita o loader MDX duplo que a configuração apontando para a raiz causava. Revisão nos eixos Standards e Spec aplicada antes do commit. O verificador cobre 21 termos com domínio e definição, os estados e eventos nomeados nas especificações e nos ADRs, as distinções entre pedido, produto, categoria, pagamento, evento e comando, a origem nas três especificações e nos quatro ADRs, a ausência de estruturas de implementação e o link da abertura. `npm run build` e `npm test` verdes. Nenhum código de serviço, contrato ou infraestrutura foi criado.
