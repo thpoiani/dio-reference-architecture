@@ -1,0 +1,81 @@
+---
+title: Contexto da plataforma
+description: Por que esta plataforma SaaS de referência existe e como o curso usa a evolução da arquitetura como conteúdo.
+---
+
+# Contexto da plataforma
+
+<p className="dio-kicker">Produto de referência · antes das decisões técnicas</p>
+
+## Em 30 segundos
+
+Esta série usa um produto SaaS de referência como laboratório de **Arquitetura Evolutiva, System Design, Arquitetura de Referência, Observabilidade e SRE**. O laboratório cresce em público, uma decisão por vez, e a evolução é o conteúdo. A arquitetura é agnóstica em relação a nuvem e fornecedores; Inteligência Artificial entra como tema de observabilidade e operação, sem implementação nesta etapa.
+
+[Voltar à abertura](/)
+
+## Por que estudar um produto em evolução
+
+<details className="fundamento">
+<summary>O que o material de arquitetura costuma omitir?</summary>
+
+O desenho final chega pronto, mas o caminho até ele não. É nesse caminho que a arquitetura acontece, e é o que este curso reconstrói.
+
+Aqui o rastro é o material de estudo. Um leitor sem contexto consegue apontar para uma etapa, entender a necessidade que a originou e comparar com a etapa seguinte. O diagrama final é consequência desse caminho, não o ponto de partida.
+
+</details>
+
+<details className="fundamento">
+<summary>O que significa evoluir em vez de entregar pronto?</summary>
+
+Significa publicar o estado atual com o que ele já sabe e com o que ainda não foi decidido. Uma tag não adianta conclusões futuras: o aluno vê apenas o que faz sentido naquele estágio. Quando uma decisão nova entra, ela vem acompanhada do motivo e do registro que a antecede.
+
+</details>
+
+## Os cinco temas do curso
+
+| Tema | O que traz para o laboratório |
+| --- | --- |
+| Arquitetura Evolutiva | Acompanhar mudanças de desenho ao longo do tempo, sem apagar o caminho percorrido. |
+| System Design | Relacionar componentes, responsabilidades e formas de colaboração. |
+| Arquitetura de Referência | Descrever uma estrutura reutilizável que sirva de ponto de comparação, não de receita engessada. |
+| Observabilidade | Fazer o comportamento do sistema ser compreensível a partir de sinais, sem depender de adivinhação. |
+| SRE | Traduzir confiabilidade em objetivos, sinais e decisões de operação. |
+
+<details className="fundamento">
+<summary>Como esses temas aparecem ao longo da série?</summary>
+
+Cada Live aprofunda uma parte do mesmo laboratório: a borda e a rede, os dados e a comunicação entre componentes, e a observabilidade com apoio de Inteligência Artificial. Os temas se sobrepõem de propósito: uma decisão de fronteira afeta operação, e uma decisão de comunicação afeta o que é possível observar.
+
+</details>
+
+## Agnosticidade é decisão de produto
+
+A plataforma é agnóstica em relação a nuvem e fornecedores para que a lição não fique presa a um produto específico. Isso é uma decisão de produto: queremos que o raciocínio sobre fronteiras, colaboração e operação seja reconhecível em qualquer organização, independentemente dos serviços que ela usa.
+
+<details className="fundamento">
+<summary>Agnóstico não significa sem tecnologia?</summary>
+
+Significa que a tecnologia entra quando a decisão entra, e entra com motivo. Nenhuma linguagem, banco, framework, contrato ou infraestrutura é escolhido neste documento. Quando uma escolha aparecer, ela virá depois da necessidade de produto que a justifica — e será registrada para comparação.
+
+</details>
+
+## Inteligência Artificial na observabilidade e na operação
+
+Inteligência Artificial faz parte da conversa sobre operação: um agente pode ajudar a reunir sinais, resumir um rastro e propor uma investigação. A decisão final continua com a pessoa que opera o sistema.
+
+Isto é um tema da série, não um compromisso de entrega nesta etapa: nenhum agente é implementado nesta etapa. A implementação, se existir, virá depois de registrada como decisão explícita.
+
+<details className="fundamento">
+<summary>Por que falar de IA antes de implementá-la?</summary>
+
+Porque operar com IA muda a pergunta. Não é “qual ferramenta usar?”, e sim “que informação o agente recebe, o que ele pode concluir e quem responde pela correção?”. Colocar a pergunta no documento de produto evita que a ferramenta apareça como solução antes do problema.
+
+</details>
+
+## Aprofundamento
+
+- [DIO](https://www.dio.me/) — onde a série acontece.
+- [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para pilares discutidos ao longo da série.
+- [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.
+- [Martin Fowler](https://martinfowler.com/) — artigos sobre decisões de arquitetura e design evolutivo.
+- [Mark Richards](https://www.developertoarchitect.com/) — material sobre padrões de arquitetura de software.
