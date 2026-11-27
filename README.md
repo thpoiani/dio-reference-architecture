@@ -6,11 +6,11 @@ Plataforma de referência de uma série sobre Arquitetura Evolutiva, System Desi
 
 Em vez de entregar um sistema pronto e esconder o caminho até ele, a plataforma é construída em público, uma decisão por vez. Cada virada vira um registro que pode ser lido, discutido e comparado com a versão anterior. O material completo fica em um único site.
 
-A plataforma é construída em público, uma decisão por vez. Nesta tag, o repositório traz apenas a estrutura do material e o site; as decisões sobre a plataforma aparecem nas etapas seguintes.
+A plataforma é construída em público, uma decisão por vez. Nesta etapa, o repositório traz o material do curso e o primeiro serviço executável: o catálogo.
 
-## Estado nesta tag
+## Estado nesta etapa
 
-Nesta primeira tag existem apenas a estrutura do repositório e o site. Ainda não há serviços, contratos, bancos, migrações, Compose ou rede implementados. As decisões e a implementação entram nas etapas seguintes, uma por vez, na ordem em que são tomadas.
+Existem o site e o laboratório do catálogo: Neo4j, migração e seed com Liquibase, e consulta REST de Produtos e Produtos relacionados. Ainda não há serviço de pedidos, serviço de pagamentos, mensageria ou contratos gRPC implementados. Cada nova capa entra em uma etapa seguinte, na ordem em que as decisões são tomadas.
 
 ## Encontros
 
@@ -40,9 +40,32 @@ npm run build
 npm test
 ```
 
+## Rodando o laboratório do catálogo
+
+Requer Docker Compose 2.20.3 ou superior.
+
+```bash
+docker compose up --build -d
+docker compose wait verificacao
+docker compose logs verificacao
+```
+
+O Compose sobe o Neo4j com a extensão do Liquibase instalada, aplica a migração e o seed como serviços one-shot executados duas vezes, inicia o serviço de catálogo e executa a verificação somente pela borda REST. A verificação confere o Produto semeado, o Produto relacionado e a repetição da migração e do seed sem duplicação.
+
+Para consultar manualmente:
+
+```bash
+curl http://localhost:3000/produtos/prod-01
+```
+
+Para descartar volume e containers e recomeçar do zero: `docker compose down -v`.
+
 ## Estrutura
 
 - `website/` — site Docusaurus com a abertura, a agenda e o caminho reservado dos slides.
+- `compose.yaml` — ponto de entrada do laboratório; inclui as composições de plataforma e de serviço.
+- `platform/` — Neo4j, migração, seed e verificação one-shot.
+- `services/catalogo/` — serviço NestJS, domínio e borda REST do catálogo.
 - `.scratch/plataforma/` — especificações e tickets da evolução, em ordem numérica.
 - `docs/agents/` — convenções de trabalho do repositório.
 

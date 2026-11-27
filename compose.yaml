@@ -1,0 +1,7 @@
+name: dio-reference-architecture
+
+# O arquivo raiz apenas compõe responsabilidades. Cada arquivo incluído
+# resolve seus próprios caminhos relativos ao seu diretório.
+include:
+  - path: platform/compose.yaml
+  - path: services/catalogo/compose.yaml

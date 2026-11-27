@@ -1,5 +1,6 @@
 # Node / Docusaurus
 node_modules/
+dist/
 website/node_modules/
 website/build/
 website/.docusaurus/

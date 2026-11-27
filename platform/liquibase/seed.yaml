@@ -1,0 +1,28 @@
+databaseChangeLog:
+  # MERGE mantém o seed repetível mesmo quando o histórico do Liquibase é descartado.
+  - changeSet:
+      id: 001-categorias
+      author: dio
+      runAlways: true
+      changes:
+        - cypher: "MERGE (c:Categoria {id: 'cat-papelaria'}) SET c.nome = 'Papelaria'"
+  - changeSet:
+      id: 002-produtos
+      author: dio
+      runAlways: true
+      changes:
+        - cypher: "MERGE (p:Produto {id: 'prod-01'}) SET p.nome = 'Caderno A5', p.disponivel = true"
+        - cypher: "MERGE (p:Produto {id: 'prod-02'}) SET p.nome = 'Caneta azul', p.disponivel = true"
+  - changeSet:
+      id: 003-categorias-dos-produtos
+      author: dio
+      runAlways: true
+      changes:
+        - cypher: "MATCH (p:Produto {id: 'prod-01'}), (c:Categoria {id: 'cat-papelaria'}) MERGE (p)-[:PERTENCE_A]->(c)"
+        - cypher: "MATCH (p:Produto {id: 'prod-02'}), (c:Categoria {id: 'cat-papelaria'}) MERGE (p)-[:PERTENCE_A]->(c)"
+  - changeSet:
+      id: 004-produtos-relacionados
+      author: dio
+      runAlways: true
+      changes:
+        - cypher: "MATCH (origem:Produto {id: 'prod-01'}), (destino:Produto {id: 'prod-02'}) MERGE (origem)-[:RELACIONADO_A]->(destino)"

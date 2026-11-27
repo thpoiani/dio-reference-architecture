@@ -1,0 +1,90 @@
+x-liquibase-env: &liquibase-env
+  LIQUIBASE_COMMAND_URL: jdbc:neo4j:bolt://neo4j:7687
+  LIQUIBASE_COMMAND_USERNAME: neo4j
+  LIQUIBASE_COMMAND_PASSWORD: neo4j-lab
+
+x-liquibase: &liquibase
+  build:
+    context: ./liquibase
+    dockerfile: Dockerfile
+    target: liquibase
+  image: dio-liquibase:local
+  volumes:
+    - ./liquibase:/liquibase/changelog:ro
+
+services:
+  neo4j:
+    build:
+      context: ./liquibase
+      dockerfile: Dockerfile
+      target: neo4j
+    image: dio-neo4j:local
+    environment:
+      NEO4J_AUTH: neo4j/neo4j-lab
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -a bolt://localhost:7687 -u neo4j -p neo4j-lab 'RETURN 1' > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  migracao:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command: [update]
+    depends_on:
+      neo4j:
+        condition: service_healthy
+
+  migracao-repeticao:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command: [update]
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+
+  seed:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: seed.yaml
+    command: [update]
+    depends_on:
+      migracao-repeticao:
+        condition: service_completed_successfully
+
+  seed-repeticao:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: seed.yaml
+    command: [update]
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+  verificacao:
+    build:
+      context: ./verify
+    image: dio-verificacao:local
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      seed-repeticao:
+        condition: service_completed_successfully
+
+volumes:
+  neo4j-data:

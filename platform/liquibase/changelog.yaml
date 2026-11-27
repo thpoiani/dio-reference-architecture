@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-identificador-unico-do-produto
+      author: dio
+      changes:
+        - cypher: "CREATE CONSTRAINT produto_id IF NOT EXISTS FOR (p:Produto) REQUIRE p.id IS UNIQUE"
+  - changeSet:
+      id: 002-identificador-unico-da-categoria
+      author: dio
+      changes:
+        - cypher: "CREATE CONSTRAINT categoria_id IF NOT EXISTS FOR (c:Categoria) REQUIRE c.id IS UNIQUE"
