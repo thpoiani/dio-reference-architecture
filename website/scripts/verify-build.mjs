@@ -26,6 +26,10 @@ const catalogo = await verifier.read(
   path.join(website, 'build', 'especificacoes', 'catalogo', 'index.html'),
   website,
 );
+const pedidos = await verifier.read(
+  path.join(website, 'build', 'especificacoes', 'pedidos', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -256,6 +260,106 @@ const expectedContent = [
     'nenhuma decisão técnica registrada',
     'Nenhuma linguagem, banco ou framework é decidido aqui',
   ],
+  [
+    componentes,
+    'link da necessidade dos componentes para a especificação de pedidos',
+    'href="/dio-reference-architecture/especificacoes/pedidos"',
+  ],
+  [
+    pedidos,
+    'especificação de produto de pedidos',
+    'Especificação de produto — pedidos',
+  ],
+  [
+    pedidos,
+    'pedidos como contexto delimitado com linguagem própria',
+    'Pedidos é um contexto delimitado, com linguagem própria',
+  ],
+  [
+    pedidos,
+    'responsabilidade de negócio de pedidos',
+    'Pedidos coordena o ciclo de vida do pedido',
+  ],
+  [
+    pedidos,
+    'primeira exclusão da responsabilidade',
+    'Fora da responsabilidade ficam o conhecimento de produtos',
+  ],
+  [
+    pedidos,
+    'segunda exclusão da responsabilidade',
+    'e a reconciliação do resultado do provedor',
+  ],
+  [
+    pedidos,
+    'ciclo de vida como informação possuída',
+    '<td>Ciclo de vida do pedido</td><td>O caminho que a intenção de compra percorre',
+  ],
+  [
+    pedidos,
+    'estados exigidos pelo produto',
+    'Os estados que o produto precisa reconhecer são',
+  ],
+  [
+    pedidos,
+    'estados pertencentes ao produto',
+    'O produto reconhece esses estados',
+  ],
+  [
+    pedidos,
+    'estado criado',
+    '<strong>Criado</strong>, quando a intenção é registrada',
+  ],
+  [
+    pedidos,
+    'estado validado',
+    '<strong>Validado</strong>, quando o catálogo confirma o que foi pedido',
+  ],
+  [
+    pedidos,
+    'estado concluído',
+    '<strong>Concluído</strong>, quando o ciclo termina',
+  ],
+  [
+    pedidos,
+    'estado cancelado',
+    '<strong>Cancelado</strong>, quando a intenção deixa de seguir',
+  ],
+  [
+    pedidos,
+    'contrato REST de criação como obrigação do domínio',
+    '<strong>Criação de pedido (REST):</strong> o domínio deve permitir registrar a intenção de compra',
+  ],
+  [
+    pedidos,
+    'contrato REST de consulta como obrigação do domínio',
+    '<strong>Consulta de pedido (REST):</strong> o domínio deve permitir acompanhar o ciclo de vida do pedido',
+  ],
+  [
+    pedidos,
+    'validação síncrona no catálogo',
+    'o pedido precisa confirmar no catálogo que o que foi pedido existe e está disponível',
+  ],
+  [
+    pedidos,
+    'contextos distintos na validação',
+    'Catálogo e pedidos são contextos distintos, com linguagem e dados próprios',
+  ],
+  [
+    pedidos,
+    'evento de pedido criado exigido pelo produto',
+    'O produto precisa que o registro da intenção seja anunciado',
+  ],
+  [
+    pedidos,
+    'pedido criado no Kafka como comunicação assíncrona',
+    '<strong>pedido criado</strong> no Kafka como comunicação assíncrona',
+  ],
+  [
+    pedidos,
+    'nenhuma decisão técnica registrada',
+    'Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -272,5 +376,5 @@ for (const page of [componentes, adr]) {
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADR-0001, especificação do catálogo, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADR-0001, especificações de catálogo e pedidos, referências e slides presentes.',
 );
