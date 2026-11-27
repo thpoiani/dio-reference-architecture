@@ -50,7 +50,7 @@ Um fato que já aconteceu no catálogo. Quem precisar reagir a ele decide o que 
 
 ## O que não é decidido aqui
 
-Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no ADR-0002.
+Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0002](/adr/0002).
 
 <details className="fundamento">
 <summary>Então o Kafka é uma decisão técnica?</summary>

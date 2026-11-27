@@ -34,6 +34,10 @@ const pagamentos = await verifier.read(
   path.join(website, 'build', 'especificacoes', 'pagamentos', 'index.html'),
   website,
 );
+const adrCatalogo = await verifier.read(
+  path.join(website, 'build', 'adr', '0002', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -429,6 +433,100 @@ const expectedContent = [
     'nenhuma decisão técnica registrada',
     'Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado',
   ],
+  [
+    catalogo,
+    'link da especificação do catálogo para o ADR-0002',
+    'href="/dio-reference-architecture/adr/0002"',
+  ],
+  [adrCatalogo, 'ADR-0002 publicado', 'ADR-0002'],
+  [
+    adrCatalogo,
+    'título das decisões técnicas do catálogo',
+    'Decisões técnicas do catálogo',
+  ],
+  [
+    adrCatalogo,
+    'origem na especificação de produto',
+    'href="/dio-reference-architecture/especificacoes/catalogo">especificação de produto do catálogo',
+  ],
+  [adrCatalogo, 'Node.js com NestJS', 'Node.js com NestJS'],
+  [
+    adrCatalogo,
+    'Neo4j como resposta ao relacionamento',
+    'persiste em Neo4j',
+  ],
+  [
+    adrCatalogo,
+    'motivo de Node.js com NestJS',
+    'sem exigir a mesma linguagem dos outros domínios',
+  ],
+  [
+    adrCatalogo,
+    'justificativa do grafo',
+    'o grafo mantém o relacionamento como parte do modelo',
+  ],
+  [
+    adrCatalogo,
+    'REST como decisão de consulta',
+    'consulta de produtos é exposta em REST',
+  ],
+  [
+    adrCatalogo,
+    'gRPC como decisão de validação',
+    'validação para pedidos é exposta em gRPC como chamada unária de validação',
+  ],
+  [
+    adrCatalogo,
+    'Kafka como decisão de eventos',
+    'eventos de produto são publicados no Kafka',
+  ],
+  [adrCatalogo, 'JSON como formato base', 'JSON como formato base'],
+  [
+    adrCatalogo,
+    'Avro como discussão futura',
+    'Avro com registro de schemas fica como discussão futura',
+  ],
+  [adrCatalogo, 'alternativa de banco relacional', 'Banco relacional'],
+  [
+    adrCatalogo,
+    'motivo da rejeição do banco relacional',
+    'não adotado porque as consultas de relacionamento',
+  ],
+  [
+    adrCatalogo,
+    'alternativa de formato de evento com motivo',
+    '<strong>Outro formato de evento:</strong> Avro com registro de schemas não foi adotado agora porque o laboratório prioriza legibilidade e baixo atrito',
+  ],
+  [
+    adrCatalogo,
+    'Liquibase como mecanismo único de migração',
+    'Liquibase é o mecanismo único de migração',
+  ],
+  [
+    adrCatalogo,
+    'extensão Neo4j mantida pela comunidade',
+    'extensão mantida pela comunidade',
+  ],
+  [
+    adrCatalogo,
+    'imagem com a extensão instalada',
+    'a imagem do banco precisa incluir essa extensão',
+  ],
+  [
+    adrCatalogo,
+    'padrão de domínio adotado',
+    'Domain-Driven Design tático',
+  ],
+  [
+    adrCatalogo,
+    'sem biblioteca de domínio compartilhada',
+    'sem biblioteca de domínio compartilhada',
+  ],
+  [
+    adrCatalogo,
+    'nenhum artefato criado',
+    'Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -450,6 +548,11 @@ for (const page of [catalogo, pedidos, pagamentos]) {
   }
 }
 
+// O ADR do catálogo não antecipa as decisões de pedidos e pagamentos.
+for (const forbidden of ['MySQL', 'Spring Boot', 'FastAPI', 'webhook']) {
+  verifier.forbid(adrCatalogo, 'nenhuma decisão de outro domínio antecipada', forbidden);
+}
+
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADR-0001, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADRs 0001 e 0002, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
 );
