@@ -30,6 +30,10 @@ const pedidos = await verifier.read(
   path.join(website, 'build', 'especificacoes', 'pedidos', 'index.html'),
   website,
 );
+const pagamentos = await verifier.read(
+  path.join(website, 'build', 'especificacoes', 'pagamentos', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -360,6 +364,71 @@ const expectedContent = [
     'nenhuma decisão técnica registrada',
     'Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado',
   ],
+  [
+    componentes,
+    'link da necessidade dos componentes para a especificação de pagamentos',
+    'href="/dio-reference-architecture/especificacoes/pagamentos"',
+  ],
+  [
+    pagamentos,
+    'especificação de produto de pagamentos',
+    'Especificação de produto — pagamentos',
+  ],
+  [
+    pagamentos,
+    'pagamentos como contexto delimitado com linguagem própria',
+    'Pagamentos é um contexto delimitado, com linguagem própria',
+  ],
+  [
+    pagamentos,
+    'responsabilidade de negócio de pagamentos',
+    'Pagamentos reconcilia o resultado do provedor',
+  ],
+  [
+    pagamentos,
+    'exclusões da responsabilidade',
+    'Fora da responsabilidade ficam a decisão sobre a validade do pedido e o conhecimento do que a empresa oferece',
+  ],
+  [
+    pagamentos,
+    'resultado do provedor como informação recebida',
+    '<td>Resultado do provedor</td><td>A confirmação ou falha da cobrança',
+  ],
+  [
+    pagamentos,
+    'webhook como ponto de entrada exigido pelo produto',
+    'O produto exige um webhook do provedor como ponto de entrada',
+  ],
+  [
+    pagamentos,
+    'resultado recebido pelo webhook',
+    'É por esse ponto que o resultado da cobrança chega ao domínio',
+  ],
+  [
+    pagamentos,
+    'eventos de pagamento publicados pelo domínio',
+    'O domínio publica <strong>Pagamento aprovado</strong> quando a cobrança é confirmada e <strong>Pagamento falhado</strong> quando a cobrança falha',
+  ],
+  [
+    pagamentos,
+    'eventos como forma de tornar o resultado visível',
+    'É por esses eventos que o resultado da cobrança fica visível ao resto da plataforma',
+  ],
+  [
+    pagamentos,
+    'contratos expostos pelo domínio',
+    'São esses os contratos que o domínio expõe',
+  ],
+  [
+    pagamentos,
+    'limite didático de escopo',
+    'Regras financeiras complexas ficam fora de escopo por decisão didática',
+  ],
+  [
+    pagamentos,
+    'nenhuma decisão técnica registrada',
+    'Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -367,14 +436,20 @@ for (const [source, label, needle] of expectedContent) {
 }
 
 // Guarda contra o vazamento das escolhas já previstas na topologia alvo.
-// A especificação do catálogo não entra aqui: o Kafka é exigência de produto
-// nela, e os demais nomes de stack pertencem ao ADR-0002, ainda não escrito.
 for (const page of [componentes, adr]) {
   for (const forbidden of ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL', 'Kafka']) {
     verifier.forbid(page, 'nenhuma escolha técnica de domínio antecipada', forbidden);
   }
 }
 
+// Nas especificações de produto, o Kafka é comunicação assíncrona exigida
+// pelo produto; os demais nomes só viram decisão nos ADRs de domínio.
+for (const page of [catalogo, pedidos, pagamentos]) {
+  for (const forbidden of ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL']) {
+    verifier.forbid(page, 'nenhuma escolha técnica antecipada na especificação', forbidden);
+  }
+}
+
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADR-0001, especificações de catálogo e pedidos, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADR-0001, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
 );
