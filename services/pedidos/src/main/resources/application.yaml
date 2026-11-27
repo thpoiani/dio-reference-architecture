@@ -11,3 +11,7 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://mysql:3306/pedidos}
     username: ${SPRING_DATASOURCE_USERNAME:pedidos}
     password: ${SPRING_DATASOURCE_PASSWORD:pedidos-lab}
+
+catalogo:
+  grpc:
+    target: ${CATALOGO_GRPC_TARGET:catalogo:50051}

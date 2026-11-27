@@ -2,9 +2,12 @@ package io.dio.pedidos.infra.http;
 
 import io.dio.pedidos.api.dtos.inputs.ConsultarPedidoInput;
 import io.dio.pedidos.api.dtos.inputs.CriarPedidoInput;
+import io.dio.pedidos.api.dtos.inputs.ValidarPedidoInput;
 import io.dio.pedidos.api.usecases.ConsultarPedido;
 import io.dio.pedidos.api.usecases.CriarPedido;
 import io.dio.pedidos.api.usecases.PedidoNaoEncontrado;
+import io.dio.pedidos.api.usecases.ValidacaoIndisponivel;
+import io.dio.pedidos.api.usecases.ValidarPedido;
 import io.dio.pedidos.infra.http.dto.requests.CriarPedidoRequest;
 import io.dio.pedidos.infra.http.mappers.PedidoHttpMapper;
 import java.net.URI;
@@ -24,10 +27,13 @@ public class PedidosController {
 
   private final CriarPedido criarPedido;
   private final ConsultarPedido consultarPedido;
+  private final ValidarPedido validarPedido;
 
-  public PedidosController(CriarPedido criarPedido, ConsultarPedido consultarPedido) {
+  public PedidosController(
+      CriarPedido criarPedido, ConsultarPedido consultarPedido, ValidarPedido validarPedido) {
     this.criarPedido = criarPedido;
     this.consultarPedido = consultarPedido;
+    this.validarPedido = validarPedido;
   }
 
   @PostMapping
@@ -44,6 +50,24 @@ public class PedidosController {
       return ResponseEntity.ok(PedidoHttpMapper.toResponse(output));
     } catch (PedidoNaoEncontrado ex) {
       return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
+    }
+  }
+
+  @PostMapping("/{id}/validacao")
+  public ResponseEntity<?> validar(@PathVariable String id) {
+    try {
+      var output = validarPedido.execute(new ValidarPedidoInput(id));
+      return ResponseEntity.ok(PedidoHttpMapper.toResponse(output));
+    } catch (PedidoNaoEncontrado ex) {
+      return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
+    } catch (ValidacaoIndisponivel ex) {
+      return ResponseEntity.status(503)
+          .body(
+              Map.of(
+                  "erro",
+                  "validacao-indisponivel",
+                  "estado",
+                  PedidoHttpMapper.toEstado(ex.estado())));
     }
   }
 

@@ -9,10 +9,10 @@ public final class PedidoHttpMapper {
   private PedidoHttpMapper() {}
 
   public static PedidoResponse toResponse(PedidoOutput output) {
-    return new PedidoResponse(output.id(), output.produtoId(), descricao(output.estado()));
+    return new PedidoResponse(output.id(), output.produtoId(), toEstado(output.estado()));
   }
 
-  private static String descricao(EstadoPedido estado) {
+  public static String toEstado(EstadoPedido estado) {
     return switch (estado) {
       case CREATED -> "Criado";
       case VALIDATED -> "Validado";

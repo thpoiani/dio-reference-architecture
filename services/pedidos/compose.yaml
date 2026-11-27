@@ -11,6 +11,29 @@ x-liquibase: &liquibase
   volumes:
     - ./liquibase:/liquibase/changelog:ro
 
+x-pedidos-env: &pedidos-env
+  PORT: "8080"
+  SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+  SPRING_DATASOURCE_USERNAME: pedidos
+  SPRING_DATASOURCE_PASSWORD: pedidos-lab
+
+x-pedidos-deps: &pedidos-deps
+  mysql:
+    condition: service_healthy
+  migracao-pedidos-repeticao:
+    condition: service_completed_successfully
+
+x-pedidos: &pedidos
+  build:
+    context: .
+  image: dio-pedidos:local
+  healthcheck:
+    test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+    start_period: 20s
+
 services:
   mysql:
     image: docker.io/library/mysql:8.4
@@ -47,27 +70,31 @@ services:
         condition: service_completed_successfully
 
   pedidos:
-    build:
-      context: .
-    image: dio-pedidos:local
+    <<: *pedidos
     environment:
-      PORT: "8080"
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
-      SPRING_DATASOURCE_USERNAME: pedidos
-      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      <<: *pedidos-env
+      CATALOGO_GRPC_TARGET: catalogo:50051
     ports:
       - "${PEDIDOS_PORT:-8081}:8080"
     depends_on:
-      mysql:
+      <<: *pedidos-deps
+      catalogo:
         condition: service_healthy
-      migracao-pedidos-repeticao:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health"]
-      interval: 3s
-      timeout: 3s
-      retries: 30
-      start_period: 20s
+
+  # Instância idêntica, apontando para o catálogo com dependência inalcançável.
+  # Fica atrás do profile de verificação para exercer UNAVAILABLE sem hook de teste.
+  pedidos-indisponivel:
+    <<: *pedidos
+    profiles: [verificacao]
+    environment:
+      <<: *pedidos-env
+      CATALOGO_GRPC_TARGET: catalogo-indisponivel:50051
+    ports:
+      - "${PEDIDOS_INDISPONIVEL_PORT:-8082}:8080"
+    depends_on:
+      <<: *pedidos-deps
+      catalogo-indisponivel:
+        condition: service_healthy
 
   verificacao-pedidos:
     profiles: [verificacao]
@@ -76,6 +103,8 @@ services:
     image: dio-verificacao-pedidos:local
     depends_on:
       pedidos:
+        condition: service_healthy
+      pedidos-indisponivel:
         condition: service_healthy
 
 volumes:
