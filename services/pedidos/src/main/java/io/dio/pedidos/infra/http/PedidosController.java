@@ -1,0 +1,54 @@
+package io.dio.pedidos.infra.http;
+
+import io.dio.pedidos.api.dtos.inputs.ConsultarPedidoInput;
+import io.dio.pedidos.api.dtos.inputs.CriarPedidoInput;
+import io.dio.pedidos.api.usecases.ConsultarPedido;
+import io.dio.pedidos.api.usecases.CriarPedido;
+import io.dio.pedidos.api.usecases.PedidoNaoEncontrado;
+import io.dio.pedidos.infra.http.dto.requests.CriarPedidoRequest;
+import io.dio.pedidos.infra.http.mappers.PedidoHttpMapper;
+import java.net.URI;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/pedidos")
+public class PedidosController {
+
+  private final CriarPedido criarPedido;
+  private final ConsultarPedido consultarPedido;
+
+  public PedidosController(CriarPedido criarPedido, ConsultarPedido consultarPedido) {
+    this.criarPedido = criarPedido;
+    this.consultarPedido = consultarPedido;
+  }
+
+  @PostMapping
+  public ResponseEntity<?> criar(@RequestBody CriarPedidoRequest request) {
+    var output = criarPedido.execute(new CriarPedidoInput(request.produtoId()));
+    var response = PedidoHttpMapper.toResponse(output);
+    return ResponseEntity.created(URI.create("/pedidos/" + response.id())).body(response);
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<?> consultar(@PathVariable String id) {
+    try {
+      var output = consultarPedido.execute(new ConsultarPedidoInput(id));
+      return ResponseEntity.ok(PedidoHttpMapper.toResponse(output));
+    } catch (PedidoNaoEncontrado ex) {
+      return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
+    }
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  ResponseEntity<?> invalidRequest(IllegalArgumentException ex) {
+    return ResponseEntity.badRequest().body(Map.of("erro", ex.getMessage()));
+  }
+}

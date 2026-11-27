@@ -6,3 +6,4 @@ include:
   - path: platform/compose.yaml
   - path: platform/mensageria/compose.yaml
   - path: services/catalogo/compose.yaml
+  - path: services/pedidos/compose.yaml

@@ -1,0 +1,82 @@
+x-liquibase-env: &liquibase-env
+  LIQUIBASE_COMMAND_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+  LIQUIBASE_COMMAND_USERNAME: pedidos
+  LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
+  LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+
+x-liquibase: &liquibase
+  build:
+    context: ./liquibase
+  image: dio-liquibase-pedidos:local
+  volumes:
+    - ./liquibase:/liquibase/changelog:ro
+
+services:
+  mysql:
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: pedidos-lab
+      MYSQL_DATABASE: pedidos
+      MYSQL_USER: pedidos
+      MYSQL_PASSWORD: pedidos-lab
+    volumes:
+      - pedidos-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -ppedidos-lab > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  migracao-pedidos:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+    command: [update]
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  migracao-pedidos-repeticao:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+    command: [update]
+    depends_on:
+      migracao-pedidos:
+        condition: service_completed_successfully
+
+  pedidos:
+    build:
+      context: .
+    image: dio-pedidos:local
+    environment:
+      PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+    ports:
+      - "${PEDIDOS_PORT:-8081}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos-repeticao:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  verificacao-pedidos:
+    profiles: [verificacao]
+    build:
+      context: ./verify
+    image: dio-verificacao-pedidos:local
+    depends_on:
+      pedidos:
+        condition: service_healthy
+
+volumes:
+  pedidos-mysql-data:

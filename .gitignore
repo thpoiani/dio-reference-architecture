@@ -7,6 +7,9 @@ website/.docusaurus/
 website/.cache-loader/
 npm-debug.log*
 
+# Java / Maven
+services/pedidos/target/
+
 # Variáveis de ambiente e segredos
 .env
 .env.*

@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-tabela-pedido
+      author: dio
+      changes:
+        - createTable:
+            tableName: pedido
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: referencia
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: estado
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: criado_em
+                  type: timestamp
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false

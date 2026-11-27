@@ -1,0 +1,5 @@
+target/
+verify/
+verify-node_modules/
+node_modules/
+*.log
