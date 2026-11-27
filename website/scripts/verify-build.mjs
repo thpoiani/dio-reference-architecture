@@ -66,6 +66,16 @@ const glossario = await verifier.read(
   path.join(website, 'build', 'glossario', 'index.html'),
   website,
 );
+const catalogoImplementado = await verifier.read(
+  path.join(website, 'build', 'catalogo-implementado', 'index.html'),
+  website,
+);
+// O diagrama é renderizado no cliente, então a fonte é o seam que comprova
+// que ele existe e que o título usa notação C4.
+const catalogoImplementadoFonte = await verifier.read(
+  path.join(website, 'src', 'pages', 'catalogo-implementado', 'index.mdx'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -86,6 +96,11 @@ const expectedContent = [
     abertura,
     'link da abertura para a página de contexto',
     'href="/dio-reference-architecture/contexto"',
+  ],
+  [
+    abertura,
+    'link da abertura para o catálogo implementado',
+    'href="/dio-reference-architecture/catalogo-implementado"',
   ],
   [slides, 'página de slides', 'Slides'],
   [contexto, 'página de contexto', 'Contexto da plataforma'],
@@ -813,6 +828,106 @@ const expectedContent = [
     'origem no ADR-0004',
     'href="/dio-reference-architecture/adr/0004">ADR-0004 — Decisões técnicas de pagamentos',
   ],
+  [
+    catalogoImplementado,
+    'página do catálogo implementado em notação C4',
+    'C4 Container',
+  ],
+  [
+    catalogoImplementado,
+    'resumo de 30 segundos do catálogo implementado',
+    'Em 30 segundos',
+  ],
+  [
+    catalogoImplementado,
+    'fundamento recolhível do catálogo implementado',
+    '<details',
+  ],
+  [
+    catalogoImplementado,
+    'consulta REST observável',
+    'produtos/prod-01',
+  ],
+  [
+    catalogoImplementado,
+    'contrato gRPC publicado',
+    'catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto',
+  ],
+  [
+    catalogoImplementado,
+    'tópico de eventos do catálogo',
+    'dio.catalogo.produto.v1',
+  ],
+  [
+    catalogoImplementado,
+    'CloudEvents no catálogo implementado',
+    'CloudEvents 1.0',
+  ],
+  [
+    catalogoImplementado,
+    'nenhum serviço de pedidos apresentado como implementado',
+    'Não há serviço de pedidos implementado',
+  ],
+  [
+    catalogoImplementado,
+    'nenhum serviço de pagamentos apresentado como implementado',
+    'Não há serviço de pagamentos',
+  ],
+  [
+    catalogoImplementado,
+    'origem na especificação de produto do catálogo',
+    'href="/dio-reference-architecture/especificacoes/catalogo"',
+  ],
+  [
+    catalogoImplementado,
+    'origem no ADR-0002',
+    'href="/dio-reference-architecture/adr/0002"',
+  ],
+  [
+    catalogoImplementado,
+    'origem no ADR-0005',
+    'href="/dio-reference-architecture/adr/0005"',
+  ],
+  [
+    catalogoImplementado,
+    'origem no ADR-0006',
+    'href="/dio-reference-architecture/adr/0006"',
+  ],
+  [
+    catalogoImplementado,
+    'origem no ADR-0007',
+    'href="/dio-reference-architecture/adr/0007"',
+  ],
+  [
+    catalogoImplementado,
+    'origem no ADR-0008',
+    'href="/dio-reference-architecture/adr/0008"',
+  ],
+  [
+    catalogoImplementado,
+    'origem no glossário',
+    'href="/dio-reference-architecture/glossario"',
+  ],
+  [
+    catalogoImplementado,
+    'referência externa à especificação CloudEvents',
+    'cloudevents.io',
+  ],
+  [
+    catalogoImplementado,
+    'referência externa ao gRPC',
+    'grpc.io',
+  ],
+  [
+    catalogoImplementadoFonte,
+    'diagrama do catálogo implementado em Mermaid',
+    '```mermaid',
+  ],
+  [
+    catalogoImplementadoFonte,
+    'título C4 no diagrama do catálogo implementado',
+    'title: C4 Container — catálogo implementado',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -850,18 +965,31 @@ for (const [term, domain, definition] of [
   );
 }
 
-// Guarda contra o vazamento das escolhas já previstas na topologia alvo.
-for (const page of [componentes, adr]) {
-  for (const forbidden of ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL', 'Kafka']) {
-    verifier.forbid(page, 'nenhuma escolha técnica de domínio antecipada', forbidden);
-  }
-}
-
-// Nas especificações de produto, o Kafka é comunicação assíncrona exigida
-// pelo produto; os demais nomes só viram decisão nos ADRs de domínio.
-for (const page of [catalogo, pedidos, pagamentos]) {
-  for (const forbidden of ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL']) {
-    verifier.forbid(page, 'nenhuma escolha técnica antecipada na especificação', forbidden);
+// Guardas contra vazamento de decisões ainda não tomadas. Nas especificações
+// de produto o Kafka é comunicação assíncrona exigida pelo produto; os demais
+// nomes só viram decisão nos ADRs de domínio. A página do catálogo implementado
+// descreve o que existe agora, sem tecnologias reservadas aos outros contextos.
+for (const [pages, terms, label] of [
+  [
+    [componentes, adr],
+    ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL', 'Kafka'],
+    'nenhuma escolha técnica de domínio antecipada',
+  ],
+  [
+    [catalogoImplementado],
+    ['Spring Boot', 'FastAPI', 'MySQL', 'Caddy', 'Kong', 'Backstage'],
+    'nenhuma decisão futura apresentada como implementada',
+  ],
+  [
+    [catalogo, pedidos, pagamentos],
+    ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL'],
+    'nenhuma escolha técnica antecipada na especificação',
+  ],
+]) {
+  for (const page of pages) {
+    for (const forbidden of terms) {
+      verifier.forbid(page, label, forbidden);
+    }
   }
 }
 
@@ -913,5 +1041,5 @@ for (const forbidden of [
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0008, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, catálogo implementado, ADRs 0001 a 0008, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );

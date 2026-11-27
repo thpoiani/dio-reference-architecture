@@ -11,7 +11,7 @@ description: Plataforma de referência para estudar arquitetura evolutiva, syste
 
 A gente vai construir uma plataforma SaaS de referência em público, uma decisão de arquitetura por vez. O foco é Arquitetura Evolutiva, System Design, Arquitetura de Referência, Observabilidade e SRE. Em vez de receber o diagrama final pronto, você acompanha o caminho até ele — e cada virada fica registrada para você voltar depois.
 
-**O que existe nesta tag:** a estrutura do repositório e este site. Ainda não há serviços, contratos, bancos ou infraestrutura implementados. A implementação entra nas etapas seguintes, na ordem em que as decisões são tomadas.
+**O que existe nesta tag:** a estrutura do repositório, este site e o laboratório do catálogo em execução, com consulta REST, validação gRPC unária e eventos de produto no Kafka. Pedidos e pagamentos ainda não têm serviço implementado. Veja [C4 Container — catálogo implementado](/catalogo-implementado) para ligar a decisão registrada ao comportamento que já pode ser observado.
 
 ## Por que uma plataforma de referência
 
@@ -41,7 +41,7 @@ Datas previstas no artefato de referência, ainda a confirmar:
 
 ## Para onde a plataforma vai
 
-O diagrama abaixo é a **topologia alvo** extraída do artefato "Anatomia de uma Plataforma Enterprise". Ele mostra o destino da série, não o estado desta tag: nada do que aparece nele está implementado agora.
+O diagrama abaixo é a **topologia alvo** extraída do artefato "Anatomia de uma Plataforma Enterprise". Ele mostra o destino da série, não o estado desta tag: pedidos, pagamentos, borda de rede e observabilidade ainda não estão implementados, e o Kafka do desenho ainda não carrega eventos desses contextos. O catálogo é o único componente ali representado que já pode ser observado, em [C4 Container — catálogo implementado](/catalogo-implementado).
 
 ### C4 Context — topologia alvo da plataforma
 

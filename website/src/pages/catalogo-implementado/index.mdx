@@ -1,0 +1,97 @@
+---
+title: Catálogo implementado
+description: O que passou a existir no catálogo depois das fatias de consulta, validação e eventos, ligado ao ADR-0002.
+---
+
+# C4 Container — catálogo implementado
+
+<p className="dio-kicker">Estado implementado · ADR-0002 executado</p>
+
+## Em 30 segundos
+
+O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, responde a uma chamada gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. Pedidos e pagamentos continuam sem serviço implementado: o contrato gRPC existe, mas nenhum pedido o consome nesta etapa.
+
+[Voltar à abertura](/)
+
+## O que está em execução
+
+### C4 Container — catálogo implementado
+
+```mermaid
+---
+title: C4 Container — catálogo implementado
+---
+flowchart LR
+  cliente["Cliente HTTP · curl"]
+  verificador["Verificação one-shot · REST e gRPC"]
+  catalogo["catálogo · Node.js 26 · NestJS"]
+  grafo[("Neo4j · grafo · Liquibase")]
+  kafka["Kafka · dio.catalogo.produto.v1"]
+  eventos["Verificação one-shot · eventos"]
+
+  cliente -->|"REST · GET /produtos"| catalogo
+  verificador -->|"REST e gRPC · 50051"| catalogo
+  catalogo -->|"bolt"| grafo
+  catalogo -. "CloudEvents 1.0 · JSON" .-> kafka
+  kafka -. "consumo one-shot" .-> eventos
+```
+
+Linha contínua indica chamada síncrona ou acesso ao grafo. Linha tracejada indica evento no Kafka. Os dois verificadores são serviços one-shot do Compose: não ficam rodando e não fazem parte de uma topologia alvo.
+
+<details className="fundamento">
+<summary>O que mudou entre a decisão e a execução?</summary>
+
+O ADR-0002 escolheu Node.js com NestJS, Neo4j, REST, gRPC, Kafka e JSON. A execução transformou cada escolha em algo que pode ser chamado: `GET /produtos/prod-01` devolve o Produto e seu Produto relacionado; a operação `ValidarProduto` responde `OK` quando o Produto existe e está disponível, `NOT_FOUND` quando está ausente, `FAILED_PRECONDITION` quando está indisponível e `UNAVAILABLE` quando a dependência falha; uma escrita didática publica três fatos no tópico. A decisão continua a mesma — o que mudou é poder vê-la funcionando.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que o relacionamento virou um grafo?</summary>
+
+Produto relacionado é informação possuída pelo catálogo, não um detalhe de tabela. No Neo4j o relacionamento é parte do modelo, então a consulta de um Produto já traz seus relacionados. O banco relacional foi descartado no ADR-0002 porque as consultas de relacionamento seriam o esforço central, não um acesso comum.
+
+</details>
+
+<details className="fundamento">
+<summary>O que são os fatos publicados?</summary>
+
+Os fatos são **produto criado**, **produto atualizado** e **relacionamento alterado**. Cada envelope CloudEvents 1.0 structured carrega `specversion`, `type`, `source`, `id`, `time`, `datacontenttype` e `data` com os identificadores envolvidos. O emissor não consulta o catálogo para montar o evento: ele anuncia a própria operação que acabou de confirmar. Avro e registro de schemas continuam fora desta etapa; o formato base é JSON legível.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que caso de uso e controller ficam em pastas diferentes?</summary>
+
+O ADR-0005 separou casos de uso e DTOs imutáveis na camada `api` de controllers, validação de request e DTOs de response na camada `infra/http`. O domínio não conhece NestJS, Neo4j nem Kafka. Assim, a regra de negócio pode ser testada com fakes em memória, conforme o ADR-0008, e o framework fica confinado à borda.
+
+</details>
+
+## Como observar no laboratório
+
+```bash
+docker compose --profile verificacao --profile mensageria up --build -d
+docker compose --profile verificacao wait verificacao
+docker compose --profile mensageria wait verificacao-eventos
+curl http://localhost:3000/produtos/prod-01
+```
+
+O caminho básico, sem profiles, executa Neo4j, as one-shots de migração e seed e o catálogo; quando as one-shots terminam, ficam rodando apenas Neo4j e catálogo. O profile `verificacao` acrescenta o cliente one-shot das bordas REST e gRPC e a instância com Neo4j inalcançável; o profile `mensageria` acrescenta o Kafka e o consumidor one-shot dos eventos.
+
+## O que ainda não existe
+
+- **Não há serviço de pedidos implementado.** O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` está publicado, mas nenhum pedido o chama nesta etapa.
+- **Não há serviço de pagamentos**, webhook nem integração com provedor.
+- **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
+
+## Origem das decisões
+
+A escolha técnica está no [ADR-0002](/adr/0002), nascido da [especificação de produto do catálogo](/especificacoes/catalogo). Os detalhes executados estão nos [ADRs 0005](/adr/0005), [0006](/adr/0006), [0007](/adr/0007) e [0008](/adr/0008). Os significados de Produto, Categoria, Produto relacionado e Evento vêm do [glossário](/glossario); a fronteira com pedidos e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/04-implementacao-catalogo/`.
+
+## Aprofundamento
+
+- [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope usado nos eventos.
+- [gRPC](https://grpc.io/docs/what-is-grpc/introduction/) — chamada unária usada na validação.
+- [Neo4j](https://neo4j.com/docs/) — grafo usado como persistência do catálogo.
+- [NestJS](https://docs.nestjs.com/) — framework da borda HTTP do catálogo.
+- [Martin Fowler](https://martinfowler.com/) — artigos sobre DDD e decisões de arquitetura.
+- [DIO](https://www.dio.me/) — onde a série acontece.

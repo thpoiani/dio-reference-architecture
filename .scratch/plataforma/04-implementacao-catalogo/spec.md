@@ -74,7 +74,7 @@ O laboratório é reproduzido por Compose com composições separadas por respon
 - A repetição da subida do laboratório é verificada pela unicidade de cada Produto semeado; outras escritas didáticas podem coexistir sem falsar o verificador.
 - Não há teste de detalhe interno como seam. Testes internos podem existir, mas não substituem a verificação pela borda.
 - Prior art: o verificador do site lê o resultado publicado em vez de inspecionar a implementação; o mesmo princípio é aplicado aqui ao resultado do Compose.
-- O build do site continua como seam secundário: verifica a página de narrativa e as páginas dos ADRs 0001 a 0008, sem introduzir links quebrados.
+- O build do site continua como seam secundário: verifica a abertura, a página de narrativa do catálogo implementado e as páginas dos ADRs 0001 a 0008, sem introduzir links quebrados. Como o Mermaid é renderizado no cliente e não aparece no HTML estático, o verificador lê também a fonte da página para conferir o diagrama e o título C4: isso é estrutura do documento, não assertiva sobre o serviço, e não substitui o seam externo do Compose. A página de narrativa também é conferida contra tecnologias reservadas a contextos ainda não implementados, para que nada apareça como pronto.
 
 ## Out of Scope
 
@@ -91,4 +91,4 @@ O laboratório é reproduzido por Compose com composições separadas por respon
 - ADR-0002 é a origem das escolhas técnicas; o glossário é a origem dos significados dos termos usados nos tickets.
 - A ordem dos tickets segue dependências reais: consulta antes de validação, validação e consulta antes de eventos, e os três antes da narrativa.
 - Os ADRs 0005 a 0008 e os critérios adicionais do ticket 03 (CloudEvents, separação `api`/`infra`, distroless e TDD) foram autorizados explicitamente pelo usuário em 2026-11-27; a linha de base deste spec foi atualizada para registrar essa autorização, não para criar requisitos depois da implementação.
-- A fatia final do site (página em notação C4 com o estado implementado) pertence ao ticket 04 e continua sem autorização para execução nesta sessão.
+- A fatia final do site (página em notação C4 com o estado implementado) pertence ao ticket 04 e foi autorizada explicitamente pelo usuário em 2026-11-27, depois das revisões dos tickets 01 a 03; a linha de base deste spec registra essa autorização.
