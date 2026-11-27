@@ -1,0 +1,85 @@
+:root {
+  /* Tokens de marca DIO: nomes e valores conforme dio-brand/tokens.css. */
+  --brand: #e5e145;
+  --ink: #0c131e;
+
+  --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --radius: 10px;
+
+  --ifm-font-family-base: var(--font-body);
+  --ifm-heading-font-family: var(--font-display);
+  --ifm-code-font-family: var(--font-mono);
+  --ifm-font-size-base: 17px;
+  --ifm-line-height-base: 1.6;
+  --ifm-global-radius: var(--radius);
+
+  /* Mapeamentos compartilhados: os valores vêm do tema ativo. */
+  --ifm-background-color: var(--bg);
+  --ifm-font-color-base: var(--fg);
+  --ifm-navbar-background-color: var(--bg);
+  --ifm-color-emphasis-200: var(--line);
+  --ifm-color-emphasis-600: var(--muted);
+}
+
+[data-theme='dark'] {
+  --bg: #0c0c0c;
+  --fg: #f2f2ee;
+  --muted: #8a8a84;
+  --surface: #151514;
+  --surface-2: #1c1c1a;
+  --line: #2b2b28;
+  --accent: var(--brand);
+  --on-brand: #0c0c0c;
+
+  --ifm-color-primary: var(--accent);
+}
+
+[data-theme='light'] {
+  --bg: #f6f6f1;
+  --fg: #0c131e;
+  --muted: #5f5f59;
+  --surface: #ffffff;
+  --surface-2: #edede6;
+  --line: #d8d8ce;
+  --accent: var(--ink);
+  --on-brand: #0c131e;
+
+  --ifm-color-primary: var(--accent);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.03em;
+}
+
+.dio-logo {
+  color: var(--fg);
+  height: 28px;
+  width: auto;
+  /* Respiro do wordmark: o logo nunca cola no texto ao lado. */
+  margin: 6px 20px 6px 4px;
+}
+
+.dio-kicker {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.fundamento {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.fundamento summary {
+  cursor: pointer;
+  font-weight: 600;
+}

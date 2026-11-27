@@ -1,0 +1,131 @@
+---
+title: Abertura
+description: Plataforma de referência para estudar arquitetura evolutiva, system design, observabilidade e SRE na prática.
+---
+
+# Arquitetura Evolutiva e System Design na Prática: Como projetar, proteger e observar uma plataforma SaaS com arquitetura agnóstica e Inteligência Artificial
+
+<p className="dio-kicker">Abertura da série · plataforma de referência</p>
+
+## Em 30 segundos
+
+A gente vai construir uma plataforma SaaS de referência em público, uma decisão de arquitetura por vez. O foco é Arquitetura Evolutiva, System Design, Arquitetura de Referência, Observabilidade e SRE. Em vez de receber o diagrama final pronto, você acompanha o caminho até ele — e cada virada fica registrada para você voltar depois.
+
+**O que existe nesta tag:** a estrutura do repositório e este site. Ainda não há serviços, contratos, bancos ou infraestrutura implementados. A implementação entra nas etapas seguintes, na ordem em que as decisões são tomadas.
+
+## Por que uma plataforma de referência
+
+<details className="fundamento">
+<summary>O que muda em relação ao material de arquitetura usual?</summary>
+
+Normalmente você recebe o sistema pronto: os componentes, as setas, as tecnologias. O que não aparece é o conjunto de decisões que levou a esse desenho — e foi ali que a arquitetura aconteceu.
+
+Aqui a evolução é o conteúdo. Cada etapa registra uma necessidade, uma decisão e o motivo pelo qual as alternativas foram descartadas. O diagrama final é consequência desse rastro, não o ponto de partida.
+
+</details>
+
+## Os três encontros
+
+Datas previstas no artefato de referência, ainda a confirmar:
+
+| Encontro | Data | Tema |
+| --- | --- | --- |
+| Apresentação | 07/12 | Visão geral da plataforma |
+| Live 1 | 08/12, às 19h | Rede e borda |
+| Live 2 | 14/12, às 19h | Dados em tempo real |
+| Live 3 | 16/12, às 19h | Observabilidade e agente de IA |
+
+## Para onde a plataforma vai
+
+O diagrama abaixo é a **topologia alvo** extraída do artefato "Anatomia de uma Plataforma Enterprise". Ele mostra o destino da série, não o estado desta tag: nada do que aparece nele está implementado agora.
+
+### C4 Context — topologia alvo da plataforma
+
+```mermaid
+---
+title: C4 Context — Topologia alvo da plataforma
+---
+flowchart LR
+  subgraph publico["PUBLIC · ingress e firewall"]
+    cliente["Cliente web/mobile"]
+    caddy["Caddy · TLS · WAF Coraza"]
+    kong["Kong · auth · rate limiting"]
+  end
+
+  subgraph privado["PRIVATE · workloads"]
+    pedidos["pedidos · Java 21 · Spring"]
+    catalogo["catalogo · Node.js · Neo4j"]
+    mysql[("MySQL · pedidos")]
+    kafka["Kafka · eventos do pedido e do pagamento"]
+    lake["Iceberg no MinIO · Trino · dbt"]
+  end
+
+  subgraph isolado["ISOLATED · sem rota externa"]
+    provedor["Provedor de pagamento simulado"]
+    pagamentos["pagamentos · Python · FastAPI · webhook"]
+  end
+
+  subgraph observabilidade["Observabilidade e SRE"]
+    otel["OpenTelemetry · log JSON"]
+    collector["OTel Collector"]
+    observe["OpenObserve · SLO e alertas"]
+    agente["Agente de IA · CLI ou MCP"]
+    pessoa["Pessoa decide a correção"]
+  end
+
+  cliente --> caddy --> kong --> pedidos
+  pedidos -. "validação síncrona" .-> catalogo
+  pedidos --> mysql
+  mysql -. "CDC do binlog" .-> kafka
+  kafka --> lake
+  provedor --> pagamentos
+  pagamentos -. "evento de pagamento" .-> kafka
+  otel -. "telemetria de todas as camadas" .-> collector --> observe --> agente --> pessoa
+```
+
+Linha contínua indica chamada síncrona. Linha tracejada indica evento no Kafka.
+
+<details className="fundamento">
+<summary>Como ler as zonas PUBLIC, PRIVATE e ISOLATED?</summary>
+
+São fatias da rede com regras diferentes de acesso. Em `PUBLIC` fica o que recebe tráfego de fora; em `PRIVATE`, os componentes que não devem ser expostos diretamente; em `ISOLATED`, o que não tem rota externa — caso dos pagamentos, tratado como se estivesse sob PCI DSS.
+
+Essas zonas aparecem na topologia alvo. A configuração delas vem na Live 1.
+
+</details>
+
+## Fundamentos para acompanhar
+
+<details className="fundamento">
+<summary>Borda</summary>
+
+O ponto pelo qual toda requisição externa passa antes de chegar aos componentes. É onde autenticação, limite de requisições e terminação TLS costumam acontecer. O assunto da Live 1.
+
+</details>
+
+<details className="fundamento">
+<summary>Evento</summary>
+
+Um fato que já aconteceu e é comunicado a quem interessar, sem que o emissor precise saber quem vai consumir. É a forma assíncrona de ligar os componentes; aparece com mais detalhe na Live 2.
+
+</details>
+
+<details className="fundamento">
+<summary>Rastro (trace)</summary>
+
+A sequência de chamadas que atende a uma requisição, através de vários componentes. Serve para responder "por que esta requisição ficou lenta?" sem adivinhar. É o assunto da Live 3.
+
+</details>
+
+## Aprofundamento
+
+- [DIO](https://www.dio.me/) — a plataforma onde a série acontece.
+- [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para os pilares usados na discussão de rede e segurança.
+- [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.
+- [Martin Fowler](https://martinfowler.com/) — artigos sobre decisões de arquitetura e design evolutivo.
+- [Mark Richards](https://www.developertoarchitect.com/) — material sobre padrões de arquitetura de software.
+
+## Trilhas na DIO
+
+- [Trilhas](https://www.dio.me/trilhas)
+- [Bootcamps](https://www.dio.me/bootcamps)
