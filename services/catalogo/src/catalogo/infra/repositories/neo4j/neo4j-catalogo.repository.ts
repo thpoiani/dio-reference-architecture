@@ -3,6 +3,7 @@ import {
   AtualizacaoProduto,
   CatalogoRepository,
   DadosProduto,
+  RelacionamentoIds,
 } from '../../../domain/catalogo.repository';
 import { Categoria, Produto, ProdutoRelacionado } from '../../../domain/produto';
 
@@ -155,13 +156,13 @@ export class Neo4jCatalogoRepository implements CatalogoRepository {
     return registros.length > 0;
   }
 
-  async alterarRelacionamento(produtoId: string, relacionadoId: string): Promise<boolean> {
+  async alterarRelacionamento(ids: RelacionamentoIds): Promise<boolean> {
     const registros = await this.write(
       `MATCH (p:Produto {id: $produtoId})
        MATCH (r:Produto {id: $relacionadoId})
        MERGE (p)-[:RELACIONADO_A]->(r)
        RETURN p.id AS id`,
-      { produtoId, relacionadoId },
+      ids,
     );
     return registros.length > 0;
   }

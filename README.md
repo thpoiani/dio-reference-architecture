@@ -40,6 +40,16 @@ npm run build
 npm test
 ```
 
+## Verificação automatizada
+
+Na raiz do repositório, um único comando confere as convenções de layout e roda os testes do catálogo e do site:
+
+```bash
+npm test
+```
+
+Há dois workflows de CI: `site.yml` cobre `website/**` e `catalogo.yml` cobre `services/catalogo/**` e `platform/**`. Ambos usam apenas permissão de leitura e não publicam nada.
+
 ## Rodando o laboratório do catálogo
 
 Requer Docker Compose 2.20.3 ou superior.

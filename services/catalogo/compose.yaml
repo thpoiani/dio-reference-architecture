@@ -17,6 +17,8 @@ services:
         condition: service_healthy
       seed-repeticao:
         condition: service_completed_successfully
+    # O provider Compose local quebra CMD inline com espaços; o script também
+    # dispensa shell no runtime distroless (ADR-0007).
     healthcheck:
       test: ["CMD", "node", "healthcheck.mjs"]
       interval: 3s

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CatalogoRepository, DadosProduto } from '../../domain/catalogo.repository';
-import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
+import type { DadosProduto } from '../../domain/catalogo.repository';
+import type { EventoProduto } from '../../domain/eventos';
 import { CategoriaInput } from '../dtos/inputs/categoria-input';
 import { IncluirProdutoInput } from '../dtos/inputs/incluir-produto-input';
+import { publicadorCom, repositorioComInclusao } from './fakes';
 import { IncluirProduto } from './incluir-produto';
 
 const comando = () =>
@@ -14,27 +15,10 @@ const comando = () =>
     CategoriaInput.create('cat-papelaria', 'Papelaria'),
   );
 
-function repositorioCom(resultado: boolean, escritas: DadosProduto[]) {
-  return {
-    async incluirProduto(dados: DadosProduto): Promise<boolean> {
-      escritas.push(dados);
-      return resultado;
-    },
-  } as unknown as CatalogoRepository;
-}
-
-function publicadorCom(eventos: EventoProduto[]): PublicadorEventos {
-  return {
-    async publicar(evento: EventoProduto): Promise<void> {
-      eventos.push(evento);
-    },
-  };
-}
-
 test('IncluirProduto publica produto criado com os identificadores envolvidos', async () => {
   const escritas: DadosProduto[] = [];
   const eventos: EventoProduto[] = [];
-  const caso = new IncluirProduto(repositorioCom(true, escritas), publicadorCom(eventos));
+  const caso = new IncluirProduto(repositorioComInclusao(true, escritas), publicadorCom(eventos));
 
   const output = await caso.execute(comando());
 
@@ -60,7 +44,7 @@ test('IncluirProduto publica produto criado com os identificadores envolvidos', 
 
 test('IncluirProduto não anuncia criação quando o produto já existe', async () => {
   const eventos: EventoProduto[] = [];
-  const caso = new IncluirProduto(repositorioCom(false, []), publicadorCom(eventos));
+  const caso = new IncluirProduto(repositorioComInclusao(false, []), publicadorCom(eventos));
 
   const output = await caso.execute(comando());
 

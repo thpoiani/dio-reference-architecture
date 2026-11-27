@@ -1,7 +1,8 @@
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
-import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
+import type { PublicadorEventos } from '../../domain/eventos';
 import { AlterarRelacionamentoInput } from '../dtos/inputs/alterar-relacionamento-input';
 import { FatoProdutoOutput } from '../dtos/outputs/fato-produto-output';
+import { publicarFato } from './publicar-fato';
 
 export class AlterarRelacionamento {
   constructor(
@@ -10,21 +11,14 @@ export class AlterarRelacionamento {
   ) {}
 
   async execute(input: AlterarRelacionamentoInput): Promise<FatoProdutoOutput | null> {
-    const alterado = await this.repository.alterarRelacionamento(
-      input.produtoId,
-      input.relacionadoId,
-    );
+    const ids = { produtoId: input.produtoId, relacionadoId: input.relacionadoId };
+    const alterado = await this.repository.alterarRelacionamento(ids);
     if (!alterado) {
       return null;
     }
-    const fato = 'relacionamento-alterado';
-    const evento: EventoProduto = {
-      fato,
-      produtoId: input.produtoId,
-      relacionadoId: input.relacionadoId,
-      ocorridoEm: new Date().toISOString(),
-    };
-    await this.publicador.publicar(evento);
-    return FatoProdutoOutput.create(fato, input.produtoId, input.relacionadoId);
+    return publicarFato(this.publicador, {
+      fato: 'relacionamento-alterado',
+      ...ids,
+    });
   }
 }

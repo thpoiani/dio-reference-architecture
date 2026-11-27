@@ -10,7 +10,6 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { ConsultarProdutoInput } from '../../api/dtos/inputs/consultar-produto-input';
 import { AlterarRelacionamento } from '../../api/use-cases/alterar-relacionamento';
 import { AtualizarProduto } from '../../api/use-cases/atualizar-produto';
 import { ConsultarProduto } from '../../api/use-cases/consultar-produto';
@@ -24,6 +23,7 @@ import { FatoProdutoResponse } from './dto/responses/fato-produto-response';
 import {
   alterarRelacionamentoInputFrom,
   atualizarProdutoInputFrom,
+  consultarProdutoInputFrom,
   consultarProdutoResponseFrom,
   consultarProdutosResponseFrom,
   fatoProdutoResponseFrom,
@@ -48,7 +48,7 @@ export class CatalogoController {
 
   @Get(':id')
   async buscar(@Param('id') id: string): Promise<ConsultarProdutoResponse> {
-    const output = await this.consultarProdutoUseCase.execute(ConsultarProdutoInput.create(id));
+    const output = await this.consultarProdutoUseCase.execute(consultarProdutoInputFrom(id));
     if (!output) {
       throw new NotFoundException(`Produto ${id} não encontrado`);
     }

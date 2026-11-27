@@ -1,0 +1,14 @@
+{
+  "name": "dio-reference-architecture",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "verify:layout": "node services/catalogo/verify-layout.mjs",
+    "test:catalogo": "npm --prefix services/catalogo test",
+    "test:site": "npm --prefix website test",
+    "test": "npm run verify:layout && npm run test:catalogo && npm run test:site"
+  }
+}

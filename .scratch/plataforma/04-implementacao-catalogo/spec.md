@@ -71,10 +71,10 @@ O laboratório é reproduzido por Compose com composições separadas por respon
 - A consulta é verificada pelo retorno de um Produto e de seu Produto relacionado já semeados, sem inspecionar o banco diretamente.
 - A validação é verificada nos quatro resultados acordados: produto existente e disponível, produto ausente, produto indisponível e dependência falha.
 - Os Eventos são verificados por um consumidor one-shot que lê o tópico e confere os fatos publicados em JSON.
-- A repetição da subida do laboratório é verificada pela ausência de duplicação dos dados semeados.
+- A repetição da subida do laboratório é verificada pela unicidade de cada Produto semeado; outras escritas didáticas podem coexistir sem falsar o verificador.
 - Não há teste de detalhe interno como seam. Testes internos podem existir, mas não substituem a verificação pela borda.
 - Prior art: o verificador do site lê o resultado publicado em vez de inspecionar a implementação; o mesmo princípio é aplicado aqui ao resultado do Compose.
-- O build do site continua como seam secundário apenas para a página de narrativa, que não deve introduzir links quebrados.
+- O build do site continua como seam secundário: verifica a página de narrativa e as páginas dos ADRs 0001 a 0008, sem introduzir links quebrados.
 
 ## Out of Scope
 
@@ -90,3 +90,5 @@ O laboratório é reproduzido por Compose com composições separadas por respon
 - O PDF "Anatomia de uma Plataforma Enterprise" continua como fonte canônica da topologia; a topologia alvo não é o estado deste degrau.
 - ADR-0002 é a origem das escolhas técnicas; o glossário é a origem dos significados dos termos usados nos tickets.
 - A ordem dos tickets segue dependências reais: consulta antes de validação, validação e consulta antes de eventos, e os três antes da narrativa.
+- Os ADRs 0005 a 0008 e os critérios adicionais do ticket 03 (CloudEvents, separação `api`/`infra`, distroless e TDD) foram autorizados explicitamente pelo usuário em 2026-11-27; a linha de base deste spec foi atualizada para registrar essa autorização, não para criar requisitos depois da implementação.
+- A fatia final do site (página em notação C4 com o estado implementado) pertence ao ticket 04 e continua sem autorização para execução nesta sessão.

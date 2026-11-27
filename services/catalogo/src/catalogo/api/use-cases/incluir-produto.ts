@@ -1,7 +1,8 @@
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
-import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
+import type { PublicadorEventos } from '../../domain/eventos';
 import { IncluirProdutoInput } from '../dtos/inputs/incluir-produto-input';
 import { FatoProdutoOutput } from '../dtos/outputs/fato-produto-output';
+import { publicarFato } from './publicar-fato';
 
 export class IncluirProduto {
   constructor(
@@ -19,16 +20,12 @@ export class IncluirProduto {
     if (!incluido) {
       return null;
     }
-    const fato = 'produto-criado';
-    const evento: EventoProduto = {
-      fato,
+    return publicarFato(this.publicador, {
+      fato: 'produto-criado',
       produtoId: input.id,
       categoriaId: input.categoria.id,
       nome: input.nome,
       disponivel: input.disponivel,
-      ocorridoEm: new Date().toISOString(),
-    };
-    await this.publicador.publicar(evento);
-    return FatoProdutoOutput.create(fato, input.id);
+    });
   }
 }

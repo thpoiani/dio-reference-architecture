@@ -1,6 +1,7 @@
 import { AlterarRelacionamentoInput } from '../../api/dtos/inputs/alterar-relacionamento-input';
 import { AtualizarProdutoInput } from '../../api/dtos/inputs/atualizar-produto-input';
 import { CategoriaInput } from '../../api/dtos/inputs/categoria-input';
+import { ConsultarProdutoInput } from '../../api/dtos/inputs/consultar-produto-input';
 import { IncluirProdutoInput } from '../../api/dtos/inputs/incluir-produto-input';
 import { ConsultarProdutoOutput } from '../../api/dtos/outputs/consultar-produto-output';
 import { ConsultarProdutosOutput } from '../../api/dtos/outputs/consultar-produtos-output';
@@ -14,6 +15,10 @@ import { ConsultarProdutosResponse } from './dto/responses/consultar-produtos-re
 import { FatoProdutoResponse } from './dto/responses/fato-produto-response';
 import { ProdutoRelacionadoResponse } from './dto/responses/produto-relacionado-response';
 import { ProdutoResponse } from './dto/responses/produto-response';
+
+export function consultarProdutoInputFrom(id: string): ConsultarProdutoInput {
+  return ConsultarProdutoInput.create(id);
+}
 
 export function incluirProdutoInputFrom(request: IncluirProdutoRequest): IncluirProdutoInput {
   return IncluirProdutoInput.create(

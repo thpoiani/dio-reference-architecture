@@ -1,0 +1,36 @@
+name: Catálogo
+
+on:
+  push:
+    paths:
+      - 'services/catalogo/**'
+      - 'platform/**'
+      - '.github/workflows/catalogo.yml'
+      - 'package.json'
+  pull_request:
+    paths:
+      - 'services/catalogo/**'
+      - 'platform/**'
+      - '.github/workflows/catalogo.yml'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes do catálogo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: services/catalogo/package-lock.json
+      - name: Instalar dependências
+        run: npm ci --prefix services/catalogo
+      - name: Testar catálogo
+        run: npm --prefix services/catalogo test

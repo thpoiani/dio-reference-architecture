@@ -19,4 +19,4 @@ As imagens do laboratório usavam `node:24-alpine` com shell no runtime. Decidim
 
 ## Consequências
 
-Depuração dentro do container exige a variante `debug` ou logs; o laboratório passa a depender de healthchecks via `node` e dos códigos de saída dos serviços one-shot.
+Depuração dentro do container exige a variante `debug` ou logs; o laboratório passa a depender de healthchecks via `node` e dos códigos de saída dos serviços one-shot. O healthcheck fica em `healthcheck.mjs` porque o provider Compose local divide em argumentos separados um `CMD` inline com espaços; `test: ["CMD", "node", "healthcheck.mjs"]` evita essa divisão e também funciona sem shell no runtime distroless.

@@ -4,6 +4,7 @@ import * as protoLoader from '@grpc/proto-loader';
 import path from 'node:path';
 import { ValidarProdutoInput } from '../../api/dtos/inputs/validar-produto-input';
 import { ValidarProduto } from '../../api/use-cases/validar-produto';
+import type { SituacaoProduto } from '../../domain/situacao-produto';
 
 const PORTA_GRPC = 50051;
 const PRAZO_PADRAO_MS = 2000;
@@ -20,6 +21,21 @@ type ContratoValidacao = {
 
 type RequisicaoValidacao = { produtoId: string };
 type RespostaValidacao = { disponivel: boolean };
+
+const RESULTADOS: Record<
+  SituacaoProduto,
+  { codigo: grpc.status; detalhes: (id: string) => string } | null
+> = {
+  DISPONIVEL: null,
+  AUSENTE: {
+    codigo: grpc.status.NOT_FOUND,
+    detalhes: (id) => `Produto ${id} não encontrado`,
+  },
+  INDISPONIVEL: {
+    codigo: grpc.status.FAILED_PRECONDITION,
+    detalhes: (id) => `Produto ${id} indisponível`,
+  },
+};
 
 function comPrazo<T>(promessa: Promise<T>, prazoMs: number): Promise<T> {
   let temporizador: NodeJS.Timeout | undefined;
@@ -61,18 +77,11 @@ export class ValidacaoGrpcService implements OnModuleInit, OnModuleDestroy {
           this.validarProduto.execute(ValidarProdutoInput.create(id)),
           prazoMs,
         );
-        if (output.situacao === 'DISPONIVEL') {
+        const resultado = RESULTADOS[output.situacao];
+        if (resultado === null) {
           callback(null, { disponivel: true });
-        } else if (output.situacao === 'AUSENTE') {
-          callback({
-            code: grpc.status.NOT_FOUND,
-            details: `Produto ${id} não encontrado`,
-          });
         } else {
-          callback({
-            code: grpc.status.FAILED_PRECONDITION,
-            details: `Produto ${id} indisponível`,
-          });
+          callback({ code: resultado.codigo, details: resultado.detalhes(id) });
         }
       } catch (erro) {
         this.logger.error('Falha na dependência da validação', erro as Error);

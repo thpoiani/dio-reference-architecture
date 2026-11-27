@@ -61,12 +61,16 @@ assert.equal(produto.body.produtosRelacionados[0].nome, 'Caneta azul');
 
 const produtos = await getJson('/produtos');
 assert.equal(produtos.status, 200);
-// O verificador de eventos cria produtos `prod-demo-*`; o conjunto semeado continua exato.
-const semeados = produtos.body.produtos
-  .map((item) => item.id)
-  .filter((id) => !id.startsWith('prod-demo-'))
-  .sort();
-assert.deepEqual(semeados, ['prod-01', 'prod-02', 'prod-03']);
+// A repetição da subida não pode duplicar o seed. O catálogo aceita outras
+// escritas didáticas, então o critério é a unicidade de cada Produto semeado,
+// não a quantidade total de Produtos.
+for (const id of ['prod-01', 'prod-02', 'prod-03']) {
+  assert.equal(
+    produtos.body.produtos.filter((item) => item.id === id).length,
+    1,
+    `Produto semeado ${id} ausente ou duplicado`,
+  );
+}
 assertProduto(
   produtos.body.produtos.find((item) => item.id === 'prod-01'),
   'prod-01',

@@ -1,15 +1,15 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Kafka, Producer } from 'kafkajs';
-import { EventoProduto, FatoProduto, PublicadorEventos } from '../../../domain/eventos';
+import {
+  EventoProduto,
+  FatoProduto,
+  PublicadorEventos,
+  tipoEventoProduto,
+} from '../../../domain/eventos';
 
 const TOPICO = 'dio.catalogo.produto.v1';
 const SOURCE = '/catalogo';
-const TIPOS: Record<FatoProduto, string> = {
-  'produto-criado': 'io.dio.catalogo.produto.v1.criado',
-  'produto-atualizado': 'io.dio.catalogo.produto.v1.atualizado',
-  'relacionamento-alterado': 'io.dio.catalogo.produto.v1.relacionamento-alterado',
-};
 
 type EnvelopeCloudEvents = {
   specversion: '1.0';
@@ -39,7 +39,7 @@ export class KafkaPublicadorEventos implements PublicadorEventos, OnModuleDestro
   async publicar(evento: EventoProduto): Promise<void> {
     const envelope: EnvelopeCloudEvents = {
       specversion: '1.0',
-      type: TIPOS[evento.fato],
+      type: tipoEventoProduto(evento.fato),
       source: SOURCE,
       id: randomUUID(),
       time: evento.ocorridoEm,
