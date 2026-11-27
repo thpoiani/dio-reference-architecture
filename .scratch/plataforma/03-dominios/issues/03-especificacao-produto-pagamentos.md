@@ -6,10 +6,14 @@
 
 **Status:** ready-for-agent
 
-- [ ] A especificação descreve a responsabilidade de negócio de pagamentos e o que fica fora dela
-- [ ] O resultado do provedor aparece como informação que o domínio precisa receber e reconhecer
-- [ ] O webhook do provedor aparece como ponto de entrada exigido pelo produto, sem definir tecnologia
-- [ ] Os eventos de pagamento aprovado e pagamento falhado aparecem como a forma de tornar o resultado visível ao resto da plataforma
-- [ ] A ausência de regras financeiras complexas aparece como limite didático de escopo
-- [ ] Nenhuma linguagem, banco, framework ou decisão técnica é registrada neste ticket
-- [ ] A especificação está publicada no site e com o build verificado
+- [x] A especificação descreve a responsabilidade de negócio de pagamentos e o que fica fora dela
+- [x] O resultado do provedor aparece como informação que o domínio precisa receber e reconhecer
+- [x] O webhook do provedor aparece como ponto de entrada exigido pelo produto, sem definir tecnologia
+- [x] Os eventos de pagamento aprovado e pagamento falhado aparecem como a forma de tornar o resultado visível ao resto da plataforma
+- [x] A ausência de regras financeiras complexas aparece como limite didático de escopo
+- [x] Nenhuma linguagem, banco, framework ou decisão técnica é registrada neste ticket
+- [x] A especificação está publicada no site e com o build verificado
+
+## Comments
+
+- 2026-11-27: implementado no commit `8115e2e`. A especificação canônica está em `docs/product/pagamentos.md` e é publicada em `/especificacoes/pagamentos`. Revisão nos eixos Standards e Spec aplicada antes do commit; o verificador cobre contexto delimitado, responsabilidade e exclusões, resultado do provedor, webhook como ponto de entrada, os dois eventos publicados como contratos expostos, o limite didático de escopo e a ausência de decisão técnica. Canais, formatos e esquemas ficaram para o ADR-0004; nenhum código, contrato versionado, migração ou infraestrutura foi criado.
