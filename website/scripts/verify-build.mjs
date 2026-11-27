@@ -38,6 +38,10 @@ const adrCatalogo = await verifier.read(
   path.join(website, 'build', 'adr', '0002', 'index.html'),
   website,
 );
+const adrPedidos = await verifier.read(
+  path.join(website, 'build', 'adr', '0003', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -527,6 +531,91 @@ const expectedContent = [
     'nenhum artefato criado',
     'Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado',
   ],
+  [
+    pedidos,
+    'link da especificação de pedidos para o ADR-0003',
+    'href="/dio-reference-architecture/adr/0003"',
+  ],
+  [adrPedidos, 'ADR-0003 publicado', 'ADR-0003'],
+  [
+    adrPedidos,
+    'título das decisões técnicas de pedidos',
+    'Decisões técnicas de pedidos',
+  ],
+  [
+    adrPedidos,
+    'origem na especificação de produto',
+    'href="/dio-reference-architecture/especificacoes/pedidos">especificação de produto de pedidos',
+  ],
+  [adrPedidos, 'Java 21 com Spring Boot', 'Java 21 com Spring Boot'],
+  [adrPedidos, 'MySQL como persistência', 'persiste em MySQL'],
+  [
+    adrPedidos,
+    'justificativa do ciclo de vida',
+    'O ciclo de vida do pedido é sequencial',
+  ],
+  [
+    adrPedidos,
+    'contrato REST de criação',
+    'A criação de pedido é exposta em REST por <code>POST /pedidos</code>',
+  ],
+  [
+    adrPedidos,
+    'contrato REST de consulta',
+    'a consulta é exposta em REST por <code>GET /pedidos/{id}</code>, com o estado atual do ciclo de vida',
+  ],
+  [
+    adrPedidos,
+    'chamada gRPC unary ao catálogo',
+    'A chamada é gRPC unary ao catálogo',
+  ],
+  [
+    adrPedidos,
+    'validação síncrona e camada anti-corrupção',
+    'usada como validação síncrona e camada anti-corrupção',
+  ],
+  [adrPedidos, 'prazo explícito', 'O prazo é de 2 segundos'],
+  [
+    adrPedidos,
+    'códigos de status explícitos',
+    'OK, NOT_FOUND, FAILED_PRECONDITION e UNAVAILABLE',
+  ],
+  [
+    adrPedidos,
+    'evento de pedido criado no Kafka',
+    'O evento pedido criado é publicado no Kafka',
+  ],
+  [adrPedidos, 'JSON como formato base', 'JSON como formato base'],
+  [
+    adrPedidos,
+    'alternativa de banco de documentos com motivo',
+    '<strong>Banco de documentos:</strong> não adotado porque as transições do ciclo de vida',
+  ],
+  [
+    adrPedidos,
+    'alternativa de validação assíncrona com motivo',
+    '<strong>Validação assíncrona por evento:</strong> não adotada porque o pedido precisa da resposta do catálogo',
+  ],
+  [
+    adrPedidos,
+    'padrão de domínio adotado',
+    'Domain-Driven Design tático',
+  ],
+  [
+    adrPedidos,
+    'sem biblioteca de domínio compartilhada',
+    'sem biblioteca de domínio compartilhada',
+  ],
+  [
+    adrPedidos,
+    'nenhum artefato criado',
+    'Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado',
+  ],
+  [
+    adrPedidos,
+    'efeito do prazo na disponibilidade do catálogo',
+    'O prazo de 2 segundos faz da disponibilidade da validação no catálogo parte do contrato entre os dois contextos',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -548,11 +637,22 @@ for (const page of [catalogo, pedidos, pagamentos]) {
   }
 }
 
-// O ADR do catálogo não antecipa as decisões de pedidos e pagamentos.
+// Cada ADR de domínio não antecipa as decisões dos outros contextos.
 for (const forbidden of ['MySQL', 'Spring Boot', 'FastAPI', 'webhook']) {
   verifier.forbid(adrCatalogo, 'nenhuma decisão de outro domínio antecipada', forbidden);
 }
+for (const forbidden of [
+  'Neo4j',
+  'NestJS',
+  'Node.js',
+  'Liquibase',
+  'FastAPI',
+  'webhook',
+  'modelo de grafo',
+]) {
+  verifier.forbid(adrPedidos, 'nenhuma decisão de outro domínio antecipada', forbidden);
+}
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADRs 0001 e 0002, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0003, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
 );
