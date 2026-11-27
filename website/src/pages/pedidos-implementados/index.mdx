@@ -1,0 +1,125 @@
+---
+title: Pedidos implementado
+description: O que passou a existir em pedidos depois das fatias de criação, validação e evento, ligado ao ADR-0003.
+---
+
+# C4 Container — pedidos implementado
+
+<p className="dio-kicker">Estado implementado · ADR-0003 executado</p>
+
+## Em 30 segundos
+
+Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência no catálogo por uma chamada gRPC unária e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do conhecimento de produtos; pedidos conhece apenas uma referência e o resultado da validação. Pagamentos segue sem serviço implementado.
+
+[Voltar à abertura](/)
+
+## O que está em execução
+
+### C4 Container — pedidos implementado
+
+```mermaid
+---
+title: C4 Container — pedidos implementado
+---
+flowchart LR
+  cliente["Cliente HTTP · curl"]
+  verificador["Verificação one-shot · REST"]
+  pedidos["pedidos · Java 21 · Spring Boot"]
+  mysql[("MySQL · Liquibase")]
+  catalogo["catálogo · gRPC · 50051"]
+  kafka["Kafka · dio.pedidos.v1"]
+  eventos["Verificação one-shot · eventos"]
+
+  cliente -->|"REST · POST /pedidos"| pedidos
+  verificador -->|"REST · consulta e validação"| pedidos
+  pedidos -->|"JDBC"| mysql
+  pedidos -->|"gRPC unário · prazo de 2s"| catalogo
+  pedidos -. "CloudEvents 1.0 · JSON" .-> kafka
+  kafka -. "consumo one-shot" .-> eventos
+```
+
+Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada indica evento no Kafka. Os dois verificadores são serviços one-shot do Compose: não ficam rodando e não fazem parte de uma topologia alvo.
+
+<details className="fundamento">
+<summary>O que mudou entre a decisão e a execução?</summary>
+
+O ADR-0003 escolheu Java 21 com Spring Boot, MySQL, REST, gRPC unário ao catálogo, Kafka em JSON e DDD tático. A execução transformou cada escolha em algo que pode ser chamado: `POST /pedidos` devolve `201` com `id`, `produtoId` e `estado: Criado` e header `Location`; `GET /pedidos/{id}` devolve o estado atual ou `404`; `POST /pedidos/{id}/validacao` leva o pedido a `Validado` ou `Cancelado`, e devolve `503` quando o catálogo está indisponível sem alterar o estado. A decisão continua a mesma — o que mudou é poder vê-la funcionando.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que os estados aparecem em português na borda?</summary>
+
+O glossário fixou `Criado`, `Validado`, `Concluído` e `Cancelado` como termos de pedidos, e o ADR-0010 levou esses nomes para a resposta JSON. No código a enumeração usa `CREATED`, `VALIDATED`, `COMPLETED` e `CANCELLED`, com conversão explícita na camada HTTP. `Concluído` é reconhecido pelo modelo, mas <strong>nenhuma rota para <code>Concluído</code> é criada nesta etapa</strong>: o produto não exigiu essa operação e nenhuma regra de pagamento foi inventada para encerrar o ciclo.
+
+</details>
+
+<details className="fundamento">
+<summary>Como pedidos conversa com o catálogo sem conhecer o catálogo?</summary>
+
+O ADR-0012 colocou a tradução em uma camada anti-corrupção. O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` foi copiado sem alteração para o serviço de pedidos; as classes Java são geradas no build e nenhum tipo do outro contexto entra no agregado. A porta `ReferenciaValidator` recebe uma referência em texto e devolve `ACCEPTED`, `REJECTED`, `MISSING_REFERENCE` ou `DEPENDENCY_UNAVAILABLE`. O adaptador gRPC aplica o prazo de 2 segundos e traduz `NOT_FOUND`, `FAILED_PRECONDITION`, `UNAVAILABLE` e `DEADLINE_EXCEEDED` para esses termos. A borda de pedidos nunca expõe um código gRPC.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que o esquema não nasce do Spring?</summary>
+
+O ADR-0011 fixou o Liquibase `5.0.4` como mecanismo único de migração. Duas execuções one-shot aplicam o mesmo changelog antes do serviço subir, e a repetição comprova que a subida não duplica a tabela. A aplicação usa `JdbcTemplate` com SQL explícito, **sem geração automática de DDL e sem outro mecanismo de migração**; o domínio continua sem anotações de framework. Não há seed: o próprio verificador cria pedidos com identificador único por execução.
+
+</details>
+
+<details className="fundamento">
+<summary>O que o evento carrega?</summary>
+
+O ADR-0013 escolheu CloudEvents 1.0 structured em JSON, com `specversion`, `type`, `source`, `id`, `time`, `datacontenttype` e `data`. O `type` é `io.dio.pedidos.v1.pedido-criado`, o `source` é `/pedidos` e `data` traz apenas `fato`, `pedidoId`, `produtoId` e `estado`. A publicação acontece depois de persistir e antes de devolver a resposta, sem consulta prévia ao domínio. Se o broker falhar, a borda responde `503`, o pedido permanece `Criado` e nenhum evento aparece no tópico — não há promessa de entrega exatamente uma vez, nem outbox, nem schema registry nesta etapa.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que caso de uso, domínio e adaptação ficam em pastas diferentes?</summary>
+
+O ADR-0009 separou casos de uso e DTOs imutáveis na camada `api`, o domínio puro sem Spring, MySQL, Kafka ou proto, e os adaptadores em `infra`, com composição explícita no Spring. O ADR-0014 fixou Java 21 em toda a cadeia — `pom.xml`, imagem de build, imagem final, CI e JDK local — e definiu TDD com JUnit 5 e fakes em memória. O verificador one-shot continua sendo o seam soberano: teste interno não substitui a observação pela borda.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que Java 21 está lá?</summary>
+
+É uma **escolha deliberada** registrada no ADR-0009: pedidos é tratado como um componente existente no laboratório, não como uma versão atrasada a corrigir. A modernização futura será decidida com evidência — inventário, comportamento capturado e prova de viabilidade com tempo limitado, no método descrito por [How to choose the next safe step in application modernization](https://github.blog/ai-and-ml/github-copilot/how-to-choose-the-next-safe-step-in-application-modernization/). **Modernização futura** significa discussão posterior: nenhuma ferramenta foi instalada, nenhum upgrade foi executado e nenhuma versão nova foi prometida nesta etapa.
+
+</details>
+
+## Como observar no laboratório
+
+```bash
+docker compose --profile verificacao --profile mensageria up --build -d
+docker compose --profile verificacao wait verificacao-pedidos
+docker compose --profile mensageria wait verificacao-eventos-pedidos
+curl -i -X POST http://localhost:8083/pedidos \
+  -H 'content-type: application/json' \
+  -d '{"produtoId":"prod-01"}'
+```
+
+A porta <strong>8083 é a instância com o profile Spring <code>mensageria</code></strong>, a única que publica no tópico `dio.pedidos.v1`; a porta 8081 é o caminho básico, sem broker. Use o `id` devolvido pelo `POST` em `GET /pedidos/ID_DO_PEDIDO` e em `POST /pedidos/ID_DO_PEDIDO/validacao`. O caminho básico, sem profiles, executa MySQL, as one-shots de migração e pedidos; o profile `verificacao` acrescenta o cliente one-shot das bordas REST e gRPC e a instância com o catálogo inalcançável; o profile `mensageria` acrescenta o Kafka, o publicador, a instância com broker inalcançável e o consumidor one-shot dos eventos. Os verificadores estão em `services/pedidos/verify/` e `services/pedidos/verify-eventos/`.
+
+## O que ainda não existe
+
+- **Não há serviço de pagamentos**, webhook nem integração com provedor. O evento de pedido criado é a fronteira assíncrona preparada para esse contexto, mas ninguém o consome ainda.
+- **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
+- **Modernização futura, sem execução.** Nenhuma ferramenta de modernização foi instalada e nenhum upgrade foi executado: Java 21 segue como estado atual do componente, conforme o ADR-0009.
+- **Não há remote, tag de versão, mudança de visibilidade, GitHub Pages nem publicação de imagem.** A publicação continua sob decisão humana explícita.
+
+## Origem das decisões
+
+As escolhas técnicas estão no [ADR-0003](/adr/0003), nascido da [especificação de produto de pedidos](/especificacoes/pedidos). Os detalhes executados estão nos [ADRs 0009](/adr/0009), [0010](/adr/0010), [0011](/adr/0011), [0012](/adr/0012), [0013](/adr/0013) e [0014](/adr/0014). Os significados de Pedido, Ciclo de vida do pedido e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/`.
+
+## Aprofundamento
+
+- [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope usado nos eventos.
+- [gRPC](https://grpc.io/docs/what-is-grpc/introduction/) — chamada unária usada na validação.
+- [Spring Boot](https://spring.io/projects/spring-boot) — framework da borda HTTP e da composição do serviço.
+- [Liquibase](https://docs.liquibase.com/) — migração one-shot do esquema do pedido.
+- [MySQL](https://dev.mysql.com/doc/) — persistência do ciclo de vida do pedido.
+- [Modernização com evidência](https://github.blog/ai-and-ml/github-copilot/how-to-choose-the-next-safe-step-in-application-modernization/) — método registrado no ADR-0009 para uma decisão futura.
+- [Martin Fowler](https://martinfowler.com/) — artigos sobre DDD e decisões de arquitetura.
+- [DIO](https://www.dio.me/) — onde a série acontece.

@@ -76,6 +76,38 @@ const catalogoImplementadoFonte = await verifier.read(
   path.join(website, 'src', 'pages', 'catalogo-implementado', 'index.mdx'),
   website,
 );
+const pedidosImplementados = await verifier.read(
+  path.join(website, 'build', 'pedidos-implementados', 'index.html'),
+  website,
+);
+const pedidosImplementadosFonte = await verifier.read(
+  path.join(website, 'src', 'pages', 'pedidos-implementados', 'index.mdx'),
+  website,
+);
+const adrPedidosCasosDeUso = await verifier.read(
+  path.join(website, 'build', 'adr', '0009', 'index.html'),
+  website,
+);
+const adrPedidosContrato = await verifier.read(
+  path.join(website, 'build', 'adr', '0010', 'index.html'),
+  website,
+);
+const adrPedidosPersistencia = await verifier.read(
+  path.join(website, 'build', 'adr', '0011', 'index.html'),
+  website,
+);
+const adrPedidosAntiCorrupcao = await verifier.read(
+  path.join(website, 'build', 'adr', '0012', 'index.html'),
+  website,
+);
+const adrPedidosEventos = await verifier.read(
+  path.join(website, 'build', 'adr', '0013', 'index.html'),
+  website,
+);
+const adrPedidosTestes = await verifier.read(
+  path.join(website, 'build', 'adr', '0014', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -865,8 +897,13 @@ const expectedContent = [
   ],
   [
     catalogoImplementado,
-    'nenhum serviço de pedidos apresentado como implementado',
-    'Não há serviço de pedidos implementado',
+    'link do catálogo implementado para pedidos implementados',
+    'href="/dio-reference-architecture/pedidos-implementados"',
+  ],
+  [
+    catalogoImplementado,
+    'contrato gRPC publicado',
+    'catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto',
   ],
   [
     catalogoImplementado,
@@ -928,6 +965,198 @@ const expectedContent = [
     'título C4 no diagrama do catálogo implementado',
     'title: C4 Container — catálogo implementado',
   ],
+  [
+    abertura,
+    'link da abertura para a página de pedidos implementados',
+    'href="/dio-reference-architecture/pedidos-implementados"',
+  ],
+  [
+    pedidosImplementados,
+    'página de pedidos implementados em notação C4',
+    'C4 Container',
+  ],
+  [
+    pedidosImplementados,
+    'resumo de 30 segundos de pedidos implementados',
+    'Em 30 segundos',
+  ],
+  [
+    pedidosImplementados,
+    'fundamento recolhível de pedidos implementados',
+    '<details',
+  ],
+  [
+    pedidosImplementados,
+    'criação observável na borda de pedidos',
+    'POST /pedidos',
+  ],
+  [
+    pedidosImplementados,
+    'consulta observável na borda de pedidos',
+    'GET /pedidos/{id}',
+  ],
+  [
+    pedidosImplementados,
+    'validação observável na borda de pedidos',
+    'POST /pedidos/{id}/validacao',
+  ],
+  [
+    pedidosImplementados,
+    'contrato gRPC consumido por pedidos',
+    'catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto',
+  ],
+  [
+    pedidosImplementados,
+    'tópico de eventos de pedidos',
+    'dio.pedidos.v1',
+  ],
+  [
+    pedidosImplementados,
+    'CloudEvents em pedidos implementados',
+    'CloudEvents 1.0',
+  ],
+  [
+    pedidosImplementados,
+    'estado reconhecido sem rota nesta etapa',
+    'nenhuma rota para <code>Concluído</code> é criada nesta etapa',
+  ],
+  [
+    pedidosImplementados,
+    'Java 21 apresentado como escolha deliberada',
+    'escolha deliberada',
+  ],
+  [
+    pedidosImplementados,
+    'modernização futura sem execução',
+    'Modernização futura, sem execução',
+  ],
+  [
+    pedidosImplementados,
+    'nenhuma ferramenta de modernização instalada',
+    'Nenhuma ferramenta de modernização foi instalada',
+  ],
+  [
+    pedidosImplementados,
+    'nenhum upgrade executado',
+    'nenhum upgrade foi executado',
+  ],
+  [
+    pedidosImplementados,
+    'porta básica identificada como caminho sem publicação',
+    '8081 é o caminho básico, sem broker',
+  ],
+  [
+    pedidosImplementados,
+    'migração única sem geração automática de DDL',
+    'sem geração automática de DDL e sem outro mecanismo de migração',
+  ],
+  [
+    pedidosImplementados,
+    'porta que publica eventos',
+    'http://localhost:8083/pedidos',
+  ],
+  [
+    pedidosImplementados,
+    'explicação da porta de publicação',
+    '8083 é a instância com o profile Spring',
+  ],
+  [
+    pedidosImplementados,
+    'nenhum serviço de pagamentos apresentado como implementado',
+    'Não há serviço de pagamentos',
+  ],
+  [
+    pedidosImplementados,
+    'nenhuma borda de rede, autenticação, Kubernetes, observabilidade ou agente de IA implementado',
+    'Não há borda de rede, autenticação, Kubernetes',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0003',
+    'href="/dio-reference-architecture/adr/0003"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0009',
+    'href="/dio-reference-architecture/adr/0009"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0010',
+    'href="/dio-reference-architecture/adr/0010"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0011',
+    'href="/dio-reference-architecture/adr/0011"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0012',
+    'href="/dio-reference-architecture/adr/0012"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0013',
+    'href="/dio-reference-architecture/adr/0013"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0014',
+    'href="/dio-reference-architecture/adr/0014"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no glossário',
+    'href="/dio-reference-architecture/glossario"',
+  ],
+  [
+    pedidosImplementados,
+    'referência externa à especificação CloudEvents',
+    'cloudevents.io',
+  ],
+  [
+    pedidosImplementados,
+    'referência externa ao gRPC',
+    'grpc.io',
+  ],
+  [
+    pedidosImplementados,
+    'referência externa ao Spring Boot',
+    'spring.io',
+  ],
+  [
+    pedidosImplementados,
+    'referência externa ao Liquibase',
+    'liquibase.com',
+  ],
+  [
+    pedidosImplementados,
+    'referência externa ao método de modernização',
+    'github.blog',
+  ],
+  [
+    pedidosImplementadosFonte,
+    'diagrama de pedidos implementados em Mermaid',
+    '```mermaid',
+  ],
+  [
+    pedidosImplementadosFonte,
+    'título C4 no diagrama de pedidos implementados',
+    'title: C4 Container — pedidos implementado',
+  ],
+  [adrPedidosCasosDeUso, 'ADR-0009 publicado', 'ADR-0009'],
+  [adrPedidosCasosDeUso, 'camadas e Java 21 no ADR-0009', 'Java 21 de propósito'],
+  [adrPedidosContrato, 'ADR-0010 publicado', 'ADR-0010'],
+  [adrPedidosContrato, 'contrato REST no ADR-0010', 'POST /pedidos'],
+  [adrPedidosPersistencia, 'ADR-0011 publicado', 'ADR-0011'],
+  [adrPedidosPersistencia, 'migração única no ADR-0011', 'Liquibase 5.0.4'],
+  [adrPedidosAntiCorrupcao, 'ADR-0012 publicado', 'ADR-0012'],
+  [adrPedidosAntiCorrupcao, 'porta de validação no ADR-0012', 'ReferenciaValidator'],
+  [adrPedidosEventos, 'ADR-0013 publicado', 'ADR-0013'],
+  [adrPedidosEventos, 'tópico de pedidos no ADR-0013', 'dio.pedidos.v1'],
+  [adrPedidosTestes, 'ADR-0014 publicado', 'ADR-0014'],
+  [adrPedidosTestes, 'runtime fixado no ADR-0014', 'java.version=21'],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -1040,6 +1269,49 @@ for (const forbidden of [
   verifier.forbid(glossario, 'nenhum termo de implementação no glossário', forbidden);
 }
 
+// A abertura descreve o estado atual: pedidos já pode ser observado. A frase
+// antiga, que deixava pedidos fora do laboratório, não pode voltar a aparecer.
+verifier.forbid(
+  abertura,
+  'abertura não deve dizer que pedidos ainda não foi implementado',
+  'Pedidos e pagamentos ainda não têm serviço implementado',
+);
+
+// O catálogo implementado aponta para o consumidor do contrato gRPC. A frase
+// antiga, que dizia que nenhum pedido chamava o catálogo, tornou-se falsa.
+verifier.forbid(
+  catalogoImplementado,
+  'catálogo implementado não deve dizer que nenhum pedido consome o contrato',
+  'nenhum pedido o chama nesta etapa',
+);
+
+// A página de pedidos descreve apenas o que existe. Nomes de componentes
+// futuros podem aparecer na seção explicitamente negativa, mas nunca como
+// algo em execução ou como modernização realizada.
+for (const forbidden of [
+  'pagamentos implementado',
+  'serviço de pagamentos em execução',
+  'FastAPI',
+  'webhook implementado',
+  'autenticação implementada',
+  'Kubernetes em execução',
+  'OpenTelemetry em execução',
+  'agente de IA em execução',
+  'modernização executada',
+  'FastAPI',
+  'webhook implementado',
+  'Pagamentos em execução',
+  'Kubernetes implementado',
+  'autenticação implementada',
+  'OpenTelemetry em execução',
+]) {
+  verifier.forbid(
+    pedidosImplementados,
+    'nenhuma decisão futura apresentada como implementada',
+    forbidden,
+  );
+}
+
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, catálogo implementado, ADRs 0001 a 0008, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, catálogo e pedidos implementados, ADRs 0001 a 0014, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );
