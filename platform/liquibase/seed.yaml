@@ -26,3 +26,10 @@ databaseChangeLog:
       runAlways: true
       changes:
         - cypher: "MATCH (origem:Produto {id: 'prod-01'}), (destino:Produto {id: 'prod-02'}) MERGE (origem)-[:RELACIONADO_A]->(destino)"
+  - changeSet:
+      id: 005-produto-indisponivel
+      author: dio
+      runAlways: true
+      changes:
+        - cypher: "MERGE (p:Produto {id: 'prod-03'}) SET p.nome = 'Caderno capa dura', p.disponivel = false"
+        - cypher: "MATCH (p:Produto {id: 'prod-03'}), (c:Categoria {id: 'cat-papelaria'}) MERGE (p)-[:PERTENCE_A]->(c)"

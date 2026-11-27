@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
+COPY proto ./proto
 RUN npm run build
 
 FROM docker.io/library/node:24-alpine
@@ -14,6 +15,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/proto ./proto
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

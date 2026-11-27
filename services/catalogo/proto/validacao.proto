@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package catalogo.validacao.v1;
+
+service ValidacaoCatalogo {
+  rpc ValidarProduto(ValidarProdutoRequest) returns (ValidarProdutoResponse);
+}
+
+message ValidarProdutoRequest {
+  string produto_id = 1;
+}
+
+message ValidarProdutoResponse {
+  bool disponivel = 1;
+}

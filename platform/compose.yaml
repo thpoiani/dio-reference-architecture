@@ -77,11 +77,15 @@ services:
         condition: service_completed_successfully
 
   verificacao:
+    profiles: [verificacao]
     build:
-      context: ./verify
+      context: ..
+      dockerfile: platform/verify/Dockerfile
     image: dio-verificacao:local
     depends_on:
       catalogo:
+        condition: service_healthy
+      catalogo-indisponivel:
         condition: service_healthy
       seed-repeticao:
         condition: service_completed_successfully

@@ -10,6 +10,7 @@ services:
       PORT: "3000"
     ports:
       - "3000:3000"
+      - "50051:50051"
     depends_on:
       neo4j:
         condition: service_healthy
@@ -17,6 +18,28 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Instância idêntica, com a dependência inalcançável: permite exercer UNAVAILABLE
+  # pela borda gRPC sem hook de teste no código e sem criar um serviço de pedidos.
+  # Fica atrás do profile de verificação para manter leve o caminho básico.
+  catalogo-indisponivel:
+    profiles: [verificacao]
+    build:
+      context: .
+    image: dio-catalogo:local
+    environment:
+      NEO4J_URL: bolt://127.0.0.1:1
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: neo4j-lab
+      PORT: "3001"
+    depends_on:
+      catalogo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
       interval: 3s
       timeout: 3s
       retries: 20

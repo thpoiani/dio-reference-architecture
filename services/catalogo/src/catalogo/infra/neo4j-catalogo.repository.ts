@@ -14,6 +14,10 @@ function required(name: string): string {
 const PRODUTO_PROJECTION = `RETURN p.id AS id, p.nome AS nome, p.disponivel AS disponivel,
                             c.id AS categoriaId, c.nome AS categoriaNome`;
 
+// O contrato de validação promete resposta em 2s (ADR-0003); a consulta deixa
+// margem para a serialização e a ida e volta da chamada.
+const PRAZO_CONSULTA_MS = 1500;
+
 @Injectable()
 export class Neo4jCatalogoRepository implements CatalogoRepository, OnModuleDestroy {
   private readonly driver: Driver;
@@ -22,6 +26,9 @@ export class Neo4jCatalogoRepository implements CatalogoRepository, OnModuleDest
     this.driver = neo4j.driver(
       required('NEO4J_URL'),
       neo4j.auth.basic(required('NEO4J_USER'), required('NEO4J_PASSWORD')),
+      // Sem esse limite, a repetição padrão do driver estouraria o prazo de 2s
+      // do contrato antes de o serviço poder responder UNAVAILABLE.
+      { maxTransactionRetryTime: 500 },
     );
   }
 
@@ -36,7 +43,10 @@ export class Neo4jCatalogoRepository implements CatalogoRepository, OnModuleDest
   ): Promise<T[]> {
     const session = this.driver.session();
     try {
-      const result = await session.executeRead((transaction) => transaction.run(cypher, params));
+      const result = await session.executeRead(
+        (transaction) => transaction.run(cypher, params),
+        { timeout: PRAZO_CONSULTA_MS },
+      );
       return result.records.map(map);
     } finally {
       await session.close();

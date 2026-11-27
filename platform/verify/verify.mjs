@@ -1,18 +1,41 @@
 import assert from 'node:assert/strict';
+import * as grpc from '@grpc/grpc-js';
+import * as protoLoader from '@grpc/proto-loader';
 
 const baseUrl = 'http://catalogo:3000';
 
-async function waitForHealth() {
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
-    try {
-      const response = await fetch(`${baseUrl}/health`);
-      if (response.ok) return;
-    } catch {
-      // O serviço ainda está subindo.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+// O prazo de 2s do ADR-0003 vai em toda chamada: se o serviço não responder
+// até lá, a chamada falha e a verificação não passa.
+const prazoMs = 2000;
+
+const definicao = protoLoader.loadSync('/app/proto/validacao.proto', {
+  keepCase: false,
+  defaults: true,
+});
+const contrato = grpc.loadPackageDefinition(definicao);
+const ValidacaoCatalogo = contrato.catalogo.validacao.v1.ValidacaoCatalogo;
+
+function clienteValidacao(endereco) {
+  return new ValidacaoCatalogo(endereco, grpc.credentials.createInsecure());
+}
+
+function validar(cliente, id) {
+  return new Promise((resolve, reject) => {
+    cliente.validarProduto(
+      { produtoId: id },
+      { deadline: Date.now() + prazoMs },
+      (erro, resposta) => (erro ? reject(erro) : resolve(resposta)),
+    );
+  });
+}
+
+async function codigoValidacao(cliente, id) {
+  try {
+    await validar(cliente, id);
+    return grpc.status.OK;
+  } catch (erro) {
+    return erro.code;
   }
-  throw new Error('o catálogo não ficou saudável a tempo');
 }
 
 async function getJson(path) {
@@ -20,14 +43,12 @@ async function getJson(path) {
   return { status: response.status, body: await response.json() };
 }
 
-function assertProduto(produto, id, nome) {
+function assertProduto(produto, id, nome, disponivel = true) {
   assert.equal(produto.id, id);
   assert.equal(produto.nome, nome);
-  assert.equal(produto.disponivel, true);
+  assert.equal(produto.disponivel, disponivel);
   assert.equal(produto.categoria.nome, 'Papelaria');
 }
-
-await waitForHealth();
 
 const produto = await getJson('/produtos/prod-01');
 assert.equal(produto.status, 200);
@@ -40,7 +61,10 @@ assert.equal(produto.body.produtosRelacionados[0].nome, 'Caneta azul');
 
 const produtos = await getJson('/produtos');
 assert.equal(produtos.status, 200);
-assert.equal(produtos.body.produtos.length, 2);
+assert.deepEqual(
+  produtos.body.produtos.map((item) => item.id).sort(),
+  ['prod-01', 'prod-02', 'prod-03'],
+);
 assertProduto(
   produtos.body.produtos.find((item) => item.id === 'prod-01'),
   'prod-01',
@@ -50,4 +74,23 @@ assertProduto(
 const ausente = await getJson('/produtos/prod-inexistente');
 assert.equal(ausente.status, 404);
 
-console.log('Verificação pela borda REST concluída: produto, produto relacionado, migração e seed repetíveis.');
+const cliente = clienteValidacao('catalogo:50051');
+const clienteSemDependencia = clienteValidacao('catalogo-indisponivel:50051');
+
+try {
+  const disponivel = await validar(cliente, 'prod-01');
+  assert.equal(disponivel.disponivel, true);
+  assert.equal(await codigoValidacao(cliente, 'prod-inexistente'), grpc.status.NOT_FOUND);
+  assert.equal(await codigoValidacao(cliente, 'prod-03'), grpc.status.FAILED_PRECONDITION);
+  assert.equal(
+    await codigoValidacao(clienteSemDependencia, 'prod-01'),
+    grpc.status.UNAVAILABLE,
+  );
+} finally {
+  cliente.close();
+  clienteSemDependencia.close();
+}
+
+console.log(
+  'Verificação pelas bordas REST e gRPC concluída: consulta, validação, migração e seed repetíveis.',
+);

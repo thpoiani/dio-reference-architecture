@@ -10,7 +10,7 @@ A plataforma é construída em público, uma decisão por vez. Nesta etapa, o re
 
 ## Estado nesta etapa
 
-Existem o site e o laboratório do catálogo: Neo4j, migração e seed com Liquibase, e consulta REST de Produtos e Produtos relacionados. Ainda não há serviço de pedidos, serviço de pagamentos, mensageria ou contratos gRPC implementados. Cada nova capa entra em uma etapa seguinte, na ordem em que as decisões são tomadas.
+Existem o site e o laboratório do catálogo: Neo4j, migração e seed com Liquibase, consulta REST de Produtos e Produtos relacionados e validação gRPC unária de Produto. Ainda não há serviço de pedidos, serviço de pagamentos, mensageria nem eventos de produto no Kafka; o contrato gRPC existe, mas nenhum serviço de pedidos o consome nesta etapa. Cada nova capa entra em uma etapa seguinte, na ordem em que as decisões são tomadas.
 
 ## Encontros
 
@@ -46,11 +46,17 @@ Requer Docker Compose 2.20.3 ou superior.
 
 ```bash
 docker compose up --build -d
-docker compose wait verificacao
-docker compose logs verificacao
 ```
 
-O Compose sobe o Neo4j com a extensão do Liquibase instalada, aplica a migração e o seed como serviços one-shot executados duas vezes, inicia o serviço de catálogo e executa a verificação somente pela borda REST. A verificação confere o Produto semeado, o Produto relacionado e a repetição da migração e do seed sem duplicação.
+Para incluir a verificação e a instância usada no cenário de dependência falha, use o profile `verificacao`:
+
+```bash
+docker compose --profile verificacao up --build -d
+docker compose --profile verificacao wait verificacao
+docker compose --profile verificacao logs verificacao
+```
+
+O Compose sobe o Neo4j com a extensão do Liquibase instalada, aplica a migração e o seed como serviços one-shot executados duas vezes e inicia o serviço de catálogo com bordas REST e gRPC. Com o profile ativo, um cliente one-shot verifica as duas bordas: o Produto semeado, o Produto relacionado, a repetição da migração e do seed sem duplicação e os quatro resultados da validação — Produto disponível, Produto ausente, Produto indisponível e dependência falha em uma instância do catálogo cujo Neo4j está inalcançável.
 
 Para consultar manualmente:
 
@@ -58,14 +64,16 @@ Para consultar manualmente:
 curl http://localhost:3000/produtos/prod-01
 ```
 
-Para descartar volume e containers e recomeçar do zero: `docker compose down -v`.
+A borda gRPC unária escuta na porta `50051`; o contrato está em `services/catalogo/proto/validacao.proto`. A verificação usa um cliente one-shot dentro do Compose, sem exigir ferramenta local.
+
+Para descartar volume e containers e recomeçar do zero: `docker compose --profile verificacao down -v`.
 
 ## Estrutura
 
 - `website/` — site Docusaurus com a abertura, a agenda e o caminho reservado dos slides.
 - `compose.yaml` — ponto de entrada do laboratório; inclui as composições de plataforma e de serviço.
 - `platform/` — Neo4j, migração, seed e verificação one-shot.
-- `services/catalogo/` — serviço NestJS, domínio e borda REST do catálogo.
+- `services/catalogo/` — serviço NestJS, domínio, borda REST e validação gRPC do catálogo.
 - `.scratch/plataforma/` — especificações e tickets da evolução, em ordem numérica.
 - `docs/agents/` — convenções de trabalho do repositório.
 
