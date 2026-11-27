@@ -1,6 +1,9 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import neo4j, { Driver, Record as Neo4jRecord } from 'neo4j-driver';
-import { CatalogoRepository } from '../domain/catalogo.repository';
+import {
+  AtualizacaoProduto,
+  CatalogoRepository,
+  DadosProduto,
+} from '../domain/catalogo.repository';
 import { Categoria, Produto, ProdutoRelacionado } from '../domain/produto';
 
 function required(name: string): string {
@@ -12,14 +15,13 @@ function required(name: string): string {
 }
 
 const PRODUTO_PROJECTION = `RETURN p.id AS id, p.nome AS nome, p.disponivel AS disponivel,
-                            c.id AS categoriaId, c.nome AS categoriaNome`;
+                             c.id AS categoriaId, c.nome AS categoriaNome`;
 
 // O contrato de validação promete resposta em 2s (ADR-0003); a consulta deixa
 // margem para a serialização e a ida e volta da chamada.
 const PRAZO_CONSULTA_MS = 1500;
 
-@Injectable()
-export class Neo4jCatalogoRepository implements CatalogoRepository, OnModuleDestroy {
+export class Neo4jCatalogoRepository implements CatalogoRepository {
   private readonly driver: Driver;
 
   constructor() {
@@ -48,6 +50,19 @@ export class Neo4jCatalogoRepository implements CatalogoRepository, OnModuleDest
         { timeout: PRAZO_CONSULTA_MS },
       );
       return result.records.map(map);
+    } finally {
+      await session.close();
+    }
+  }
+
+  private async write(
+    cypher: string,
+    params: Record<string, string | boolean | null>,
+  ): Promise<Neo4jRecord[]> {
+    const session = this.driver.session();
+    try {
+      const result = await session.executeWrite((transaction) => transaction.run(cypher, params));
+      return result.records;
     } finally {
       await session.close();
     }
@@ -97,5 +112,57 @@ export class Neo4jCatalogoRepository implements CatalogoRepository, OnModuleDest
         nome: record.get('nome') as string,
       }),
     );
+  }
+
+  async incluirProduto(produto: DadosProduto): Promise<boolean> {
+    const existentes = await this.read(
+      'MATCH (p:Produto {id: $id}) RETURN p.id AS id',
+      { id: produto.id },
+      (record) => record.get('id') as string,
+    );
+    if (existentes.length > 0) {
+      return false;
+    }
+    await this.write(
+      `CREATE (p:Produto {id: $id, nome: $nome, disponivel: $disponivel})
+       WITH p
+       MERGE (c:Categoria {id: $categoriaId})
+       SET c.nome = $categoriaNome
+       MERGE (p)-[:PERTENCE_A]->(c)`,
+      {
+        id: produto.id,
+        nome: produto.nome,
+        disponivel: produto.disponivel,
+        categoriaId: produto.categoria.id,
+        categoriaNome: produto.categoria.nome,
+      },
+    );
+    return true;
+  }
+
+  async atualizarProduto(produto: AtualizacaoProduto): Promise<boolean> {
+    const registros = await this.write(
+      `MATCH (p:Produto {id: $id})
+       SET p.nome = coalesce($nome, p.nome),
+           p.disponivel = coalesce($disponivel, p.disponivel)
+       RETURN p.id AS id`,
+      {
+        id: produto.id,
+        nome: produto.nome ?? null,
+        disponivel: produto.disponivel ?? null,
+      },
+    );
+    return registros.length > 0;
+  }
+
+  async alterarRelacionamento(produtoId: string, relacionadoId: string): Promise<boolean> {
+    const registros = await this.write(
+      `MATCH (p:Produto {id: $produtoId})
+       MATCH (r:Produto {id: $relacionadoId})
+       MERGE (p)-[:RELACIONADO_A]->(r)
+       RETURN p.id AS id`,
+      { produtoId, relacionadoId },
+    );
+    return registros.length > 0;
   }
 }

@@ -61,10 +61,12 @@ assert.equal(produto.body.produtosRelacionados[0].nome, 'Caneta azul');
 
 const produtos = await getJson('/produtos');
 assert.equal(produtos.status, 200);
-assert.deepEqual(
-  produtos.body.produtos.map((item) => item.id).sort(),
-  ['prod-01', 'prod-02', 'prod-03'],
-);
+// O verificador de eventos cria produtos `prod-demo-*`; o conjunto semeado continua exato.
+const semeados = produtos.body.produtos
+  .map((item) => item.id)
+  .filter((id) => !id.startsWith('prod-demo-'))
+  .sort();
+assert.deepEqual(semeados, ['prod-01', 'prod-02', 'prod-03']);
 assertProduto(
   produtos.body.produtos.find((item) => item.id === 'prod-01'),
   'prod-01',

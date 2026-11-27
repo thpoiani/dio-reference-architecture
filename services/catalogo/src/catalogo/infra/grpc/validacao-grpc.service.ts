@@ -2,7 +2,8 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import path from 'node:path';
-import { ValidacaoProduto } from '../domain/validacao-produto';
+import { ValidarProdutoInput } from '../../api/dtos';
+import { ValidarProduto } from '../../api/use-cases/validar-produto';
 
 const PORTA_GRPC = 50051;
 const PRAZO_PADRAO_MS = 2000;
@@ -37,7 +38,7 @@ export class ValidacaoGrpcService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ValidacaoGrpcService.name);
   private server?: grpc.Server;
 
-  constructor(private readonly validacao: ValidacaoProduto) {}
+  constructor(private readonly validarProduto: ValidarProduto) {}
 
   async onModuleInit(): Promise<void> {
     const definicao = protoLoader.loadSync(
@@ -54,14 +55,15 @@ export class ValidacaoGrpcService implements OnModuleInit, OnModuleDestroy {
       const id = call.request.produtoId;
       const deadline = call.getDeadline();
       const prazoMs =
-        deadline instanceof Date
-          ? deadline.getTime() - Date.now()
-          : PRAZO_PADRAO_MS;
+        deadline instanceof Date ? deadline.getTime() - Date.now() : PRAZO_PADRAO_MS;
       try {
-        const situacao = await comPrazo(this.validacao.validar(id), prazoMs);
-        if (situacao === 'DISPONIVEL') {
+        const output = await comPrazo(
+          this.validarProduto.execute(ValidarProdutoInput.create(id)),
+          prazoMs,
+        );
+        if (output.situacao === 'DISPONIVEL') {
           callback(null, { disponivel: true });
-        } else if (situacao === 'AUSENTE') {
+        } else if (output.situacao === 'AUSENTE') {
           callback({
             code: grpc.status.NOT_FOUND,
             details: `Produto ${id} não encontrado`,

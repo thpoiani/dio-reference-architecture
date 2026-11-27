@@ -21,7 +21,7 @@ const expectations = [
   ['workflow usa o mesmo comando local', 'npm ci'],
   ['workflow usa o mesmo comando local', 'npm run build'],
   ['workflow usa o mesmo comando local', 'npm test'],
-  ['workflow executa sem permissão de escrita', 'node-version: 24'],
+  ['workflow executa sem permissão de escrita', 'node-version: 26'],
   ['workflow executa sem permissão de escrita', 'permissions:'],
   ['workflow executa sem permissão de escrita', 'contents: read'],
   ['workflow executa sem permissão de escrita', 'persist-credentials: false'],

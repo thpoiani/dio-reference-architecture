@@ -10,7 +10,7 @@ A plataforma é construída em público, uma decisão por vez. Nesta etapa, o re
 
 ## Estado nesta etapa
 
-Existem o site e o laboratório do catálogo: Neo4j, migração e seed com Liquibase, consulta REST de Produtos e Produtos relacionados e validação gRPC unária de Produto. Ainda não há serviço de pedidos, serviço de pagamentos, mensageria nem eventos de produto no Kafka; o contrato gRPC existe, mas nenhum serviço de pedidos o consome nesta etapa. Cada nova capa entra em uma etapa seguinte, na ordem em que as decisões são tomadas.
+Existem o site e o laboratório do catálogo: Neo4j, migração e seed com Liquibase, consulta REST de Produtos e Produtos relacionados, validação gRPC unária de Produto e eventos de produto no Kafka como CloudEvents 1.0 em JSON. Os casos de uso e os DTOs ficam na camada `api`; controllers e validação de request ficam em `infra/http`, sem tipo de framework no domínio. Ainda não há serviço de pedidos nem serviço de pagamentos; o contrato gRPC existe, mas nenhum serviço de pedidos o consome nesta etapa. Cada nova capa entra em uma etapa seguinte, na ordem em que as decisões são tomadas.
 
 ## Encontros
 
@@ -31,7 +31,7 @@ npm ci
 npm start
 ```
 
-Use Node.js 24, a mesma versão fixada no workflow de CI.
+Use Node.js 26, a mesma versão fixada no workflow de CI e no runtime distroless das imagens.
 
 Para verificar o build exatamente como será conferido depois:
 
@@ -66,14 +66,37 @@ curl http://localhost:3000/produtos/prod-01
 
 A borda gRPC unária escuta na porta `50051`; o contrato está em `services/catalogo/proto/validacao.proto`. A verificação usa um cliente one-shot dentro do Compose, sem exigir ferramenta local.
 
-Para descartar volume e containers e recomeçar do zero: `docker compose --profile verificacao down -v`.
+## Eventos de produto no Kafka
+
+O Kafka e a verificação dos eventos ficam atrás do profile `mensageria`, para que o caminho básico continue com apenas Neo4j e catálogo:
+
+```bash
+docker compose --profile mensageria up --build -d
+docker compose --profile mensageria wait verificacao-eventos
+docker compose --profile mensageria logs verificacao-eventos
+```
+
+O catálogo aceita uma operação didática de escrita para provocar os fatos, sem exigir outro serviço:
+
+```bash
+curl -X POST http://localhost:3000/produtos -H 'content-type: application/json' \
+  -d '{"id":"prod-04","nome":"Caderno didático","disponivel":true,"categoria":{"id":"cat-papelaria","nome":"Papelaria"}}'
+curl -X PATCH http://localhost:3000/produtos/prod-04 -H 'content-type: application/json' \
+  -d '{"disponivel":false}'
+curl -X PUT http://localhost:3000/produtos/prod-04/relacionados/prod-01
+```
+
+O verificador one-shot usa um id único por execução, provoca essas três mudanças e lê o tópico `dio.catalogo.produto.v1`, confirmando os eventos `io.dio.catalogo.produto.v1.criado`, `io.dio.catalogo.produto.v1.atualizado` e `io.dio.catalogo.produto.v1.relacionamento-alterado` como CloudEvents 1.0 structured. Cada envelope leva `specversion`, `type`, `source`, `id`, `time`, `datacontenttype` e `data` com os identificadores envolvidos e o fato ocorrido, construídos a partir da própria operação, sem consulta prévia ao catálogo. Avro e registro de schemas continuam fora desta etapa. Repetir manualmente o `POST` com um id já existente responde `409`, e um `PATCH` sem `nome` nem `disponivel` responde `400`: nenhum dos dois anuncia fato que não ocorreu.
+
+Para descartar volume e containers e recomeçar do zero: `docker compose --profile verificacao --profile mensageria down -v`.
 
 ## Estrutura
 
 - `website/` — site Docusaurus com a abertura, a agenda e o caminho reservado dos slides.
 - `compose.yaml` — ponto de entrada do laboratório; inclui as composições de plataforma e de serviço.
 - `platform/` — Neo4j, migração, seed e verificação one-shot.
-- `services/catalogo/` — serviço NestJS, domínio, borda REST e validação gRPC do catálogo.
+- `platform/mensageria/` — Kafka, operação didática de escrita e verificação dos eventos.
+- `services/catalogo/` — serviço NestJS, domínio, borda REST, validação gRPC e eventos de produto do catálogo.
 - `.scratch/plataforma/` — especificações e tickets da evolução, em ordem numérica.
 - `docs/agents/` — convenções de trabalho do repositório.
 

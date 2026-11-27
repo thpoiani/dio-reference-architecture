@@ -46,6 +46,22 @@ const adrPagamentos = await verifier.read(
   path.join(website, 'build', 'adr', '0004', 'index.html'),
   website,
 );
+const adrCasosDeUso = await verifier.read(
+  path.join(website, 'build', 'adr', '0005', 'index.html'),
+  website,
+);
+const adrCloudEvents = await verifier.read(
+  path.join(website, 'build', 'adr', '0006', 'index.html'),
+  website,
+);
+const adrDistroless = await verifier.read(
+  path.join(website, 'build', 'adr', '0007', 'index.html'),
+  website,
+);
+const adrTestes = await verifier.read(
+  path.join(website, 'build', 'adr', '0008', 'index.html'),
+  website,
+);
 const glossario = await verifier.read(
   path.join(website, 'build', 'glossario', 'index.html'),
   website,
@@ -695,6 +711,30 @@ const expectedContent = [
     'efeito do webhook simulado no laboratório',
     'O webhook simulado torna a forma do resultado do provedor parte do laboratório',
   ],
+  [adrCasosDeUso, 'ADR-0005 publicado', 'Casos de uso e DTOs no catálogo'],
+  [
+    adrCasosDeUso,
+    'casos de uso independentes de HTTP',
+    'Cada operação didática de escrita é um caso de uso com',
+  ],
+  [adrCloudEvents, 'ADR-0006 publicado', 'CloudEvents e nomenclatura de tópicos'],
+  [
+    adrCloudEvents,
+    'tópico do catálogo',
+    'dio.catalogo.produto.v1',
+  ],
+  [adrDistroless, 'ADR-0007 publicado', 'Imagens distroless e Node 26'],
+  [
+    adrDistroless,
+    'runtime distroless nonroot',
+    'gcr.io/distroless/nodejs26-debian13:nonroot',
+  ],
+  [adrTestes, 'ADR-0008 publicado', 'Estratégia de testes do catálogo'],
+  [
+    adrTestes,
+    'seams acordados',
+    'testados por <code>Input</code>/<code>Output</code> com fakes em memória',
+  ],
   [
     abertura,
     'link da abertura para o glossário',
@@ -873,5 +913,5 @@ for (const forbidden of [
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0004, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0008, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );

@@ -55,6 +55,10 @@ O laboratório é reproduzido por Compose com composições separadas por respon
 - Liquibase é o mecanismo único de migração, inclusive para o grafo, por meio da extensão mantida pela comunidade; a imagem do Neo4j inclui essa extensão.
 - Para tornar os Eventos observáveis, o laboratório aceita uma operação didática de escrita no catálogo: incluir produto, atualizar produto e alterar Produto relacionado. Essa operação é meio de demonstração, não nova exigência de produto.
 - O domínio adota Domain-Driven Design tático com agregados e repositórios próprios, sem biblioteca de domínio compartilhada com os outros contextos.
+- A camada `api` contém casos de uso e DTOs de entrada e saída imutáveis; controllers, validação de request e DTOs de request/response ficam em `infra/http`, conforme ADR-0005. Nenhum tipo de infraestrutura atravessa para `api` ou `domain`.
+- Os eventos usam envelope CloudEvents 1.0 em modo structured e o tópico `dio.catalogo.produto.v1`, conforme ADR-0006; o formato base continua JSON.
+- As imagens usam runtime distroless nonroot com Node 26, conforme ADR-0007; healthchecks sem shell são executados pelo próprio `node`.
+- Os testes seguem TDD nos seams de caso de uso e adaptador HTTP, com `node:test`, conforme ADR-0008; o one-shot do Compose permanece o seam externo de aceite.
 - A verificação acontece no limite externo: chamadas REST e gRPC e leitura do tópico do Kafka, executadas por serviço one-shot. Não há assertiva sobre estrutura interna do serviço como critério de aceite.
 - Cada ticket registrado aqui é fechado com comentário apontando o commit que o implementou. Spec, tickets e código formam o rastro SDD versionado.
 - A página do site descreve apenas o que já foi implementado, com título em notação C4, resumo de 30 segundos, fundamentos recolhíveis e referências externas, e linka ADR-0002 e glossário.
@@ -79,7 +83,7 @@ O laboratório é reproduzido por Compose com composições separadas por respon
 - Kubernetes, Cilium, ingress de produção, Backstage, AI Gateway, OpenFeature, Trivy, Falco, OPA e cert-manager.
 - Avro, Apicurio e registro de schemas.
 - Publicação de imagens no GHCR, criação de remote, tags de versão, mudança de visibilidade, GitHub Pages e geração de slides.
-- Novos ADRs: as decisões deste degrau já estão no ADR-0002; este spec apenas as torna executáveis.
+- Novos ADRs além dos já registrados: as decisões deste degrau estão no ADR-0002 e nos ADRs 0005 a 0008; este spec apenas as torna executáveis.
 
 ## Further Notes
 

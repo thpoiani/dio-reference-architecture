@@ -2,6 +2,9 @@
   "name": "dio-reference-architecture-site",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "start": "docusaurus start",
     "build": "docusaurus build",

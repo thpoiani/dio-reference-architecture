@@ -4,4 +4,5 @@ name: dio-reference-architecture
 # resolve seus próprios caminhos relativos ao seu diretório.
 include:
   - path: platform/compose.yaml
+  - path: platform/mensageria/compose.yaml
   - path: services/catalogo/compose.yaml
