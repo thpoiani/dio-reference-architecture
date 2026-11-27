@@ -1,5 +1,7 @@
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
-import { CategoriaDTO, ConsultarProdutosOutput, ProdutoDTO } from '../dtos';
+import { CategoriaDTO } from '../dtos/outputs/categoria-dto';
+import { ConsultarProdutosOutput } from '../dtos/outputs/consultar-produtos-output';
+import { ProdutoDTO } from '../dtos/outputs/produto-dto';
 
 export class ConsultarProdutos {
   constructor(private readonly repository: CatalogoRepository) {}

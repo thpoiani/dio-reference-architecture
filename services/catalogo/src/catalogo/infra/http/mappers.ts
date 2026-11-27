@@ -1,23 +1,19 @@
-import {
-  AlterarRelacionamentoInput,
-  AtualizarProdutoInput,
-  CategoriaInput,
-  ConsultarProdutoOutput,
-  ConsultarProdutosOutput,
-  FatoProdutoOutput,
-  IncluirProdutoInput,
-  ProdutoDTO,
-} from '../../api/dtos';
-import {
-  AtualizarProdutoRequest,
-  CategoriaResponse,
-  ConsultarProdutoResponse,
-  ConsultarProdutosResponse,
-  FatoProdutoResponse,
-  IncluirProdutoRequest,
-  ProdutoRelacionadoResponse,
-  ProdutoResponse,
-} from './dto';
+import { AlterarRelacionamentoInput } from '../../api/dtos/inputs/alterar-relacionamento-input';
+import { AtualizarProdutoInput } from '../../api/dtos/inputs/atualizar-produto-input';
+import { CategoriaInput } from '../../api/dtos/inputs/categoria-input';
+import { IncluirProdutoInput } from '../../api/dtos/inputs/incluir-produto-input';
+import { ConsultarProdutoOutput } from '../../api/dtos/outputs/consultar-produto-output';
+import { ConsultarProdutosOutput } from '../../api/dtos/outputs/consultar-produtos-output';
+import { FatoProdutoOutput } from '../../api/dtos/outputs/fato-produto-output';
+import { ProdutoDTO } from '../../api/dtos/outputs/produto-dto';
+import { AtualizarProdutoRequest } from './dto/requests/atualizar-produto-request';
+import { IncluirProdutoRequest } from './dto/requests/incluir-produto-request';
+import { CategoriaResponse } from './dto/responses/categoria-response';
+import { ConsultarProdutoResponse } from './dto/responses/consultar-produto-response';
+import { ConsultarProdutosResponse } from './dto/responses/consultar-produtos-response';
+import { FatoProdutoResponse } from './dto/responses/fato-produto-response';
+import { ProdutoRelacionadoResponse } from './dto/responses/produto-relacionado-response';
+import { ProdutoResponse } from './dto/responses/produto-response';
 
 export function incluirProdutoInputFrom(request: IncluirProdutoRequest): IncluirProdutoInput {
   return IncluirProdutoInput.create(

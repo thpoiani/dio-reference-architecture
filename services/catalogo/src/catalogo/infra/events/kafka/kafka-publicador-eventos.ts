@@ -1,7 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Kafka, Producer } from 'kafkajs';
-import { EventoProduto, FatoProduto, PublicadorEventos } from '../domain/eventos';
+import { EventoProduto, FatoProduto, PublicadorEventos } from '../../../domain/eventos';
 
 const TOPICO = 'dio.catalogo.produto.v1';
 const SOURCE = '/catalogo';

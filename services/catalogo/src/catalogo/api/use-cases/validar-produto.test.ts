@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
 import { Categoria, Produto } from '../../domain/produto';
-import { ValidarProdutoInput } from '../dtos';
+import { ValidarProdutoInput } from '../dtos/inputs/validar-produto-input';
 import { ValidarProduto } from './validar-produto';
 
 function repositorioCom(produto: Produto | null): CatalogoRepository {

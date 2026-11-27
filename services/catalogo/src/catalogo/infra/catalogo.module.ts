@@ -10,8 +10,8 @@ import { PUBLICADOR_EVENTOS, PublicadorEventos } from '../domain/eventos';
 import { ValidacaoGrpcService } from './grpc/validacao-grpc.service';
 import { CatalogoController } from './http/catalogo.controller';
 import { HealthController } from './http/health.controller';
-import { KafkaPublicadorEventos } from './kafka-publicador-eventos';
-import { Neo4jCatalogoRepository } from './neo4j-catalogo.repository';
+import { KafkaPublicadorEventos } from './events/kafka/kafka-publicador-eventos';
+import { Neo4jCatalogoRepository } from './repositories/neo4j/neo4j-catalogo.repository';
 
 // Único ponto que conhece concreções e casos de uso juntos: as camadas `api` e
 // `domain` recebem apenas interfaces, sem decorator ou tipo de framework.

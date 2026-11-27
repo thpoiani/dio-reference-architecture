@@ -3,8 +3,8 @@ import {
   AtualizacaoProduto,
   CatalogoRepository,
   DadosProduto,
-} from '../domain/catalogo.repository';
-import { Categoria, Produto, ProdutoRelacionado } from '../domain/produto';
+} from '../../../domain/catalogo.repository';
+import { Categoria, Produto, ProdutoRelacionado } from '../../../domain/produto';
 
 function required(name: string): string {
   const value = process.env[name];

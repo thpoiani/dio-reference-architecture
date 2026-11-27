@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import path from 'node:path';
-import { ValidarProdutoInput } from '../../api/dtos';
+import { ValidarProdutoInput } from '../../api/dtos/inputs/validar-produto-input';
 import { ValidarProduto } from '../../api/use-cases/validar-produto';
 
 const PORTA_GRPC = 50051;

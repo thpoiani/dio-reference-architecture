@@ -10,19 +10,17 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { ConsultarProdutoInput } from '../../api/dtos';
+import { ConsultarProdutoInput } from '../../api/dtos/inputs/consultar-produto-input';
 import { AlterarRelacionamento } from '../../api/use-cases/alterar-relacionamento';
 import { AtualizarProduto } from '../../api/use-cases/atualizar-produto';
 import { ConsultarProduto } from '../../api/use-cases/consultar-produto';
 import { ConsultarProdutos } from '../../api/use-cases/consultar-produtos';
 import { IncluirProduto } from '../../api/use-cases/incluir-produto';
-import {
-  AtualizarProdutoRequest,
-  ConsultarProdutoResponse,
-  ConsultarProdutosResponse,
-  FatoProdutoResponse,
-  IncluirProdutoRequest,
-} from './dto';
+import { AtualizarProdutoRequest } from './dto/requests/atualizar-produto-request';
+import { IncluirProdutoRequest } from './dto/requests/incluir-produto-request';
+import { ConsultarProdutoResponse } from './dto/responses/consultar-produto-response';
+import { ConsultarProdutosResponse } from './dto/responses/consultar-produtos-response';
+import { FatoProdutoResponse } from './dto/responses/fato-produto-response';
 import {
   alterarRelacionamentoInputFrom,
   atualizarProdutoInputFrom,

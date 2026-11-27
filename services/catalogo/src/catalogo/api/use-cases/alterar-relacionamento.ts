@@ -1,6 +1,7 @@
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
 import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
-import { AlterarRelacionamentoInput, FatoProdutoOutput } from '../dtos';
+import { AlterarRelacionamentoInput } from '../dtos/inputs/alterar-relacionamento-input';
+import { FatoProdutoOutput } from '../dtos/outputs/fato-produto-output';
 
 export class AlterarRelacionamento {
   constructor(

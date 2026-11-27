@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CatalogoRepository, DadosProduto } from '../../domain/catalogo.repository';
 import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
-import { CategoriaInput, IncluirProdutoInput } from '../dtos';
+import { CategoriaInput } from '../dtos/inputs/categoria-input';
+import { IncluirProdutoInput } from '../dtos/inputs/incluir-produto-input';
 import { IncluirProduto } from './incluir-produto';
 
 const comando = () =>

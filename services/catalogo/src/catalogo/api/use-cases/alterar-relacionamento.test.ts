@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
 import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
-import { AlterarRelacionamentoInput } from '../dtos';
+import { AlterarRelacionamentoInput } from '../dtos/inputs/alterar-relacionamento-input';
 import { AlterarRelacionamento } from './alterar-relacionamento';
 
 function casoCom(repositorio: CatalogoRepository, publicador: PublicadorEventos) {

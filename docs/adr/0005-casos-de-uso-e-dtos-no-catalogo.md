@@ -20,4 +20,4 @@ O [ADR-0002](/adr/0002) fixou NestJS para o catálogo, mas não separou o que é
 
 ## Consequências
 
-A composição ganha factories explícitas no módulo do NestJS e um arquivo de mapeamento por adaptador. Casos de uso passam a ser testáveis sem subir o serviço; a validação HTTP continua responsabilidade do adaptador.
+A composição ganha factories explícitas no módulo do NestJS e um arquivo de mapeamento por adaptador. Casos de uso passam a ser testáveis sem subir o serviço; a validação HTTP continua responsabilidade do adaptador. Cada DTO de input, output, request e response vive em seu próprio arquivo, em `dtos/inputs`, `dtos/outputs`, `dto/requests` e `dto/responses`, e cada consumo importa a classe diretamente, sem barrel. Os adaptadores seguem o mesmo critério de separação por responsabilidade: `infra/repositories/neo4j`, `infra/events/kafka`, `infra/http` e `infra/grpc`.

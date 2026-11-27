@@ -1,11 +1,9 @@
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
-import {
-  CategoriaDTO,
-  ConsultarProdutoInput,
-  ConsultarProdutoOutput,
-  ProdutoDTO,
-  ProdutoRelacionadoDTO,
-} from '../dtos';
+import { ConsultarProdutoInput } from '../dtos/inputs/consultar-produto-input';
+import { CategoriaDTO } from '../dtos/outputs/categoria-dto';
+import { ConsultarProdutoOutput } from '../dtos/outputs/consultar-produto-output';
+import { ProdutoDTO } from '../dtos/outputs/produto-dto';
+import { ProdutoRelacionadoDTO } from '../dtos/outputs/produto-relacionado-dto';
 
 export class ConsultarProduto {
   constructor(private readonly repository: CatalogoRepository) {}

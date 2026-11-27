@@ -1,6 +1,7 @@
 import type { CatalogoRepository } from '../../domain/catalogo.repository';
 import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
-import { FatoProdutoOutput, IncluirProdutoInput } from '../dtos';
+import { IncluirProdutoInput } from '../dtos/inputs/incluir-produto-input';
+import { FatoProdutoOutput } from '../dtos/outputs/fato-produto-output';
 
 export class IncluirProduto {
   constructor(

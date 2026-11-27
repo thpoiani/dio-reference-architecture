@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AtualizacaoProduto, CatalogoRepository } from '../../domain/catalogo.repository';
 import type { EventoProduto, PublicadorEventos } from '../../domain/eventos';
-import { AtualizarProdutoInput } from '../dtos';
+import { AtualizarProdutoInput } from '../dtos/inputs/atualizar-produto-input';
 import { AtualizarProduto } from './atualizar-produto';
 
 function repositorioCom(resultado: boolean, escritas: AtualizacaoProduto[]) {

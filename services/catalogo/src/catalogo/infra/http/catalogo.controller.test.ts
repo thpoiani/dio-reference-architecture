@@ -2,23 +2,19 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException, ValidationPipe } from '@nestjs/common';
-import {
-  AlterarRelacionamentoInput,
-  AtualizarProdutoInput,
-  FatoProdutoOutput,
-  IncluirProdutoInput,
-} from '../../api/dtos';
+import { AlterarRelacionamentoInput } from '../../api/dtos/inputs/alterar-relacionamento-input';
+import { AtualizarProdutoInput } from '../../api/dtos/inputs/atualizar-produto-input';
+import { IncluirProdutoInput } from '../../api/dtos/inputs/incluir-produto-input';
+import { FatoProdutoOutput } from '../../api/dtos/outputs/fato-produto-output';
 import { AlterarRelacionamento } from '../../api/use-cases/alterar-relacionamento';
 import { AtualizarProduto } from '../../api/use-cases/atualizar-produto';
 import { ConsultarProduto } from '../../api/use-cases/consultar-produto';
 import { ConsultarProdutos } from '../../api/use-cases/consultar-produtos';
 import { IncluirProduto } from '../../api/use-cases/incluir-produto';
 import { CatalogoController } from './catalogo.controller';
-import {
-  AtualizarProdutoRequest,
-  CategoriaRequest,
-  IncluirProdutoRequest,
-} from './dto';
+import { AtualizarProdutoRequest } from './dto/requests/atualizar-produto-request';
+import { CategoriaRequest } from './dto/requests/categoria-request';
+import { IncluirProdutoRequest } from './dto/requests/incluir-produto-request';
 
 function controllerCom(
   incluir: Partial<IncluirProduto> = {},
