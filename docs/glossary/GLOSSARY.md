@@ -1,0 +1,52 @@
+---
+title: Glossário da linguagem ubíqua
+slug: /
+---
+
+# Glossário da linguagem ubíqua
+
+<p className="dio-kicker">termos derivados das especificações e dos ADRs</p>
+
+Os termos abaixo têm significado único nas especificações de produto e nos ADRs de domínio. Produto, categoria, pedido e pagamento vêm do produto; Evento e Comando nomeiam as duas formas de comunicação já descritas nos documentos: o fato anunciado e a solicitação com resposta esperada. Nomes de estruturas de código, esquemas de mensagem e infraestrutura ainda não implementados não são termos deste glossário.
+
+| Termo | Domínio | Definição |
+| --- | --- | --- |
+| Contexto delimitado | Catálogo, pedidos e pagamentos | Fronteira explícita de responsabilidade e linguagem; cada contexto possui seus dados. |
+| Produto | Catálogo | A oferta que a empresa disponibiliza e que pode ser descoberta. |
+| Categoria | Catálogo | O agrupamento que organiza produtos e permite navegação. |
+| Produto relacionado | Catálogo | Outro produto conectado a um produto, usado para recomendar ou complementar a oferta. |
+| Produto criado | Catálogo | O evento que anuncia a inclusão de um produto na oferta. |
+| Produto atualizado | Catálogo | O evento que anuncia a mudança em um produto da oferta. |
+| Relacionamento alterado | Catálogo | O evento que anuncia a mudança em um produto relacionado. |
+| Evento de produto | Catálogo | Fato do catálogo anunciado sem exigir consulta prévia; inclui produto criado, produto atualizado e relacionamento alterado. |
+| Pedido | Pedidos | A intenção de compra que percorre um ciclo de vida. |
+| Ciclo de vida do pedido | Pedidos | O caminho que a intenção de compra percorre, do registro até o resultado reconhecido pelo produto. |
+| Criado | Pedidos | Estado em que a intenção de compra é registrada. |
+| Validado | Pedidos | Estado em que o catálogo confirma o que foi pedido. |
+| Concluído | Pedidos | Estado em que o ciclo termina. |
+| Cancelado | Pedidos | Estado em que a intenção deixa de seguir. |
+| Pedido criado | Pedidos | O evento que anuncia o registro da intenção de compra. |
+| Pagamento | Pagamentos | O resultado reconhecido da cobrança. |
+| Resultado do provedor | Pagamentos | A confirmação ou falha da cobrança que o domínio precisa reconhecer. |
+| Pagamento aprovado | Pagamentos | O evento que anuncia a confirmação da cobrança. |
+| Pagamento falhado | Pagamentos | O evento que anuncia a falha da cobrança. |
+| Evento | Catálogo, pedidos e pagamentos | Um fato que já aconteceu e é anunciado sem destinatário específico. |
+| Comando | Catálogo, pedidos e pagamentos | Solicitação dirigida a um contexto para executar uma ação, como criar pedido ou validar no catálogo, com resposta esperada. |
+
+## O que não se confunde com o quê
+
+- **Pedido não é produto.** Produto é a oferta; pedido é a intenção de compra dessa oferta.
+- **Categoria não é produto.** Categoria organiza produtos para navegação; não é a oferta em si.
+- **Pagamento não é pedido.** Pedido coordena a intenção; pagamento registra o resultado da cobrança dessa intenção.
+- **Pedido não é comando.** Pedido é a intenção de compra que o produto acompanha; comando é a solicitação dirigida a um contexto.
+- **Evento não é comando.** Evento comunica um fato que já aconteceu; comando solicita uma ação com resposta esperada. O pedido é a intenção; `pedido criado` é o evento que a anuncia.
+
+## Origem dos termos
+
+- [Especificação de produto — catálogo](/especificacoes/catalogo)
+- [Especificação de produto — pedidos](/especificacoes/pedidos)
+- [Especificação de produto — pagamentos](/especificacoes/pagamentos)
+- [ADR-0001 — Papel dos componentes no SaaS](/adr/0001)
+- [ADR-0002 — Decisões técnicas do catálogo](/adr/0002)
+- [ADR-0003 — Decisões técnicas de pedidos](/adr/0003)
+- [ADR-0004 — Decisões técnicas de pagamentos](/adr/0004)

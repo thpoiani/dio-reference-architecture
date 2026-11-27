@@ -33,6 +33,16 @@ const config = {
         sidebarPath: false,
       },
     ],
+    [
+      '@docusaurus/plugin-content-docs',
+      {
+        id: 'glossary',
+        path: '../docs/glossary',
+        routeBasePath: 'glossario',
+        include: ['GLOSSARY.md'],
+        sidebarPath: false,
+      },
+    ],
   ],
 
   themes: ['@docusaurus/theme-mermaid'],

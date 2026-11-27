@@ -46,6 +46,10 @@ const adrPagamentos = await verifier.read(
   path.join(website, 'build', 'adr', '0004', 'index.html'),
   website,
 );
+const glossario = await verifier.read(
+  path.join(website, 'build', 'glossario', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -691,10 +695,119 @@ const expectedContent = [
     'efeito do webhook simulado no laboratório',
     'O webhook simulado torna a forma do resultado do provedor parte do laboratório',
   ],
+  [
+    abertura,
+    'link da abertura para o glossário',
+    'href="/dio-reference-architecture/glossario"',
+  ],
+  [glossario, 'glossário publicado', 'Glossário da linguagem ubíqua'],
+  [
+    glossario,
+    'origem dos termos nas especificações e nos ADRs',
+    'Produto, categoria, pedido e pagamento vêm do produto; Evento e Comando nomeiam as duas formas de comunicação já descritas nos documentos',
+  ],
+  [
+    glossario,
+    'nenhum termo de implementação pendente como decisão',
+    'Nomes de estruturas de código, esquemas de mensagem e infraestrutura ainda não implementados não são termos deste glossário',
+  ],
+  [glossario, 'coluna de domínio no glossário', '<th>Domínio</th>'],
+  [
+    glossario,
+    'pedido não é produto',
+    '<strong>Pedido não é produto.</strong> Produto é a oferta; pedido é a intenção de compra dessa oferta.',
+  ],
+  [
+    glossario,
+    'categoria não é produto',
+    '<strong>Categoria não é produto.</strong> Categoria organiza produtos para navegação; não é a oferta em si.',
+  ],
+  [
+    glossario,
+    'pagamento não é pedido',
+    '<strong>Pagamento não é pedido.</strong> Pedido coordena a intenção; pagamento registra o resultado da cobrança dessa intenção.',
+  ],
+  [
+    glossario,
+    'pedido não é comando',
+    '<strong>Pedido não é comando.</strong> Pedido é a intenção de compra que o produto acompanha; comando é a solicitação dirigida a um contexto.',
+  ],
+  [
+    glossario,
+    'evento não é comando',
+    '<strong>Evento não é comando.</strong> Evento comunica um fato que já aconteceu; comando solicita uma ação com resposta esperada.',
+  ],
+  [glossario, 'seção de origem dos termos', 'Origem dos termos'],
+  [
+    glossario,
+    'origem no catálogo',
+    'href="/dio-reference-architecture/especificacoes/catalogo">Especificação de produto — catálogo',
+  ],
+  [
+    glossario,
+    'origem nos pedidos',
+    'href="/dio-reference-architecture/especificacoes/pedidos">Especificação de produto — pedidos',
+  ],
+  [
+    glossario,
+    'origem nos pagamentos',
+    'href="/dio-reference-architecture/especificacoes/pagamentos">Especificação de produto — pagamentos',
+  ],
+  [
+    glossario,
+    'origem no ADR-0001',
+    'href="/dio-reference-architecture/adr/0001">ADR-0001 — Papel dos componentes no SaaS',
+  ],
+  [
+    glossario,
+    'origem no ADR-0002',
+    'href="/dio-reference-architecture/adr/0002">ADR-0002 — Decisões técnicas do catálogo',
+  ],
+  [
+    glossario,
+    'origem no ADR-0003',
+    'href="/dio-reference-architecture/adr/0003">ADR-0003 — Decisões técnicas de pedidos',
+  ],
+  [
+    glossario,
+    'origem no ADR-0004',
+    'href="/dio-reference-architecture/adr/0004">ADR-0004 — Decisões técnicas de pagamentos',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
   verifier.expect(source, label, needle);
+}
+
+// Cada termo do glossário pertence a um domínio e traz sua definição.
+for (const [term, domain, definition] of [
+  ['Contexto delimitado', 'Catálogo, pedidos e pagamentos', 'Fronteira explícita de responsabilidade'],
+  ['Produto', 'Catálogo', 'A oferta que a empresa disponibiliza'],
+  ['Categoria', 'Catálogo', 'O agrupamento que organiza produtos'],
+  ['Produto relacionado', 'Catálogo', 'Outro produto conectado a um produto'],
+  ['Produto criado', 'Catálogo', 'O evento que anuncia a inclusão de um produto'],
+  ['Produto atualizado', 'Catálogo', 'O evento que anuncia a mudança em um produto da oferta'],
+  ['Relacionamento alterado', 'Catálogo', 'O evento que anuncia a mudança em um produto relacionado'],
+  ['Evento de produto', 'Catálogo', 'Fato do catálogo anunciado sem exigir consulta prévia'],
+  ['Pedido', 'Pedidos', 'A intenção de compra que percorre'],
+  ['Ciclo de vida do pedido', 'Pedidos', 'O caminho que a intenção de compra percorre'],
+  ['Criado', 'Pedidos', 'Estado em que a intenção de compra é registrada'],
+  ['Validado', 'Pedidos', 'Estado em que o catálogo confirma o que foi pedido'],
+  ['Concluído', 'Pedidos', 'Estado em que o ciclo termina'],
+  ['Cancelado', 'Pedidos', 'Estado em que a intenção deixa de seguir'],
+  ['Pedido criado', 'Pedidos', 'O evento que anuncia o registro da intenção de compra'],
+  ['Pagamento', 'Pagamentos', 'O resultado reconhecido da cobrança'],
+  ['Resultado do provedor', 'Pagamentos', 'A confirmação ou falha da cobrança'],
+  ['Pagamento aprovado', 'Pagamentos', 'O evento que anuncia a confirmação da cobrança'],
+  ['Pagamento falhado', 'Pagamentos', 'O evento que anuncia a falha da cobrança'],
+  ['Evento', 'Catálogo, pedidos e pagamentos', 'Um fato que já aconteceu'],
+  ['Comando', 'Catálogo, pedidos e pagamentos', 'Solicitação dirigida a um contexto'],
+]) {
+  verifier.expect(
+    glossario,
+    `termo ${term} com domínio e definição`,
+    `<td>${term}</td><td>${domain}</td><td>${definition}`,
+  );
 }
 
 // Guarda contra o vazamento das escolhas já previstas na topologia alvo.
@@ -743,6 +856,22 @@ for (const forbidden of [
   verifier.forbid(adrPagamentos, 'nenhuma decisão de outro domínio antecipada', forbidden);
 }
 
+// O glossário é linguagem de domínio: não apresenta estruturas ainda não escritas
+// nem tecnologia como se fossem termos do produto.
+for (const forbidden of [
+  'agregado',
+  'repositório',
+  'Docker Compose',
+  'Neo4j',
+  'NestJS',
+  'Spring Boot',
+  'FastAPI',
+  'MySQL',
+  'Liquibase',
+]) {
+  verifier.forbid(glossario, 'nenhum termo de implementação no glossário', forbidden);
+}
+
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0004, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0004, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );
