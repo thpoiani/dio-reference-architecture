@@ -23,6 +23,18 @@ const config = {
     },
   ],
 
+  plugins: [
+    [
+      '@docusaurus/plugin-content-docs',
+      {
+        id: 'product-specs',
+        path: '../docs/product',
+        routeBasePath: 'especificacoes',
+        sidebarPath: false,
+      },
+    ],
+  ],
+
   themes: ['@docusaurus/theme-mermaid'],
 
   markdown: {

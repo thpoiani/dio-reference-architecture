@@ -22,6 +22,10 @@ const adr = await verifier.read(
   path.join(website, 'build', 'adr', '0001', 'index.html'),
   website,
 );
+const catalogo = await verifier.read(
+  path.join(website, 'build', 'especificacoes', 'catalogo', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -182,6 +186,76 @@ const expectedContent = [
     'Decisões técnicas detalhadas de stack, contrato, evento e persistência ficam explicitamente reservadas para os ADRs de domínio',
   ],
   [adr, 'nenhum componente implementado', 'Nenhum componente é implementado'],
+  [
+    componentes,
+    'link da necessidade dos componentes para a especificação do catálogo',
+    'href="/dio-reference-architecture/especificacoes/catalogo"',
+  ],
+  [
+    catalogo,
+    'especificação de produto do catálogo',
+    'Especificação de produto — catálogo',
+  ],
+  [
+    catalogo,
+    'catálogo como contexto delimitado com linguagem própria',
+    'Catálogo é um contexto delimitado, com linguagem própria',
+  ],
+  [
+    catalogo,
+    'responsabilidade de negócio do catálogo',
+    'expõe e mantém o conhecimento de produtos',
+  ],
+  [
+    catalogo,
+    'primeira exclusão da responsabilidade',
+    'Fora da responsabilidade ficam a coordenação da compra',
+  ],
+  [
+    catalogo,
+    'segunda exclusão da responsabilidade',
+    'o estado do pedido e a reconciliação de cobranças',
+  ],
+  [
+    catalogo,
+    'produto como informação possuída',
+    '<td>Produto</td><td>A oferta que a empresa disponibiliza',
+  ],
+  [
+    catalogo,
+    'categoria como informação possuída',
+    '<td>Categoria</td><td>O agrupamento que organiza produtos',
+  ],
+  [
+    catalogo,
+    'produto relacionado como informação possuída',
+    '<td>Produto relacionado</td><td>Outro produto conectado',
+  ],
+  [
+    catalogo,
+    'contrato REST de consulta como obrigação do domínio',
+    'o domínio deve permitir consultar produtos e suas relações',
+  ],
+  [
+    catalogo,
+    'contrato gRPC de validação oferecido a pedidos',
+    'o domínio deve oferecer ao contexto de pedidos uma forma síncrona de validar se o que está sendo pedido existe e está disponível',
+  ],
+  [
+    catalogo,
+    'comunicação assíncrona exigida pelo produto',
+    'O produto precisa comunicar mudanças no conhecimento de catálogo',
+  ],
+  [
+    catalogo,
+    'eventos de produto no Kafka como comunicação assíncrona',
+    'como comunicação assíncrona: produto criado',
+  ],
+  [
+    catalogo,
+    'nenhuma decisão técnica registrada',
+    'Nenhuma linguagem, banco ou framework é decidido aqui',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -189,6 +263,8 @@ for (const [source, label, needle] of expectedContent) {
 }
 
 // Guarda contra o vazamento das escolhas já previstas na topologia alvo.
+// A especificação do catálogo não entra aqui: o Kafka é exigência de produto
+// nela, e os demais nomes de stack pertencem ao ADR-0002, ainda não escrito.
 for (const page of [componentes, adr]) {
   for (const forbidden of ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL', 'Kafka']) {
     verifier.forbid(page, 'nenhuma escolha técnica de domínio antecipada', forbidden);
@@ -196,5 +272,5 @@ for (const page of [componentes, adr]) {
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADR-0001, referências e caminho dos slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADR-0001, especificação do catálogo, referências e slides presentes.',
 );
