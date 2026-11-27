@@ -1,6 +1,6 @@
 # Spec: Implementação de pedidos
 
-Status: ready-for-agent
+Status: closed
 
 Bloqueado por: 03-dominios (ADR-0003 e glossário) e 04-implementacao-catalogo (contrato gRPC e tópico de eventos)
 
@@ -91,3 +91,15 @@ O laboratório é reproduzido por Compose com composições separadas por respon
 - A ordem dos tickets segue dependências reais: criação e consulta antes da validação, validação antes do evento, e os três antes da narrativa.
 - Os ADRs 0009 a 0014 e os critérios adicionais desta fatia foram autorizados explicitamente pelo usuário em 2026-11-27; o rastro registra a autorização antes da implementação.
 - O Java 21 é deliberadamente o estado atual do componente. A discussão de modernização futura usa o método evidence-first do artigo "How to choose the next safe step in application modernization" e fica registrada no ADR-0009, sem execução nesta etapa.
+
+## Retrospectiva
+
+Registro final do esforço, com lições para os próximos serviços e para o rastro SDD:
+
+1. **O verificador one-shot do Compose é o critério de aceite, não o teste interno.** Os 19 testes Java cobriram casos de uso e traduções, mas a prova do ticket 03 só existiu quando o consumidor one-shot leu o tópico e a instância com broker inalcançável devolveu `503` sem evento. Manter essa separação evita confundir "teste verde" com "comportamento observável".
+2. **Falha de dependência precisa de estado, não só de erro.** As revisões do ticket 02 fixaram o `200` idempotente na revalidação e o `404` para id inexistente; a do ticket 03 acrescentou o estado no `503` de publicação. Respostas de erro sem estado deixavam o aluno sem saber se o pedido mudou.
+3. **Cada profile do Compose precisa ter um objetivo verificável.** `verificacao` existe para provar REST/gRPC e a falha do catálogo; `mensageria` existe para provar o evento e a falha do broker. O caminho básico permanece executável sem dependências opcionais. Na narrativa, a porta 8083 — não a 8081 — é a que publica.
+4. **Texto de site é parte do sistema.** A página nova tornou falsa uma frase da página do catálogo que dizia que nenhum pedido consumia o contrato gRPC; a revisão Standards pegou a contradição, e agora o verificador do build proíbe as duas formas antigas. Páginas que descrevem o mesmo serviço em momentos diferentes precisam de asserções cruzadas.
+5. **Asserção fraca é quase pior que asserção ausente.** A revisão Spec mostrou que procurar só a palavra `Concluído` deixaria passar uma rota nova, e que procurar só `Liquibase 5.0.4` não provaria migração única. As verificações agora procuram as frases que dizem o que não existe.
+6. **Errar rápido dentro do contrato é melhor que esconder falha.** Status gRPC fora do contrato é relançado em vez de virar `DEPENDENCY_UNAVAILABLE`; `acks: all` e `enable.idempotence` ficaram de fora por ampliarem o ADR-0013. A próxima decisão de confiabilidade deve vir com ADR e evidência, não com configuração silenciosa.
+7. **O rastro SDD fecha com commit, não com intenção.** Cada ticket tem implementação e fechamento com hash; a spec, o mapa e os tickets formam a sequência 01–04. A retro não muda o código nem inventa decisão: ela afina o ambiente para o próximo esforço.
