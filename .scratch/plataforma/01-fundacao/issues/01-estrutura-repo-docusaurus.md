@@ -15,3 +15,7 @@
 - [ ] O site segue as regras de branding da DIO lidas do repositório de skills, sem instalar `dio-brand` ou `dio-slides` no projeto nesta etapa
 - [ ] Existe um arquivo de exemplo de variáveis de ambiente e um ignore que mantém segredos e artefatos locais fora do repositório
 - [ ] Nenhum remote é criado e nada é publicado como parte deste ticket
+
+## Comments
+
+- 2026-11-27: implementado no commit `5c87043`. Build do site e `npm test` verificados localmente; revisão nos eixos Standards e Spec aplicada antes do commit. Nenhum remote foi criado e nada foi publicado.
