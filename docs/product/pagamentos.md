@@ -47,7 +47,7 @@ O resultado do provedor é simulado. Isso mantém o estudo concentrado na fronte
 
 ## O que não é decidido aqui
 
-Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no ADR-0004.
+Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0004](/adr/0004).
 
 <details className="fundamento">
 <summary>O webhook é uma decisão técnica?</summary>

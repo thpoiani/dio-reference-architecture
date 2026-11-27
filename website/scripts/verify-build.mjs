@@ -42,6 +42,10 @@ const adrPedidos = await verifier.read(
   path.join(website, 'build', 'adr', '0003', 'index.html'),
   website,
 );
+const adrPagamentos = await verifier.read(
+  path.join(website, 'build', 'adr', '0004', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -616,6 +620,77 @@ const expectedContent = [
     'efeito do prazo na disponibilidade do catálogo',
     'O prazo de 2 segundos faz da disponibilidade da validação no catálogo parte do contrato entre os dois contextos',
   ],
+  [
+    pagamentos,
+    'link da especificação de pagamentos para o ADR-0004',
+    'href="/dio-reference-architecture/adr/0004"',
+  ],
+  [adrPagamentos, 'ADR-0004 publicado', 'ADR-0004'],
+  [
+    adrPagamentos,
+    'título das decisões técnicas de pagamentos',
+    'Decisões técnicas de pagamentos',
+  ],
+  [
+    adrPagamentos,
+    'origem na especificação de produto',
+    'href="/dio-reference-architecture/especificacoes/pagamentos">especificação de produto de pagamentos',
+  ],
+  [
+    adrPagamentos,
+    'Python com FastAPI e webhook simulado',
+    'Python com FastAPI e webhook simulado',
+  ],
+  [
+    adrPagamentos,
+    'motivo do Python com FastAPI e do webhook simulado',
+    'A necessidade é receber e reconhecer a confirmação ou a falha da cobrança sem depender de um provedor real; FastAPI mantém esse ponto de entrada pequeno e direto',
+  ],
+  [
+    adrPagamentos,
+    'eventos publicados no Kafka em JSON',
+    '<strong>Pagamento aprovado</strong> e <strong>Pagamento falhado</strong> são publicados no Kafka com JSON como formato base',
+  ],
+  [
+    adrPagamentos,
+    'conteúdo dos eventos',
+    'Cada evento carrega o identificador do pedido e o resultado reconhecido',
+  ],
+  [
+    adrPagamentos,
+    'escopo didático sem regras financeiras complexas',
+    'Regras financeiras complexas ficam fora de escopo por decisão didática',
+  ],
+  [
+    adrPagamentos,
+    'alternativa de linguagem diferente com motivo',
+    '<strong>Linguagem diferente:</strong> não adotada porque o laboratório não precisa adotar a estrutura dos outros serviços',
+  ],
+  [
+    adrPagamentos,
+    'alternativa de integração real com motivo',
+    '<strong>Integração real com provedor:</strong> não adotada porque o laboratório precisa de um resultado controlável e repetível',
+  ],
+  [
+    adrPagamentos,
+    'padrão de domínio adotado',
+    'Domain-Driven Design tático',
+  ],
+  [
+    adrPagamentos,
+    'sem biblioteca de domínio compartilhada',
+    'sem biblioteca de domínio compartilhada',
+  ],
+  [
+    adrPagamentos,
+    'nenhum artefato criado',
+    'Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado',
+  ],
+  [
+    adrPagamentos,
+    'efeito do webhook simulado no laboratório',
+    'O webhook simulado torna a forma do resultado do provedor parte do laboratório',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -652,7 +727,22 @@ for (const forbidden of [
 ]) {
   verifier.forbid(adrPedidos, 'nenhuma decisão de outro domínio antecipada', forbidden);
 }
+for (const forbidden of [
+  'Neo4j',
+  'Node.js',
+  'NestJS',
+  'Liquibase',
+  'modelo de grafo',
+  'MySQL',
+  'Java 21',
+  'Spring Boot',
+  'REST',
+  'gRPC',
+  'camada anti-corrupção',
+]) {
+  verifier.forbid(adrPagamentos, 'nenhuma decisão de outro domínio antecipada', forbidden);
+}
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0003, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADRs 0001 a 0004, especificações de catálogo, pedidos e pagamentos, referências e slides presentes.',
 );
