@@ -11,6 +11,15 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://mysql:3306/pedidos}
     username: ${SPRING_DATASOURCE_USERNAME:pedidos}
     password: ${SPRING_DATASOURCE_PASSWORD:pedidos-lab}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKER:kafka:19092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+pedidos:
+  eventos:
+    topico: ${KAFKA_TOPICO_PEDIDOS:dio.pedidos.v1}
 
 catalogo:
   grpc:

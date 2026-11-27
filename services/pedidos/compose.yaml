@@ -96,6 +96,36 @@ services:
       catalogo-indisponivel:
         condition: service_healthy
 
+  # Instância com o profile Spring "mensageria", única a publicar no Kafka.
+  # O caminho básico usa o publicador no-op e não depende do broker.
+  pedidos-mensageria:
+    <<: *pedidos
+    profiles: [mensageria]
+    environment:
+      <<: *pedidos-env
+      SPRING_PROFILES_ACTIVE: mensageria
+      KAFKA_BROKER: kafka:19092
+    ports:
+      - "${PEDIDOS_MENSAGERIA_PORT:-8083}:8080"
+    depends_on:
+      <<: *pedidos-deps
+      kafka:
+        condition: service_healthy
+
+  # Instância idêntica, apontando para broker inalcançável. Prova que a falha
+  # de publicação devolve 503 sem alterar o estado do pedido (ADR-0013).
+  pedidos-kafka-indisponivel:
+    <<: *pedidos
+    profiles: [mensageria]
+    environment:
+      <<: *pedidos-env
+      SPRING_PROFILES_ACTIVE: mensageria
+      KAFKA_BROKER: kafka-indisponivel:19092
+    ports:
+      - "${PEDIDOS_KAFKA_INDISPONIVEL_PORT:-8084}:8080"
+    depends_on:
+      <<: *pedidos-deps
+
   verificacao-pedidos:
     profiles: [verificacao]
     build:
@@ -105,6 +135,24 @@ services:
       pedidos:
         condition: service_healthy
       pedidos-indisponivel:
+        condition: service_healthy
+
+  verificacao-eventos-pedidos:
+    profiles: [mensageria]
+    build:
+      context: ./verify-eventos
+    image: dio-verificacao-eventos-pedidos:local
+    environment:
+      PEDIDOS_URL: http://pedidos-mensageria:8080
+      PEDIDOS_SEM_KAFKA_URL: http://pedidos-kafka-indisponivel:8080
+      KAFKA_BROKER: kafka:19092
+      KAFKA_TOPICO_PEDIDOS: dio.pedidos.v1
+    depends_on:
+      pedidos-mensageria:
+        condition: service_healthy
+      pedidos-kafka-indisponivel:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
 
 volumes:

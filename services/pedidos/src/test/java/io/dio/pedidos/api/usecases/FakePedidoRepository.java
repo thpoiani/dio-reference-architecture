@@ -6,11 +6,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 class FakePedidoRepository implements PedidoRepository {
 
   private final Map<String, Pedido> pedidos = new HashMap<>();
   private final List<Pedido> salvos = new ArrayList<>();
+  private int consultas;
 
   @Override
   public void save(Pedido pedido) {
@@ -19,11 +21,16 @@ class FakePedidoRepository implements PedidoRepository {
   }
 
   @Override
-  public java.util.Optional<Pedido> findById(String id) {
-    return java.util.Optional.ofNullable(pedidos.get(id));
+  public Optional<Pedido> findById(String id) {
+    consultas++;
+    return Optional.ofNullable(pedidos.get(id));
   }
 
   List<Pedido> salvos() {
     return List.copyOf(salvos);
+  }
+
+  int consultas() {
+    return consultas;
   }
 }

@@ -3,6 +3,7 @@ package io.dio.pedidos.infra.http.mappers;
 import io.dio.pedidos.api.dtos.outputs.PedidoOutput;
 import io.dio.pedidos.domain.EstadoPedido;
 import io.dio.pedidos.infra.http.dto.responses.PedidoResponse;
+import io.dio.pedidos.infra.mappers.EstadoPedidoMapper;
 
 public final class PedidoHttpMapper {
 
@@ -13,11 +14,6 @@ public final class PedidoHttpMapper {
   }
 
   public static String toEstado(EstadoPedido estado) {
-    return switch (estado) {
-      case CREATED -> "Criado";
-      case VALIDATED -> "Validado";
-      case COMPLETED -> "Concluído";
-      case CANCELLED -> "Cancelado";
-    };
+    return EstadoPedidoMapper.toLabel(estado);
   }
 }

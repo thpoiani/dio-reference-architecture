@@ -6,6 +6,7 @@ import io.dio.pedidos.api.dtos.inputs.ValidarPedidoInput;
 import io.dio.pedidos.api.usecases.ConsultarPedido;
 import io.dio.pedidos.api.usecases.CriarPedido;
 import io.dio.pedidos.api.usecases.PedidoNaoEncontrado;
+import io.dio.pedidos.api.usecases.PublicacaoIndisponivel;
 import io.dio.pedidos.api.usecases.ValidacaoIndisponivel;
 import io.dio.pedidos.api.usecases.ValidarPedido;
 import io.dio.pedidos.infra.http.dto.requests.CriarPedidoRequest;
@@ -38,9 +39,19 @@ public class PedidosController {
 
   @PostMapping
   public ResponseEntity<?> criar(@RequestBody CriarPedidoRequest request) {
-    var output = criarPedido.execute(new CriarPedidoInput(request.produtoId()));
-    var response = PedidoHttpMapper.toResponse(output);
-    return ResponseEntity.created(URI.create("/pedidos/" + response.id())).body(response);
+    try {
+      var output = criarPedido.execute(new CriarPedidoInput(request.produtoId()));
+      var response = PedidoHttpMapper.toResponse(output);
+      return ResponseEntity.created(URI.create("/pedidos/" + response.id())).body(response);
+    } catch (PublicacaoIndisponivel ex) {
+      return ResponseEntity.status(503)
+          .body(
+              Map.of(
+                  "erro",
+                  "publicacao-indisponivel",
+                  "estado",
+                  PedidoHttpMapper.toEstado(ex.estado())));
+    }
   }
 
   @GetMapping("/{id}")
