@@ -6,11 +6,15 @@
 
 **Status:** ready-for-agent
 
-- [ ] O ADR referencia a especificação de produto de pagamentos como origem da decisão
-- [ ] Python com FastAPI e o webhook simulado do provedor são justificados como resposta à necessidade de receber o resultado do provedor
-- [ ] Os eventos de pagamento aprovado e pagamento falhado são registrados com suas decisões de implementação
-- [ ] A ausência de regras financeiras complexas aparece como decisão de escopo didático
-- [ ] As alternativas consideradas — linguagem diferente e integração real com provedor — aparecem com o motivo da não adoção
-- [ ] O padrão de domínio adotado é registrado, sem biblioteca compartilhada com os outros domínios
-- [ ] O ADR está numerado como 0004, publicado no site e com o build verificado
-- [ ] Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado neste ticket
+- [x] O ADR referencia a especificação de produto de pagamentos como origem da decisão
+- [x] Python com FastAPI e o webhook simulado do provedor são justificados como resposta à necessidade de receber o resultado do provedor
+- [x] Os eventos de pagamento aprovado e pagamento falhado são registrados com suas decisões de implementação
+- [x] A ausência de regras financeiras complexas aparece como decisão de escopo didático
+- [x] As alternativas consideradas — linguagem diferente e integração real com provedor — aparecem com o motivo da não adoção
+- [x] O padrão de domínio adotado é registrado, sem biblioteca compartilhada com os outros domínios
+- [x] O ADR está numerado como 0004, publicado no site e com o build verificado
+- [x] Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado neste ticket
+
+## Comments
+
+- 2026-11-27: implementado no commit `a4d8e86`. O ADR canônico está em `docs/adr/0004-decisoes-tecnicas-de-pagamentos.md`, publicado em `/adr/0004` e linkado a partir da especificação de produto de pagamentos. Revisão nos eixos Standards e Spec aplicada antes do commit; o verificador cobre a origem no produto, Python/FastAPI e webhook simulado com justificativa ligada à necessidade de receber o resultado, eventos aprovado/falhado no Kafka em JSON, limite didático de escopo, alternativas com motivos, DDD tático sem biblioteca compartilhada e guarda contra decisões de outros domínios. Nenhum código, contrato versionado, migração aplicada ou infraestrutura foi criado.
