@@ -36,7 +36,11 @@ const config = {
     [
       '@docusaurus/preset-classic',
       {
-        docs: false,
+        docs: {
+          path: '../docs/adr',
+          routeBasePath: 'adr',
+          sidebarPath: false,
+        },
         blog: false,
         theme: {
           customCss: './src/css/custom.css',

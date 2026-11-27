@@ -18,6 +18,10 @@ const componentes = await verifier.read(
   path.join(website, 'build', 'componentes', 'index.html'),
   website,
 );
+const adr = await verifier.read(
+  path.join(website, 'build', 'adr', '0001', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -109,6 +113,75 @@ const expectedContent = [
     'nenhuma decisão técnica de domínio nesta etapa',
     'nenhuma linguagem, banco, framework, contrato ou evento é decidido',
   ],
+  [
+    componentes,
+    'link da necessidade dos componentes para o ADR-0001',
+    'href="/dio-reference-architecture/adr/0001"',
+  ],
+  [adr, 'ADR-0001 publicado', 'ADR-0001'],
+  [adr, 'papel dos componentes', 'Papel dos componentes no SaaS'],
+  [
+    adr,
+    'motivo de produto do ADR linkado à página anterior',
+    'href="/dio-reference-architecture/componentes">necessidade de produto dos três componentes',
+  ],
+  [
+    adr,
+    'papel do catálogo',
+    'expõe e mantém conhecimento de produtos',
+  ],
+  [
+    adr,
+    'papel dos pedidos',
+    'coordena o ciclo de vida do pedido',
+  ],
+  [
+    adr,
+    'papel dos pagamentos',
+    'reconcilia o resultado do provedor',
+  ],
+  [adr, 'fronteira do catálogo', 'Catálogo não coordena a compra'],
+  [
+    adr,
+    'outra fronteira do catálogo',
+    'não guarda estado de pedido',
+  ],
+  [
+    adr,
+    'fronteira dos pedidos',
+    'Pedidos não guarda o conhecimento de produtos',
+  ],
+  [
+    adr,
+    'outra fronteira dos pedidos',
+    'não reconcilia o resultado do provedor',
+  ],
+  [
+    adr,
+    'fronteira dos pagamentos',
+    'Pagamentos não decide se o pedido é válido',
+  ],
+  [
+    adr,
+    'outra fronteira dos pagamentos',
+    'não substitui o catálogo como fonte do que é oferecido',
+  ],
+  [adr, 'colaboração em termos de papel', 'Colaboração por papel'],
+  [
+    adr,
+    'colaboração sem sintaxe de contrato ou tecnologia',
+    'sem definir sintaxe de contrato, eventos ou tecnologias',
+  ],
+  [adr, 'linguagem ubíqua', 'linguagem ubíqua'],
+  [adr, 'termo Produto no contexto Catálogo', 'Produto — contexto Catálogo'],
+  [adr, 'termo Pedido no contexto Pedidos', 'Pedido — contexto Pedidos'],
+  [adr, 'termo Pagamento no contexto Pagamentos', 'Pagamento — contexto Pagamentos'],
+  [
+    adr,
+    'decisões técnicas reservadas',
+    'Decisões técnicas detalhadas de stack, contrato, evento e persistência ficam explicitamente reservadas para os ADRs de domínio',
+  ],
+  [adr, 'nenhum componente implementado', 'Nenhum componente é implementado'],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -116,10 +189,12 @@ for (const [source, label, needle] of expectedContent) {
 }
 
 // Guarda contra o vazamento das escolhas já previstas na topologia alvo.
-for (const forbidden of ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL', 'Kafka']) {
-  verifier.forbid(componentes, 'nenhuma escolha técnica de domínio antecipada', forbidden);
+for (const page of [componentes, adr]) {
+  for (const forbidden of ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL', 'Kafka']) {
+    verifier.forbid(page, 'nenhuma escolha técnica de domínio antecipada', forbidden);
+  }
 }
 
 verifier.finish(
-  'Build verificado: abertura com título, camadas de leitura, topologia C4, referências, contexto, componentes e caminho dos slides presentes.',
+  'Build verificado: abertura, contexto, componentes, ADR-0001, referências e caminho dos slides presentes.',
 );
