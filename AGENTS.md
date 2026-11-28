@@ -1,3 +1,11 @@
+## Platform state
+
+Current stage and ticket order: `.scratch/plataforma/map.md`.
+
+## Review standards
+
+Apply `CODING_STANDARDS.md` when reviewing changes.
+
 ## Agent skills
 
 ### Issue tracker

@@ -6,11 +6,11 @@ Plataforma de referência de uma série sobre Arquitetura Evolutiva, System Desi
 
 Em vez de entregar um sistema pronto e esconder o caminho até ele, a plataforma é construída em público, uma decisão por vez. Cada virada vira um registro que pode ser lido, discutido e comparado com a versão anterior. O material completo fica em um único site.
 
-A plataforma é construída em público, uma decisão por vez. Nesta etapa, o repositório traz o material do curso e o primeiro serviço executável: o catálogo.
+O estado atual e a ordem dos esforços ficam no [mapa da plataforma](.scratch/plataforma/map.md).
 
-## Estado nesta etapa
+## Estado atual
 
-Existem o site e o laboratório do catálogo: Neo4j, migração e seed com Liquibase, consulta REST de Produtos e Produtos relacionados, validação gRPC unária de Produto e eventos de produto no Kafka como CloudEvents 1.0 em JSON. Os casos de uso e os DTOs ficam na camada `api`; controllers e validação de request ficam em `infra/http`, sem tipo de framework no domínio. Ainda não há serviço de pedidos nem serviço de pagamentos; o contrato gRPC existe, mas nenhum serviço de pedidos o consome nesta etapa. Cada nova capa entra em uma etapa seguinte, na ordem em que as decisões são tomadas.
+Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado, uma retrospectiva final. O mapa da plataforma é a fonte única da ordem das fatias e do que já pode ser observado em cada serviço; as páginas do site descrevem o estado implementado de catálogo, pedidos e pagamentos.
 
 ## Encontros
 
@@ -42,13 +42,18 @@ npm test
 
 ## Verificação automatizada
 
-Na raiz do repositório, um único comando confere as convenções de layout e roda os testes do catálogo e do site:
+Na raiz do repositório, um único comando confere as convenções de layout e roda os testes de catálogo, pedidos, pagamentos e do site:
 
 ```bash
 npm test
 ```
 
-Há dois workflows de CI: `site.yml` cobre `website/**` e `catalogo.yml` cobre `services/catalogo/**` e `platform/**`. Ambos usam apenas permissão de leitura e não publicam nada.
+Há quatro workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml` e `pagamentos.yml`. Todos usam apenas permissão de leitura e não publicam nada. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
+
+### Gotchas locais
+
+- `npm test` usa `python3.14`. Em máquinas com mais de uma versão de Python, coloque o ambiente de pagamentos primeiro no `PATH`: `PATH=services/pagamentos/.venv/bin:$PATH npm test`.
+- Evite `--force-recreate` na pilha inteira: em uma execução o Kafka saiu com status `137`. Use `up --build -d` sem essa opção.
 
 ## Rodando o laboratório do catálogo
 
