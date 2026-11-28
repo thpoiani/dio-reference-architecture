@@ -4,6 +4,7 @@ import io.dio.pedidos.api.dtos.inputs.ValidarPedidoInput;
 import io.dio.pedidos.api.dtos.outputs.PedidoOutput;
 import io.dio.pedidos.api.mappers.PedidoOutputMapper;
 import io.dio.pedidos.domain.EstadoPedido;
+import io.dio.pedidos.domain.NotificadorEstadoPedido;
 import io.dio.pedidos.domain.Pedido;
 import io.dio.pedidos.domain.PedidoRepository;
 import io.dio.pedidos.domain.ReferenciaValidator;
@@ -13,10 +14,15 @@ public class ValidarPedido {
 
   private final PedidoRepository repository;
   private final ReferenciaValidator validator;
+  private final NotificadorEstadoPedido notificador;
 
-  public ValidarPedido(PedidoRepository repository, ReferenciaValidator validator) {
+  public ValidarPedido(
+      PedidoRepository repository,
+      ReferenciaValidator validator,
+      NotificadorEstadoPedido notificador) {
     this.repository = repository;
     this.validator = validator;
+    this.notificador = notificador;
   }
 
   public PedidoOutput execute(ValidarPedidoInput input) {
@@ -38,6 +44,7 @@ public class ValidarPedido {
         };
 
     repository.save(atualizado);
+    notificador.notificar(atualizado);
     return PedidoOutputMapper.toOutput(atualizado);
   }
 }

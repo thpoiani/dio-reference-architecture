@@ -31,7 +31,7 @@ Os termos abaixo têm significado único nas especificações de produto e nos A
 | Pagamento aprovado | Pagamentos | O evento que anuncia a confirmação da cobrança. |
 | Pagamento falhado | Pagamentos | O evento que anuncia a falha da cobrança. |
 | Evento | Catálogo, pedidos e pagamentos | Um fato que já aconteceu e é anunciado sem destinatário específico. |
-| Comando | Catálogo, pedidos e pagamentos | Solicitação dirigida a um contexto para executar uma ação, como criar pedido ou validar no catálogo, com resposta esperada. |
+| Comando | Catálogo, pedidos e pagamentos | Solicitação dirigida a um contexto para executar uma ação, como criar pedido, validar no catálogo ou autorizar pagamento, com resposta esperada. |
 
 ## O que não se confunde com o quê
 

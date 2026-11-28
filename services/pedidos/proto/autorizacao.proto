@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package pagamentos.autorizacao.v1;
+
+service AutorizacaoPagamentos {
+  rpc Autorizar(AutorizarRequest) returns (AutorizarResponse);
+}
+
+message AutorizarRequest {
+  string pedido_id = 1;
+  string valor = 2;
+  string moeda = 3;
+  string token = 4;
+}
+
+message AutorizarResponse {
+  string pagamento_id = 1;
+  string resultado = 2;
+  string motivo = 3;
+}

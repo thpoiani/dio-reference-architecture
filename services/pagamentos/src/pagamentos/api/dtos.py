@@ -4,18 +4,19 @@ from pagamentos.domain import Pagamento, ResultadoPagamento
 
 
 @dataclass(frozen=True)
-class ReconhecerResultadoInput:
-    evento_id: str
+class AutorizarPagamentoInput:
     pedido_id: str
-    resultado: ResultadoPagamento
+    valor: str
+    moeda: str
+    token: str
 
 
 @dataclass(frozen=True)
-class ReconhecerResultadoOutput:
+class AutorizarPagamentoOutput:
     id: str
     pedido_id: str
     resultado: ResultadoPagamento
-    criado: bool
+    motivo: str
 
 
 @dataclass(frozen=True)

@@ -3,3 +3,5 @@ pydantic==2.14.4
 uvicorn==0.54.0
 psycopg[binary]==3.3.9
 confluent-kafka==2.16.2
+grpcio==1.85.4
+protobuf==7.35.1

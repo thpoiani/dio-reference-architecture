@@ -26,7 +26,7 @@ Os estados que o produto precisa reconhecer são: **Criado**, quando a intençã
 ## Contratos exigidos
 
 - **Criação de pedido (REST):** o domínio deve permitir registrar a intenção de compra. Esta é uma obrigação de criação; campos, rotas e implementação ficam para o ADR.
-- **Consulta de pedido (REST):** o domínio deve permitir acompanhar o ciclo de vida do pedido. Esta é uma obrigação de consulta; projeção e implementação ficam para o ADR.
+- **Consulta de pedido (REST):** o domínio deve permitir acompanhar o ciclo de vida do pedido. Esta é uma obrigação de consulta; o acompanhamento do desfecho ao cliente por SSE e a projeção ficam para o ADR.
 - **Validação no catálogo:** antes de avançar, o pedido precisa confirmar no catálogo que o que foi pedido existe e está disponível. Essa necessidade é síncrona: quem coordena o pedido precisa da resposta para continuar. Catálogo e pedidos são contextos distintos, com linguagem e dados próprios; a tradução entre as duas linguagens é uma decisão reservada ao ADR.
 
 <details className="fundamento">

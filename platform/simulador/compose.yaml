@@ -9,7 +9,6 @@ services:
     environment:
       CATALOGO_URL: http://catalogo:3000
       PEDIDOS_URL: http://pedidos-mensageria:8080
-      PAGAMENTOS_URL: http://pagamentos-mensageria:8000
       KAFKA_BROKER: kafka:19092
     depends_on:
       catalogo:

@@ -1,15 +1,15 @@
 ---
 title: Pagamentos implementado
-description: O que passou a existir em pagamentos depois das fatias de webhook, eventos e preparação para CDC, ligado ao ADR-0004.
+description: O que passou a existir em pagamentos depois do comando de autorização, do provedor simulado, dos eventos e da fronteira PCI, ligado ao ADR-0019.
 ---
 
 # C4 Container — pagamentos implementado
 
-<p className="dio-kicker">Estado implementado · ADR-0004 executado</p>
+<p className="dio-kicker">Estado implementado · ADR-0019 executado</p>
 
 ## Em 30 segundos
 
-Pagamentos saiu do papel. Há um serviço Python com FastAPI que recebe o resultado do provedor por um webhook simulado, reconhece esse resultado em Postgres e publica `pagamento-aprovado` ou `pagamento-falhado` no tópico `dio.pagamentos.v1` como CloudEvents 1.0 em JSON. O banco está preparado para replicação lógica, mas nenhum CDC foi executado. A publicação acontece no profile `mensageria`; o caminho básico usa publicador no-op. O serviço é isolado: não consome `pedido-criado`, não consulta pedidos nem catálogo, e nenhuma regra financeira complexa entrou no laboratório. Compare com [C4 Container — catálogo implementado](/catalogo-implementado) e [C4 Container — pedidos implementado](/pedidos-implementados) para ver onde as fronteiras ficam; a [C4 Container — jornada simulada](/jornada-simulada) mostra os três em sequência sem transformar o isolamento em integração.
+Pagamentos saiu do papel. Há um serviço Python com FastAPI que recebe um Comando de autorização por gRPC de pedidos, chama o `provedor-stub` por requisição direta, registra o Pagamento em Postgres com `pedidoId` como chave de idempotência e publica `pagamento-aprovado` ou `pagamento-falhado` no tópico `dio.pagamentos.v1` como CloudEvents 1.0 em JSON. O `token` trafega no comando, mas nenhum dado de cartão entra em proto, evento, log ou consulta. O banco está preparado para replicação lógica, mas nenhum CDC foi executado. A publicação acontece no profile `mensageria`; o caminho básico usa publicador no-op. O webhook do [ADR-0016](/adr/0016) foi removido porque não há mais chamada de provedor entrando no serviço: o [ADR-0019](/adr/0019) contradiz essa parte do desenho anterior. Compare com [C4 Container — catálogo implementado](/catalogo-implementado) e [C4 Container — pedidos implementado](/pedidos-implementados); a [C4 Container — jornada simulada](/jornada-simulada) mostra os três em sequência.
 
 [Voltar à abertura](/)
 
@@ -22,58 +22,60 @@ Pagamentos saiu do papel. Há um serviço Python com FastAPI que recebe o result
 title: C4 Container — pagamentos implementado
 ---
 flowchart LR
-  cliente["Cliente HTTP · curl"]
-  verificador["Verificação one-shot · REST"]
-  pagamentos["pagamentos · Python 3.14 · FastAPI"]
-  semBroker["pagamentos · broker inalcançável"]
+  pedidos["pedidos · Java · cliente gRPC"]
+  verificador["Verificação one-shot · gRPC"]
+  pagamentos["pagamentos · Python 3.14 · FastAPI · gRPC"]
+  semProvedor["pagamentos · provedor inalcançável"]
+  provedor["provedor-stub · fora dos contextos"]
   postgres[("Postgres · WAL lógico")]
   kafka["Kafka · dio.pagamentos.v1"]
   eventos["Verificação one-shot · eventos"]
   preparacao["Verificação one-shot · preparação"]
 
-  cliente -->|"POST /webhooks/pagamentos"| pagamentos
-  cliente -->|"resultado com falha de publicação"| semBroker
-  verificador -->|"REST · 201, 200, 400"| pagamentos
+  pedidos -->|"AutorizarPagamento · token opaco"| pagamentos
+  verificador -->|"gRPC · aprovado, recusado, indisponível"| pagamentos
+  verificador -->|"gRPC"| semProvedor
+  pagamentos -->|"requisição direta"| provedor
   pagamentos -->|"psycopg · SQL explícito"| postgres
   pagamentos -. "CloudEvents 1.0 · JSON" .-> kafka
   kafka -. "consumo one-shot" .-> eventos
   preparacao -. "pg_settings e pg_class" .-> postgres
 ```
 
-Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada indica evento no Kafka ou leitura de configuração. Os três verificadores são serviços one-shot do Compose: não ficam rodando e não fazem parte de uma topologia alvo.
+Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada indica evento no Kafka ou leitura de configuração. Os verificadores são serviços one-shot do Compose: não ficam rodando e não fazem parte de uma topologia alvo.
 
 <details className="fundamento">
-<summary>O que mudou entre a decisão e a execução?</summary>
+<summary>O que mudou entre a decisão anterior e a execução?</summary>
 
-O ADR-0004 escolheu Python com FastAPI, webhook simulado, eventos de pagamento no Kafka em JSON, DDD tático e regras financeiras complexas fora de escopo. A execução transformou cada escolha em algo que pode ser chamado: `POST /webhooks/pagamentos` devolve `201` com `id`, `pedidoId`, `resultado` e header `Location`; `GET /pagamentos/{id}` devolve o resultado reconhecido ou `404`; payload inválido devolve `400`. A decisão continua a mesma — o que mudou é poder vê-la funcionando.
+O ADR-0004 escolheu Python com FastAPI, um ponto de entrada simulado, eventos de pagamento no Kafka em JSON, DDD tático e regras financeiras complexas fora de escopo. O [ADR-0019](/adr/0019) manteve o runtime e os eventos, mas trocou o webhook por um comando gRPC e passou a chamar o provedor. A execução transformou isso em bordas observáveis: o comando devolve `pagamentoId`, `resultado` e `motivo`; `GET /pagamentos/{id}` devolve o registro reconhecido ou `404`; o provedor com prefixo `recusar-` no token produz `pagamento-falhado`.
 
 </details>
 
 <details className="fundamento">
-<summary>Por que o mesmo resultado não vira dois pagamentos?</summary>
+<summary>Por que o mesmo pedido não vira dois pagamentos?</summary>
 
-O `eventoId` identifica o resultado recebido. A primeira chamada persiste e publica; a repetição do mesmo identificador devolve `200` com o resultado já reconhecido, sem novo registro e sem novo evento. Um payload conflitante com o mesmo `eventoId` também é ignorado. A regra é atômica no banco por `INSERT ... ON CONFLICT (evento_id) DO NOTHING`: não é uma leitura seguida de escrita, que deixaria duas requisições concorrentes criando registros diferentes.
+O `pedidoId` é a chave de idempotência. A primeira chamada persiste e publica; a repetição do mesmo `pedidoId` devolve o Pagamento já registrado, sem nova cobrança e sem novo evento. A restrição de unicidade criada pelo Liquibase protege a regra no banco: não é uma leitura seguida de escrita, que deixaria duas requisições concorrentes criando registros diferentes. O `evento_id` continua derivado do `pedidoId` para preservar o formato do evento.
 
 </details>
 
 <details className="fundamento">
 <summary>Por que existe uma consulta se o produto não a exige?</summary>
 
-`GET /pagamentos/{id}` serve ao laboratório: permite observar a fatia sem inspecionar o banco. Não é uma exigência da especificação de produto, nem um contrato oferecido a pedidos ou a qualquer outro contexto. A integração entre contextos continua apenas nos eventos publicados.
+`GET /pagamentos/{id}` serve ao laboratório: permite observar a fatia sem inspecionar o banco. Não é contrato oferecido a pedidos nem a qualquer outro contexto — a decisão do Pedido vem da resposta do comando, não desta consulta. A integração entre contextos é o comando de autorização; os eventos publicados continuam sem consumidor interno.
 
 </details>
 
 <details className="fundamento">
 <summary>O que o evento carrega?</summary>
 
-O ADR-0018 fixou CloudEvents 1.0 structured em JSON, com `specversion`, `type`, `source`, `id`, `time`, `datacontenttype` e `data`. O `type` é `io.dio.pagamentos.v1.pagamento-aprovado` ou `io.dio.pagamentos.v1.pagamento-falhado`, o `source` é `/pagamentos` e `data` traz apenas `fato`, `pagamentoId`, `pedidoId` e `resultado`. Não há código de provedor, valor financeiro ou regra de pedido no evento, nem schema registry nesta etapa.
+O ADR-0018 fixou CloudEvents 1.0 structured em JSON, com `specversion`, `type`, `source`, `id`, `time`, `datacontenttype` e `data`. O `type` é `io.dio.pagamentos.v1.pagamento-aprovado` ou `io.dio.pagamentos.v1.pagamento-falhado`, o `source` é `/pagamentos` e `data` traz apenas `fato`, `pagamentoId`, `pedidoId` e `resultado`. Não há token, valor financeiro, código de provedor ou regra de pedido no evento, nem schema registry nesta etapa.
 
 </details>
 
 <details className="fundamento">
-<summary>O que acontece quando o Kafka falha?</summary>
+<summary>O que acontece quando o provedor ou o Kafka falha?</summary>
 
-Se o broker está inalcançável, a borda devolve `503` com `erro: publicacao-indisponivel` e `resultado`. O registro criado na tentativa é removido antes da resposta, e o produtor é purgado para que uma mensagem antiga não seja entregue depois dessa remoção. Assim, a repetição do mesmo `eventoId` tenta publicar de novo. Isso é uma simplificação didática: não há promessa de entrega exatamente uma vez, nem outbox, nesta etapa.
+Se o provedor está inalcançável, o comando termina em `UNAVAILABLE`, nenhum Pagamento é persistido e pedidos responde `503 pagamento-indisponivel` sem mudar o estado do Pedido. Se o broker está inalcançável, a borda devolve `503` com `resultado` explícito: a compensação do [ADR-0016](/adr/0016) remove o registro antes da resposta, e o produtor é purgado para que uma mensagem antiga não seja entregue depois dessa remoção. A repetição tenta publicar de novo. Isso é uma simplificação didática: não há promessa de entrega exatamente uma vez, nem outbox, nesta etapa.
 
 </details>
 
@@ -85,16 +87,16 @@ Não. O ADR-0017 preparou o cenário: `wal_level=logical`, parâmetros de replic
 </details>
 
 <details className="fundamento">
-<summary>Por que Python e FastAPI?</summary>
+<summary>Por que Python, FastAPI e uma fronteira PCI?</summary>
 
-É a escolha do ADR-0004, repetida com propósito: o laboratório ganha um terceiro runtime, diferente de Node.js e Java, sem transformar pagamentos em um sistema financeiro. O provedor é simulado porque o laboratório precisa de um resultado controlável e repetível, não de credenciais reais. A fronteira com pedidos não foi inventada: pagamentos não consome `pedido-criado` e não decide se o pedido é válido.
+É a escolha do ADR-0004, repetida com propósito: o laboratório ganha um terceiro runtime, diferente de Node.js e Java, sem transformar pagamentos em um sistema financeiro. O provedor é simulado porque o laboratório precisa de um resultado controlável e repetível, não de credenciais reais. A CDE fica restrita a pagamentos, seu Postgres, ao `provedor-stub` e aos segredos da cobrança; pedidos conhece apenas um token opaco. A topologia alvo exige mTLS nos dois saltos, mas **o laboratório não é certificado PCI, não emite certificados e não promete conformidade**.
 
 </details>
 
 <details className="fundamento">
 <summary>Por que caso de uso, domínio e adaptação ficam separados?</summary>
 
-O ADR-0015 colocou casos de uso e DTOs imutáveis em `api`, o agregado `Pagamento` e as portas em `domain`, e FastAPI, psycopg e o cliente Kafka em `infra`, com composição explícita. Nenhum tipo de catálogo ou pedidos entra no domínio: a referência ao pedido é texto possuído pelo evento. O ADR-0018 fixou Python 3.14 em `pyproject.toml`, imagem, CI e comando local, com TDD em pytest e fakes em memória; o verificador one-shot continua sendo o seam soberano.
+O ADR-0015 colocou casos de uso e DTOs imutáveis em `api`, o agregado `Pagamento` e as portas em `domain`, e o servidor gRPC, FastAPI, psycopg e o cliente Kafka em `infra`, com composição explícita. Nenhum tipo de catálogo ou pedidos entra no domínio: a referência ao pedido é texto possuído pelo comando e pelo evento. O ADR-0018 fixou Python 3.14 em `pyproject.toml`, imagem, CI e comando local, com TDD em pytest e fakes em memória; o verificador one-shot continua sendo o seam soberano.
 
 </details>
 
@@ -105,31 +107,30 @@ docker compose --profile verificacao --profile mensageria up --build -d
 docker compose --profile verificacao wait verificacao-pagamentos
 docker compose --profile verificacao wait verificacao-cdc-pagamentos
 docker compose --profile mensageria wait verificacao-eventos-pagamentos
-curl -i -X POST http://localhost:8091/webhooks/pagamentos \
-  -H 'content-type: application/json' \
-  -d '{"eventoId":"evt-01","pedidoId":"ped-01","resultado":"aprovado"}'
 ```
 
-A porta <strong>8091 é a instância que publica no Kafka</strong>; a 8090 é o caminho básico, com publicador no-op, e a 8092 aponta para um broker inalcançável e devolve `503`. Sem profiles, o Compose sobe Postgres, as duas one-shots de migração e pagamentos. O profile `verificacao` acrescenta o cliente one-shot das bordas REST e a verificação da preparação para CDC; o profile `mensageria` acrescenta o Kafka, a instância publicadora, a instância com broker inalcançável e o consumidor one-shot dos eventos. Os verificadores estão em `services/pagamentos/verify/`, `services/pagamentos/verify-eventos/` e `services/pagamentos/verify-cdc/`.
+O profile `verificacao` exercita o comando aprovado, recusado, repetido e com provedor inalcançável; o profile `mensageria` acrescenta o Kafka, a instância publicadora, a instância com broker inalcançável e o consumidor one-shot dos eventos; o profile `simulacao` executa a jornada completa. Os verificadores estão em `services/pagamentos/verify/`, `services/pagamentos/verify-eventos/` e `services/pagamentos/verify-cdc/`. O provedor simulado está em `platform/provedor-stub/` e não pertence a nenhum dos três contextos.
 
 ## O que ainda não existe
 
 - **Não há CDC executado.** Não há Debezium, Kafka Connect, slot de replicação, publicação de mudanças ou tópico de mudanças — apenas a preparação observável do Postgres.
-- **Nenhum contexto consome os eventos de pagamentos.** Pagamentos também não consome `pedido-criado`; o evento de pedidos segue sem assinante nesta etapa.
-- **Não há integração real com provedor nem regras financeiras complexas.** O webhook é simulado; impostos, conciliação, valores, moedas e estornos ficam fora de escopo.
+- **Nenhum contexto consome os fatos de pagamentos.** Pagamentos também não consome `pedido-criado`; o gatilho da cobrança é o comando gRPC, não um evento.
+- **Não há webhook de entrada nem callback simulado.** O provedor é chamado por requisição direta e responde ao comando; nenhuma borda de callback foi mantida.
+- **Não há integração real com provedor, certificado, PAN, CVV ou regras financeiras complexas.** O `token` é fictício; impostos, conciliação, valores, moedas e estornos ficam fora de escopo.
 - **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
 - **Não há remote, tag de versão, mudança de visibilidade, GitHub Pages nem publicação de imagem.** A publicação continua sob decisão humana explícita.
 
 ## Origem das decisões
 
-As escolhas técnicas estão no [ADR-0004](/adr/0004), nascido da [especificação de produto de pagamentos](/especificacoes/pagamentos). Os detalhes executados estão nos [ADRs 0015](/adr/0015), [0016](/adr/0016), [0017](/adr/0017) e [0018](/adr/0018). Os significados de Pagamento, Resultado do provedor e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pedidos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/06-implementacao-pagamentos/`.
+As escolhas técnicas estão no [ADR-0004](/adr/0004), nascido da [especificação de produto de pagamentos](/especificacoes/pagamentos). A autorização por comando e a fronteira PCI estão no [ADR-0019](/adr/0019), que contradiz o webhook do [ADR-0016](/adr/0016) neste ponto. Os detalhes executados estão nos [ADRs 0015](/adr/0015), [0016](/adr/0016), [0017](/adr/0017) e [0018](/adr/0018). Os significados de Pagamento, Resultado do provedor, Comando e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pedidos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/06-implementacao-pagamentos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
 
 ## Aprofundamento
 
 - [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope usado nos eventos.
-- [FastAPI](https://fastapi.tiangolo.com/) — framework da borda HTTP do serviço.
+- [gRPC](https://grpc.io/) — chamada unária do comando de autorização.
+- [FastAPI](https://fastapi.tiangolo.com/) — framework da borda HTTP de consulta ao laboratório.
 - [PostgreSQL logical replication](https://www.postgresql.org/docs/current/logical-replication.html) — base da preparação feita nesta etapa.
+- [PCI Security Standards Council](https://www.pcisecuritystandards.org/) — referência para a fronteira que o laboratório não certifica.
 - [Psycopg 3](https://www.psycopg.org/psycopg3/docs/) — acesso ao Postgres com SQL explícito.
-- [Liquibase](https://docs.liquibase.com/) — migração one-shot do esquema do pagamento.
 - [Domain-Driven Design](https://martinfowler.com/tags/domain%20driven%20design.html) — agregado, portas e linguagem ubíqua.
 - [DIO](https://www.dio.me/) — onde a série acontece.

@@ -13,7 +13,7 @@ const resposta = await fetch(`${baseUrl}/pedidos`, {
   body: JSON.stringify({ produtoId }),
 });
 const texto = await resposta.text();
-assert.equal(resposta.status, 201, `POST /pedidos falhou: ${resposta.status} ${texto}`);
+assert.equal(resposta.status, 202, `POST /pedidos falhou: ${resposta.status} ${texto}`);
 const pedido = JSON.parse(texto);
 assert.equal(pedido.produtoId, produtoId);
 

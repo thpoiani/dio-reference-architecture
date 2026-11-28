@@ -2,17 +2,19 @@ package io.dio.pedidos.infra.http;
 
 import io.dio.pedidos.api.dtos.inputs.ConsultarPedidoInput;
 import io.dio.pedidos.api.dtos.inputs.CriarPedidoInput;
-import io.dio.pedidos.api.dtos.inputs.ValidarPedidoInput;
 import io.dio.pedidos.api.usecases.ConsultarPedido;
 import io.dio.pedidos.api.usecases.CriarPedido;
+import io.dio.pedidos.api.usecases.PagamentoIndisponivel;
 import io.dio.pedidos.api.usecases.PedidoNaoEncontrado;
 import io.dio.pedidos.api.usecases.PublicacaoIndisponivel;
 import io.dio.pedidos.api.usecases.ValidacaoIndisponivel;
-import io.dio.pedidos.api.usecases.ValidarPedido;
 import io.dio.pedidos.infra.http.dto.requests.CriarPedidoRequest;
+import io.dio.pedidos.infra.http.dto.requests.ValidarPedidoRequest;
 import io.dio.pedidos.infra.http.mappers.PedidoHttpMapper;
+import io.dio.pedidos.infra.mappers.EstadoPedidoMapper;
 import java.net.URI;
 import java.util.Map;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/pedidos")
@@ -28,13 +31,18 @@ public class PedidosController {
 
   private final CriarPedido criarPedido;
   private final ConsultarPedido consultarPedido;
-  private final ValidarPedido validarPedido;
+  private final io.dio.pedidos.api.usecases.ConcluirPedido concluirPedido;
+  private final RegistroStreamsPedido streams;
 
   public PedidosController(
-      CriarPedido criarPedido, ConsultarPedido consultarPedido, ValidarPedido validarPedido) {
+      CriarPedido criarPedido,
+      ConsultarPedido consultarPedido,
+      io.dio.pedidos.api.usecases.ConcluirPedido concluirPedido,
+      RegistroStreamsPedido streams) {
     this.criarPedido = criarPedido;
     this.consultarPedido = consultarPedido;
-    this.validarPedido = validarPedido;
+    this.concluirPedido = concluirPedido;
+    this.streams = streams;
   }
 
   @PostMapping
@@ -42,7 +50,9 @@ public class PedidosController {
     try {
       var output = criarPedido.execute(new CriarPedidoInput(request.produtoId()));
       var response = PedidoHttpMapper.toResponse(output);
-      return ResponseEntity.created(URI.create("/pedidos/" + response.id())).body(response);
+      return ResponseEntity.accepted()
+          .location(URI.create("/pedidos/" + response.id()))
+          .body(response);
     } catch (PublicacaoIndisponivel ex) {
       return ResponseEntity.status(503)
           .body(
@@ -65,10 +75,11 @@ public class PedidosController {
   }
 
   @PostMapping("/{id}/validacao")
-  public ResponseEntity<?> validar(@PathVariable String id) {
+  public ResponseEntity<?> validar(
+      @PathVariable String id, @RequestBody(required = false) ValidarPedidoRequest request) {
     try {
-      var output = validarPedido.execute(new ValidarPedidoInput(id));
-      return ResponseEntity.ok(PedidoHttpMapper.toResponse(output));
+      String token = request == null ? null : request.token();
+      return ResponseEntity.ok(PedidoHttpMapper.toResponse(concluirPedido.execute(id, token)));
     } catch (PedidoNaoEncontrado ex) {
       return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
     } catch (ValidacaoIndisponivel ex) {
@@ -79,6 +90,24 @@ public class PedidosController {
                   "validacao-indisponivel",
                   "estado",
                   PedidoHttpMapper.toEstado(ex.estado())));
+    } catch (PagamentoIndisponivel ex) {
+      return ResponseEntity.status(503)
+          .body(
+              Map.of(
+                  "erro",
+                  "pagamento-indisponivel",
+                  "estado",
+                  EstadoPedidoMapper.toLabel(ex.estado())));
+    }
+  }
+
+  @GetMapping(path = "/{id}/eventos", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  public ResponseEntity<?> eventos(@PathVariable String id) {
+    try {
+      SseEmitter emitter = streams.abrir(id);
+      return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(emitter);
+    } catch (PedidoNaoEncontrado ex) {
+      return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
     }
   }
 

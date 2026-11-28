@@ -14,6 +14,8 @@ x-liquibase: &liquibase
 x-pagamentos-env: &pagamentos-env
   PORT: "8000"
   DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+  PROVEDOR_URL: http://provedor-stub:8080
+  GRPC_PORT: "50052"
 
 x-pagamentos: &pagamentos
   build:
@@ -50,6 +52,23 @@ services:
       retries: 24
       start_period: 20s
 
+  # Provedor externo simulado: fora dos contextos, sem dado de cartão.
+  # O resultado é determinístico pelo prefixo do token, para a aula repetir.
+  provedor-stub:
+    build:
+      context: ../../platform/provedor-stub
+    image: dio-provedor-stub:local
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - healthcheck.mjs
+        # O runtime distroless não tem shell e nem `node` no PATH.
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
   migracao-pagamentos:
     <<: *liquibase
     environment:
@@ -77,14 +96,34 @@ services:
     depends_on:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
+      provedor-stub:
+        condition: service_healthy
+
+  # Instância idêntica, apontando para um provedor inalcançável. Prova que
+  # falha externa não é convertida em aprovação, sem hook de teste no serviço.
+  pagamentos-provedor-indisponivel:
+    <<: *pagamentos
+    profiles: [verificacao]
+    environment:
+      <<: *pagamentos-env
+      PROVEDOR_URL: http://provedor-inexistente:8080
+    depends_on:
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
 
   verificacao-pagamentos:
     profiles: [verificacao]
     build:
-      context: ./verify
+      context: .
+      dockerfile: verify/Dockerfile
     image: dio-verificacao-pagamentos:local
+    environment:
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+      PAGAMENTOS_SEM_PROVEDOR_GRPC_TARGET: pagamentos-provedor-indisponivel:50052
     depends_on:
       pagamentos:
+        condition: service_healthy
+      pagamentos-provedor-indisponivel:
         condition: service_healthy
 
   # Instância com o broker configurado: única a publicar no Kafka.
@@ -100,6 +139,8 @@ services:
     depends_on:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
+      provedor-stub:
+        condition: service_healthy
       kafka:
         condition: service_healthy
 
@@ -116,6 +157,8 @@ services:
     depends_on:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
+      provedor-stub:
+        condition: service_healthy
 
   verificacao-cdc-pagamentos:
     profiles: [verificacao]
@@ -134,11 +177,13 @@ services:
   verificacao-eventos-pagamentos:
     profiles: [mensageria]
     build:
-      context: ./verify-eventos
+      context: .
+      dockerfile: verify-eventos/Dockerfile
     image: dio-verificacao-eventos-pagamentos:local
     environment:
       PAGAMENTOS_URL: http://pagamentos-mensageria:8000
-      PAGAMENTOS_SEM_KAFKA_URL: http://pagamentos-kafka-indisponivel:8000
+      PAGAMENTOS_GRPC_TARGET: pagamentos-mensageria:50052
+      PAGAMENTOS_SEM_KAFKA_GRPC_TARGET: pagamentos-kafka-indisponivel:50052
       KAFKA_BROKER: kafka:19092
       KAFKA_TOPICO_PAGAMENTOS: dio.pagamentos.v1
     depends_on:

@@ -28,7 +28,7 @@ class PostgresPagamentoRepository:
                 f"""
                 INSERT INTO pagamento (id, evento_id, pedido_id, resultado, criado_em)
                 VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (evento_id) DO NOTHING
+                ON CONFLICT DO NOTHING
                 RETURNING {COLUNAS}
                 """,
                 self._parametros(pagamento),

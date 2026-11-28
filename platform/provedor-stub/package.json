@@ -1,0 +1,11 @@
+{
+  "name": "dio-provedor-stub",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  }
+}

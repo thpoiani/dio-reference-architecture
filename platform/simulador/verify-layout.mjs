@@ -58,6 +58,22 @@ for (const [arquivo, servico] of [
   );
 }
 
+const linhasSensiveis = codigo
+  .split('\n')
+  .filter((linha) => /['"`](token|cvv|pan|cardNumber|numeroCartao|valor)['"`]/i.test(linha));
+check(
+  linhasSensiveis.every((linha) => linha.includes('CAMPOS_SENSIVEIS')),
+  'o simulador não pode nomear campo sensível fora da lista que o proíbe',
+);
+check(!codigo.toLowerCase().includes('webhook'), 'a jornada não pode conter webhook nem callback');
+check(
+  codigo.includes('text/event-stream') &&
+    codigo.includes('/eventos') &&
+    codigo.includes("conferirEventoPedido") &&
+    codigo.includes('202'),
+  'a jornada deve provar 202, SSE e as transições até o estado terminal',
+);
+
 const importacoes = [...codigo.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((match) => match[1]);
 for (const modulo of importacoes) {
   check(
@@ -120,15 +136,26 @@ function arquivosEm(diretorio) {
 }
 
 const fontePagamentos = arquivosEm(path.join(raiz, 'services', 'pagamentos', 'src'))
+  .filter((arquivo) => arquivo.endsWith('.py'))
+  .map((arquivo) => readFileSync(arquivo, 'utf8'))
+  .join('\n');
+const fontePedidos = arquivosEm(path.join(raiz, 'services', 'pedidos', 'src', 'main'))
+  .filter((arquivo) => arquivo.endsWith('.java'))
   .map((arquivo) => readFileSync(arquivo, 'utf8'))
   .join('\n');
 check(
-  !fontePagamentos.includes('dio.pedidos.v1') &&
-    !fontePagamentos.includes('pedido-criado') &&
-    !composePagamentos.includes('PEDIDOS_URL') &&
-    !composePagamentos.includes('KAFKA_TOPICO_PEDIDOS') &&
-    !/^\s+pedidos:/m.test(composePagamentos),
-  'pagamentos não pode consumir pedido-criado nem apontar para pedidos, conforme ADR-0004',
+  !fontePagamentos.includes('pedido-criado') &&
+    !composePagamentos.includes('KAFKA_TOPICO_PEDIDOS'),
+  'pagamentos não pode consumir pedido-criado',
+);
+check(
+  !fontePagamentos.includes('/webhooks/pagamentos') &&
+    !fontePagamentos.includes('reconhecer_resultado'),
+  'nenhum webhook ou caso de uso sem uso pode restar em pagamentos',
+);
+check(
+  !fontePedidos.includes('pagamento-aprovado') && !fontePedidos.includes('pagamento-falhado'),
+  'pedidos não pode consumir os fatos de pagamento',
 );
 
 const workflow = readFileSync(

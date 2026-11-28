@@ -1,14 +1,14 @@
+import assert from 'node:assert/strict';
 import { Kafka } from 'kafkajs';
 import {
   TOPICOS,
+  conferirConclusao,
+  conferirEventoPedido,
   conferirFatosDaJornada,
-  conferirPagamento,
   conferirPedido,
   conferirProdutoCriado,
-  conferirValidacao,
   corpoPedido,
   corpoProduto,
-  corpoWebhook,
   exigirStatus,
   fatosPor,
   novoIdentificador,
@@ -16,7 +16,6 @@ import {
 
 const catalogoUrl = process.env.CATALOGO_URL ?? 'http://catalogo:3000';
 const pedidosUrl = process.env.PEDIDOS_URL ?? 'http://pedidos-mensageria:8080';
-const pagamentosUrl = process.env.PAGAMENTOS_URL ?? 'http://pagamentos-mensageria:8000';
 const broker = process.env.KAFKA_BROKER ?? 'kafka:19092';
 
 async function chamar(url, metodo, corpo) {
@@ -32,7 +31,34 @@ async function chamar(url, metodo, corpo) {
   } catch {
     corpoResposta = texto;
   }
-  return { status: resposta.status, body: corpoResposta, texto };
+  return { status: resposta.status, body: corpoResposta, texto, headers: resposta.headers };
+}
+
+async function* eventosDoStream(body) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let pendente = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      pendente += decoder.decode(value, { stream: true });
+      let indice = pendente.indexOf('\n\n');
+      while (indice !== -1) {
+        const bloco = pendente.slice(0, indice);
+        pendente = pendente.slice(indice + 2);
+        const dados = bloco
+          .split('\n')
+          .filter((linha) => linha.startsWith('data:'))
+          .map((linha) => linha.slice(5).trim())
+          .join('\n');
+        if (dados) yield JSON.parse(dados);
+        indice = pendente.indexOf('\n\n');
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 const produtoIdGerado = novoIdentificador('prod-jornada');
@@ -46,40 +72,39 @@ const produtoId = conferirProdutoCriado(
 );
 
 const pedidoId = conferirPedido(
-  exigirStatus(
-    await chamar(`${pedidosUrl}/pedidos`, 'POST', corpoPedido(produtoId)),
-    201,
-    'criação do Pedido',
-  ),
+  await chamar(`${pedidosUrl}/pedidos`, 'POST', corpoPedido(produtoId)),
   produtoId,
 );
 
-const validacao = exigirStatus(
+// O stream é aberto antes da validação para não perder as transições.
+const stream = await fetch(`${pedidosUrl}/pedidos/${pedidoId}/eventos`, {
+  headers: { accept: 'text/event-stream' },
+});
+assert.equal(stream.status, 200, `abertura do stream: ${stream.status}`);
+assert.match(
+  stream.headers.get('content-type') ?? '',
+  /text\/event-stream/,
+  'o stream não usa text/event-stream',
+);
+const transicoes = eventosDoStream(stream.body);
+const atual = await transicoes.next();
+assert.equal(atual.done, false, 'o stream fechou antes do estado atual');
+conferirEventoPedido(atual.value, pedidoId, 'Criado');
+
+const validacao = conferirConclusao(
   await chamar(`${pedidosUrl}/pedidos/${pedidoId}/validacao`, 'POST'),
-  200,
-  'validação do Pedido',
-);
-conferirValidacao(validacao);
-
-const eventoId = novoIdentificador('evt-jornada');
-const pagamentoCriado = exigirStatus(
-  await chamar(
-    `${pagamentosUrl}/webhooks/pagamentos`,
-    'POST',
-    corpoWebhook(eventoId, pedidoId),
-  ),
-  201,
-  'resultado do provedor',
 );
 
-const pagamentoId = conferirPagamento(
-  exigirStatus(
-    await chamar(`${pagamentosUrl}/pagamentos/${pagamentoCriado.id}`, 'GET'),
-    200,
-    'consulta do pagamento',
-  ),
-  pedidoId,
-);
+const validado = await transicoes.next();
+assert.equal(validado.done, false, 'o stream fechou antes da transição para Validado');
+conferirEventoPedido(validado.value, pedidoId, 'Validado');
+
+const concluido = await transicoes.next();
+assert.equal(concluido.done, false, 'o stream fechou antes da transição terminal');
+const pagamentoId = conferirEventoPedido(concluido.value, pedidoId, 'Concluído');
+assert.ok(pagamentoId, 'o estado terminal não trouxe o pagamentoId');
+const fim = await transicoes.next();
+assert.equal(fim.done, true, 'o stream não fechou no estado terminal');
 
 async function coletar(contexto, topico) {
   const kafka = new Kafka({ clientId: 'simulador-jornada', brokers: [broker] });

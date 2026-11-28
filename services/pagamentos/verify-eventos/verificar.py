@@ -2,32 +2,32 @@ import json
 import os
 import time
 from datetime import datetime
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 from uuid import uuid4
 
+import grpc
 from confluent_kafka import Consumer
 
-URL = os.environ.get("PAGAMENTOS_URL", "http://pagamentos-mensageria:8000")
-URL_SEM_KAFKA = os.environ.get(
-    "PAGAMENTOS_SEM_KAFKA_URL", "http://pagamentos-kafka-indisponivel:8000"
+from pagamentos.grpc import autorizacao_pb2, autorizacao_pb2_grpc
+
+ALVO = os.environ.get("PAGAMENTOS_GRPC_TARGET", "pagamentos-mensageria:50052")
+SEM_KAFKA = os.environ.get(
+    "PAGAMENTOS_SEM_KAFKA_GRPC_TARGET", "pagamentos-kafka-indisponivel:50052"
 )
 BROKER = os.environ.get("KAFKA_BROKER", "kafka:19092")
 TOPICO = os.environ.get("KAFKA_TOPICO_PAGAMENTOS", "dio.pagamentos.v1")
 
 
-def chamar(base: str, corpo: dict) -> tuple[int, dict]:
-    requisicao = Request(
-        f"{base}/webhooks/pagamentos",
-        data=json.dumps(corpo).encode(),
-        method="POST",
-        headers={"content-type": "application/json"},
-    )
+def autorizar(alvo: str, pedido_id: str, token: str = "tok-evento"):
+    canal = grpc.insecure_channel(alvo)
     try:
-        with urlopen(requisicao, timeout=20) as resposta:
-            return resposta.status, json.loads(resposta.read() or b"{}")
-    except HTTPError as erro:
-        return erro.code, json.loads(erro.read() or b"{}")
+        stub = autorizacao_pb2_grpc.AutorizacaoPagamentosStub(canal)
+        return stub.Autorizar(
+            autorizacao_pb2.AutorizarRequest(
+                pedido_id=pedido_id, valor="10.00", moeda="BRL", token=token
+            )
+        )
+    finally:
+        canal.close()
 
 
 consumer = Consumer(
@@ -68,6 +68,7 @@ def do_pedido(pedido_id: str) -> list[dict]:
 def conferir_cloud_event(
     evento: dict, *, fato: str, resultado: str, pedido_id: str, pagamento_id: str
 ) -> None:
+    assert "token" not in json.dumps(evento), "o evento não pode carregar token"
     assert set(evento) == {
         "specversion",
         "type",
@@ -92,78 +93,66 @@ def conferir_cloud_event(
 
 
 try:
-    aprovado = {
-        "eventoId": f"evt-aprovado-{uuid4().hex}",
-        "pedidoId": f"ped-aprovado-{uuid4().hex}",
-        "resultado": "aprovado",
-    }
-    falhado = {
-        "eventoId": f"evt-falhado-{uuid4().hex}",
-        "pedidoId": f"ped-falhado-{uuid4().hex}",
-        "resultado": "falhado",
-    }
-    for corpo in (aprovado, falhado):
-        status, resposta = chamar(URL, corpo)
-        assert status == 201, (status, resposta)
-        corpo["pagamentoId"] = resposta["id"]
+    aprovado_id = f"ped-aprovado-{uuid4().hex}"
+    falhado_id = f"ped-falhado-{uuid4().hex}"
+    aprovado = autorizar(ALVO, aprovado_id)
+    falhado = autorizar(ALVO, falhado_id, "recusar-evento")
+    assert aprovado.resultado == "aprovado", aprovado
+    assert falhado.resultado == "falhado", falhado
 
     assert bombear(
         45,
-        lambda: all(do_pedido(corpo["pedidoId"]) for corpo in (aprovado, falhado)),
+        lambda: all(do_pedido(pedido_id) for pedido_id in (aprovado_id, falhado_id)),
     ), f"eventos não encontrados no tópico {TOPICO}"
     drenar(5)
 
-    for corpo, fato, resultado in (
-        (aprovado, "pagamento-aprovado", "aprovado"),
-        (falhado, "pagamento-falhado", "falhado"),
-    ):
-        encontrados = do_pedido(corpo["pedidoId"])
-        assert len(encontrados) == 1, (corpo, encontrados)
-        conferir_cloud_event(
-            encontrados[0],
-            fato=fato,
-            resultado=resultado,
-            pedido_id=corpo["pedidoId"],
-            pagamento_id=corpo["pagamentoId"],
-        )
+    conferir_cloud_event(
+        do_pedido(aprovado_id)[0],
+        fato="pagamento-aprovado",
+        resultado="aprovado",
+        pedido_id=aprovado_id,
+        pagamento_id=aprovado.pagamento_id,
+    )
+    conferir_cloud_event(
+        do_pedido(falhado_id)[0],
+        fato="pagamento-falhado",
+        resultado="falhado",
+        pedido_id=falhado_id,
+        pagamento_id=falhado.pagamento_id,
+    )
 
-    sem_broker = {
-        "eventoId": f"evt-sem-broker-{uuid4().hex}",
-        "pedidoId": f"ped-sem-broker-{uuid4().hex}",
-        "resultado": "aprovado",
-    }
-    status, resposta = chamar(URL_SEM_KAFKA, sem_broker)
-    assert status == 503, (status, resposta)
-    assert resposta == {"erro": "publicacao-indisponivel", "resultado": "aprovado"}
+    sem_broker = f"ped-sem-broker-{uuid4().hex}"
+    try:
+        autorizar(SEM_KAFKA, sem_broker)
+    except grpc.RpcError as erro:
+        assert erro.code() == grpc.StatusCode.UNAVAILABLE, erro.code()
+    else:
+        raise AssertionError("falha do broker não pode virar aprovação")
 
     drenar(10)
     assert not do_pedido(
-        sem_broker["pedidoId"]
+        sem_broker
     ), "nenhum evento deve chegar ao tópico quando o broker falha"
 
-    status, recuperado = chamar(URL, sem_broker)
-    assert status == 201 and recuperado["resultado"] == "aprovado", (
-        status,
-        recuperado,
-    )
-    sem_broker["pagamentoId"] = recuperado["id"]
+    recuperado = autorizar(ALVO, sem_broker)
+    assert recuperado.resultado == "aprovado", recuperado
     assert bombear(
-        45, lambda: len(do_pedido(sem_broker["pedidoId"])) >= 1
+        45, lambda: len(do_pedido(sem_broker)) >= 1
     ), "a repetição após a falha do broker deve publicar o evento"
     drenar(5)
 
-    encontrados = do_pedido(sem_broker["pedidoId"])
+    encontrados = do_pedido(sem_broker)
     assert len(encontrados) == 1, (sem_broker, encontrados)
     conferir_cloud_event(
         encontrados[0],
         fato="pagamento-aprovado",
         resultado="aprovado",
-        pedido_id=sem_broker["pedidoId"],
-        pagamento_id=sem_broker["pagamentoId"],
+        pedido_id=sem_broker,
+        pagamento_id=recuperado.pagamento_id,
     )
 finally:
     consumer.close()
 
 print(
-    "Verificação dos eventos de pagamentos concluída: CloudEvents 1.0 structured em JSON no tópico dio.pagamentos.v1, com 503 e nenhum evento quando o broker falha."
+    "Verificação dos eventos de pagamentos concluída: CloudEvents 1.0 structured em JSON no tópico dio.pagamentos.v1, sem token, com falha do broker sem aprovação e publicação após a repetição."
 )

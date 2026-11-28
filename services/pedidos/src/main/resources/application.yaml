@@ -20,7 +20,14 @@ spring:
 pedidos:
   eventos:
     topico: ${KAFKA_TOPICO_PEDIDOS:dio.pedidos.v1}
+  pagamentos:
+    # O laboratório define PAGAMENTO_TOKEN; o default só evita quebrar execução isolada.
+    token: ${PAGAMENTO_TOKEN:tok-jornada}
 
 catalogo:
   grpc:
     target: ${CATALOGO_GRPC_TARGET:catalogo:50051}
+
+pagamentos:
+  grpc:
+    target: ${PAGAMENTOS_GRPC_TARGET:pagamentos:50052}

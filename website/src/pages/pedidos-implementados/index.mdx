@@ -1,15 +1,15 @@
 ---
 title: Pedidos implementado
-description: O que passou a existir em pedidos depois das fatias de criação, validação e evento, ligado ao ADR-0003.
+description: O que passou a existir em pedidos depois das fatias de criação, validação, autorização e SSE, ligado ao ADR-0019.
 ---
 
 # C4 Container — pedidos implementado
 
-<p className="dio-kicker">Estado implementado · ADR-0003 executado</p>
+<p className="dio-kicker">Estado implementado · ADR-0003 e ADR-0019 executados</p>
 
 ## Em 30 segundos
 
-Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência no catálogo por uma chamada gRPC unária e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do conhecimento de produtos; pedidos conhece apenas uma referência e o resultado da validação. Pagamentos publica seus próprios fatos em `dio.pagamentos.v1`, sem consumir `pedido-criado`, em [C4 Container — pagamentos implementado](/pagamentos-implementados). A [C4 Container — jornada simulada](/jornada-simulada) liga Produto, Pedido e Pagamento por identificadores repassados de fora.
+Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência no catálogo por gRPC unário, envia o Comando de autorização a pagamentos e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. A criação devolve `202` com `Location`, e o cliente acompanha o desfecho por SSE: `Criado`, `Validado` e `Concluído` ou `Cancelado`, sem polling. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do conhecimento de produtos; pedidos conhece uma referência, o resultado da validação e um `token` opaco definido fora dele. Pagamentos publica seus próprios fatos em `dio.pagamentos.v1`, sem consumir `pedido-criado`, em [C4 Container — pagamentos implementado](/pagamentos-implementados). A [C4 Container — jornada simulada](/jornada-simulada) liga Produto, Pedido e Pagamento em uma sequência verificável.
 
 [Voltar à abertura](/)
 
@@ -27,30 +27,32 @@ flowchart LR
   pedidos["pedidos · Java 21 · Spring Boot"]
   mysql[("MySQL · Liquibase")]
   catalogo["catálogo · gRPC · 50051"]
+  pagamentos["pagamentos · gRPC de autorização"]
   kafka["Kafka · dio.pedidos.v1"]
   eventos["Verificação one-shot · eventos"]
 
-  cliente -->|"REST · POST /pedidos"| pedidos
-  verificador -->|"REST · consulta e validação"| pedidos
+  cliente -->|"REST · POST /pedidos e SSE"| pedidos
+  verificador -->|"REST · consulta, validação e SSE"| pedidos
   pedidos -->|"JDBC"| mysql
   pedidos -->|"gRPC unário · prazo de 2s"| catalogo
+  pedidos -->|"AutorizarPagamento · prazo de 3s"| pagamentos
   pedidos -. "CloudEvents 1.0 · JSON" .-> kafka
   kafka -. "consumo one-shot" .-> eventos
 ```
 
-Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada indica evento no Kafka. Os dois verificadores são serviços one-shot do Compose: não ficam rodando e não fazem parte de uma topologia alvo.
+Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada indica evento no Kafka. Os verificadores são serviços one-shot do Compose: não ficam rodando e não fazem parte de uma topologia alvo.
 
 <details className="fundamento">
 <summary>O que mudou entre a decisão e a execução?</summary>
 
-O ADR-0003 escolheu Java 21 com Spring Boot, MySQL, REST, gRPC unário ao catálogo, Kafka em JSON e DDD tático. A execução transformou cada escolha em algo que pode ser chamado: `POST /pedidos` devolve `201` com `id`, `produtoId` e `estado: Criado` e header `Location`; `GET /pedidos/{id}` devolve o estado atual ou `404`; `POST /pedidos/{id}/validacao` leva o pedido a `Validado` ou `Cancelado`, e devolve `503` quando o catálogo está indisponível sem alterar o estado. A decisão continua a mesma — o que mudou é poder vê-la funcionando.
+O ADR-0003 escolheu Java 21 com Spring Boot, MySQL, REST, gRPC unário ao catálogo, Kafka em JSON e DDD tático; o [ADR-0019](/adr/0019) acrescentou o comando de autorização e o SSE. A execução transformou cada escolha em algo que pode ser chamado: `POST /pedidos` devolve `202` com `id`, `produtoId`, `estado: Criado` e header `Location`; `GET /pedidos/{id}` devolve o estado atual ou `404`; `POST /pedidos/{id}/validacao` valida no catálogo e, quando aceita, autoriza a cobrança, devolvendo `Concluído`, `Cancelado` ou `503` sem alterar o estado quando uma dependência está indisponível. `GET /pedidos/{id}/eventos` transmite o estado atual e cada transição até o desfecho.
 
 </details>
 
 <details className="fundamento">
 <summary>Por que os estados aparecem em português na borda?</summary>
 
-O glossário fixou `Criado`, `Validado`, `Concluído` e `Cancelado` como termos de pedidos, e o ADR-0010 levou esses nomes para a resposta JSON. No código a enumeração usa `CREATED`, `VALIDATED`, `COMPLETED` e `CANCELLED`, com conversão explícita na camada HTTP. `Concluído` é reconhecido pelo modelo, mas <strong>nenhuma rota para <code>Concluído</code> é criada nesta etapa</strong>: o produto não exigiu essa operação e nenhuma regra de pagamento foi inventada para encerrar o ciclo.
+O glossário fixou `Criado`, `Validado`, `Concluído` e `Cancelado` como termos de pedidos, e o ADR-0010 levou esses nomes para a resposta JSON. No código a enumeração usa `CREATED`, `VALIDATED`, `COMPLETED` e `CANCELLED`, com conversão explícita na camada HTTP. O [ADR-0019](/adr/0019) deu uma rota real ao desfecho: <strong>a aprovação leva <code>Validado → Concluído</code> e a falha leva <code>Validado → Cancelado</code></strong>. Indisponibilidade do provedor não inventa aprovação e mantém o Pedido em `Validado`. O cliente vê essas transições no SSE, que traz apenas `pedidoId`, `estado` e `pagamentoId` no evento terminal.
 
 </details>
 
@@ -58,6 +60,13 @@ O glossário fixou `Criado`, `Validado`, `Concluído` e `Cancelado` como termos 
 <summary>Como pedidos conversa com o catálogo sem conhecer o catálogo?</summary>
 
 O ADR-0012 colocou a tradução em uma camada anti-corrupção. O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` foi copiado sem alteração para o serviço de pedidos; as classes Java são geradas no build e nenhum tipo do outro contexto entra no agregado. A porta `ReferenciaValidator` recebe uma referência em texto e devolve `ACCEPTED`, `REJECTED`, `MISSING_REFERENCE` ou `DEPENDENCY_UNAVAILABLE`. O adaptador gRPC aplica o prazo de 2 segundos e traduz `NOT_FOUND`, `FAILED_PRECONDITION`, `UNAVAILABLE` e `DEADLINE_EXCEEDED` para esses termos. A borda de pedidos nunca expõe um código gRPC.
+
+</details>
+
+<details className="fundamento">
+<summary>O que pedidos sabe sobre pagamento?</summary>
+
+Muito pouco, por decisão: uma porta no domínio recebe `pedidoId`, `valor`, `moeda` e um `token` opaco, e o adaptador gRPC em `infra` aplica prazo de 3 segundos e traduz apenas `UNAVAILABLE` e `DEADLINE_EXCEEDED` para indisponibilidade. Nenhum PAN, CVV ou valor de cartão entra no contrato, no evento ou no SSE; o `token` é definido pelo laboratório fora de pedidos. A borda não expõe `motivo` do provedor. A projeção de Produtos em pedidos continua fora de escopo e depende de ADR próprio com autorização explícita.
 
 </details>
 
@@ -100,18 +109,18 @@ curl -i -X POST http://localhost:8083/pedidos \
   -d '{"produtoId":"prod-01"}'
 ```
 
-A porta <strong>8083 é a instância com o profile Spring <code>mensageria</code></strong>, a única que publica no tópico `dio.pedidos.v1`; a porta 8081 é o caminho básico, sem broker. Use o `id` devolvido pelo `POST` em `GET /pedidos/ID_DO_PEDIDO` e em `POST /pedidos/ID_DO_PEDIDO/validacao`. O caminho básico, sem profiles, executa MySQL, as one-shots de migração e pedidos; o profile `verificacao` acrescenta o cliente one-shot das bordas REST e gRPC e a instância com o catálogo inalcançável; o profile `mensageria` acrescenta o Kafka, o publicador, a instância com broker inalcançável e o consumidor one-shot dos eventos. Os verificadores estão em `services/pedidos/verify/` e `services/pedidos/verify-eventos/`.
+A porta <strong>8083 é a instância com o profile Spring <code>mensageria</code></strong>, a única que publica no tópico `dio.pedidos.v1`; a porta 8081 é o caminho básico, sem broker. Use o `id` devolvido pelo `POST` em `GET /pedidos/ID_DO_PEDIDO`, em `GET /pedidos/ID_DO_PEDIDO/eventos` (SSE, aberto antes da validação) e em `POST /pedidos/ID_DO_PEDIDO/validacao`. O caminho básico, sem profiles, executa MySQL, as one-shots de migração e pedidos; o profile `verificacao` acrescenta o cliente one-shot das bordas REST e gRPC e a instância com o catálogo inalcançável; o profile `mensageria` acrescenta o Kafka, o publicador, a instância com broker inalcançável e o consumidor one-shot dos eventos. Os verificadores estão em `services/pedidos/verify/` e `services/pedidos/verify-eventos/`.
 
 ## O que ainda não existe
 
-- **Não há integração com pagamentos nem com provedor de pagamento.** O evento de pedido criado segue sem assinante; pagamentos publica seus próprios fatos e não consome `pedido-criado`.
+- **Não há projeção de Produtos nem consumo de fatos de pagamento.** A validação continua por gRPC no catálogo; pedidos não assina `pagamento-aprovado` ou `pagamento-falhado`, e `pedido-criado` segue sem assinante interno. A integração com pagamentos é o comando síncrono, não um evento.
 - **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
 - **Modernização futura, sem execução.** Nenhuma ferramenta de modernização foi instalada e nenhum upgrade foi executado: Java 21 segue como estado atual do componente, conforme o ADR-0009.
 - **Não há remote, tag de versão, mudança de visibilidade, GitHub Pages nem publicação de imagem.** A publicação continua sob decisão humana explícita.
 
 ## Origem das decisões
 
-As escolhas técnicas estão no [ADR-0003](/adr/0003), nascido da [especificação de produto de pedidos](/especificacoes/pedidos). Os detalhes executados estão nos [ADRs 0009](/adr/0009), [0010](/adr/0010), [0011](/adr/0011), [0012](/adr/0012), [0013](/adr/0013) e [0014](/adr/0014). Os significados de Pedido, Ciclo de vida do pedido e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/`.
+As escolhas técnicas estão no [ADR-0003](/adr/0003), nascido da [especificação de produto de pedidos](/especificacoes/pedidos). A autorização por comando, o SSE e a fronteira PCI estão no [ADR-0019](/adr/0019), que contradiz o `201` imediato e a ausência de rota para `Concluído` descritos no [ADR-0010](/adr/0010). Os detalhes executados estão nos [ADRs 0009](/adr/0009), [0010](/adr/0010), [0011](/adr/0011), [0012](/adr/0012), [0013](/adr/0013) e [0014](/adr/0014). Os significados de Pedido, Ciclo de vida do pedido, Comando e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
 
 ## Aprofundamento
 

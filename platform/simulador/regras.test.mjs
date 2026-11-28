@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  conferirConclusao,
   conferirEnvelope,
+  conferirEventoPedido,
   conferirFatosDaJornada,
-  conferirPagamento,
   conferirPedido,
   conferirProdutoCriado,
-  conferirValidacao,
   corpoPedido,
   corpoProduto,
-  corpoWebhook,
   exigirStatus,
   fatosPor,
   novoIdentificador,
@@ -47,10 +46,17 @@ const fatos = () => ({
     envelope('io.dio.pagamentos.v1.pagamento-aprovado', '/pagamentos', {
       fato: 'pagamento-aprovado',
       pedidoId: 'ped-01',
-      pagamentoId: 'pag-01',
+      pagamentoId: 'a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
       resultado: 'aprovado',
     }),
   ],
+});
+
+const respostaPedido = (id) => ({
+  status: 202,
+  body: { id, produtoId: 'prod-jornada-01', estado: 'Criado' },
+  texto: '',
+  headers: { get: (nome) => (nome === 'location' ? `/pedidos/${id}` : null) },
 });
 
 test('identificadores gerados permitem repetir a jornada sem limpar volumes', () => {
@@ -79,63 +85,49 @@ test('o simulador cria um Pedido apontando para o Produto da jornada', () => {
   assert.deepEqual(corpoPedido('prod-jornada-01'), { produtoId: 'prod-jornada-01' });
 });
 
-test('a criação do Pedido devolve identificação e estado Criado', () => {
-  const pedido = {
-    id: '0b0c47f2-4d6e-4b28-9d17-5f0b7c2a3e11',
-    produtoId: 'prod-jornada-01',
-    estado: 'Criado',
-  };
-  assert.equal(conferirPedido(pedido, 'prod-jornada-01'), pedido.id);
+test('a criação do Pedido exige 202, Location, identificação e estado Criado', () => {
+  const id = '0b0c47f2-4d6e-4b28-9d17-5f0b7c2a3e11';
+  assert.equal(conferirPedido(respostaPedido(id), 'prod-jornada-01'), id);
+  assert.throws(() => conferirPedido({ ...respostaPedido(id), status: 201 }, 'prod-jornada-01'));
+  assert.throws(() => conferirPedido({ ...respostaPedido(id), headers: { get: () => null } }, 'prod-jornada-01'));
 });
 
 test('a criação do Pedido rejeita um Produto diferente do da jornada', () => {
-  const pedido = {
-    id: '0b0c47f2-4d6e-4b28-9d17-5f0b7c2a3e11',
-    produtoId: 'prod-outro',
-    estado: 'Criado',
-  };
-  assert.throws(() => conferirPedido(pedido, 'prod-jornada-01'));
+  const resposta = respostaPedido('0b0c47f2-4d6e-4b28-9d17-5f0b7c2a3e11');
+  resposta.body.produtoId = 'prod-outro';
+  assert.throws(() => conferirPedido(resposta, 'prod-jornada-01'));
 });
 
-test('a validação do Pedido precisa devolver o estado Validado', () => {
-  conferirValidacao({ estado: 'Validado' });
-  assert.throws(() => conferirValidacao({ estado: 'Criado' }));
+test('a validação do Pedido precisa devolver o estado Concluído', () => {
+  conferirConclusao({ status: 200, body: { estado: 'Concluído' } });
+  assert.throws(() => conferirConclusao({ status: 200, body: { estado: 'Validado' } }));
+});
+
+test('o SSE só aceita estado atual e transições com os campos permitidos', () => {
+  const id = 'ped-01';
+  const pagamentoId = 'a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+  conferirEventoPedido({ pedidoId: id, estado: 'Criado' }, id, 'Criado');
+  assert.equal(
+    conferirEventoPedido({ pedidoId: id, estado: 'Concluído', pagamentoId }, id, 'Concluído'),
+    pagamentoId,
+  );
+  conferirEventoPedido({ pedidoId: id, estado: 'Concluído', pagamentoId }, id, 'Concluído', pagamentoId);
+  assert.throws(() => conferirEventoPedido({ pedidoId: id, estado: 'Validado', pagamentoId }, id, 'Validado'));
+  assert.throws(() => conferirEventoPedido({ pedidoId: id, estado: 'Validado', token: 'tok' }, id, 'Validado'));
+  assert.throws(() => conferirEventoPedido({ pedidoId: id, estado: 'Validado', cvv: '123' }, id, 'Validado'));
 });
 
 test('uma resposta inesperada da borda REST derruba a jornada com o corpo recebido', () => {
-  const resposta = { status: 503, body: { erro: 'validacao-indisponivel' }, texto: '{"erro":"validacao-indisponivel"}' };
+  const resposta = { status: 503, body: { erro: 'pagamento-indisponivel' }, texto: '{"erro":"pagamento-indisponivel"}' };
   assert.throws(
     () => exigirStatus(resposta, 200, 'validação do Pedido'),
-    /validação do Pedido.*503.*validacao-indisponivel/,
+    /validação do Pedido.*503.*pagamento-indisponivel/,
   );
 });
 
 test('uma resposta esperada da borda REST devolve o corpo interpretado', () => {
-  const resposta = { status: 201, body: { id: 'ped-01' }, texto: '{"id":"ped-01"}' };
-  assert.deepEqual(exigirStatus(resposta, 201, 'criação do Pedido'), { id: 'ped-01' });
-});
-
-test('o simulador envia o resultado do provedor com o Pedido da jornada', () => {
-  assert.deepEqual(corpoWebhook('evt-jornada-01', 'ped-01'), {
-    eventoId: 'evt-jornada-01',
-    pedidoId: 'ped-01',
-    resultado: 'aprovado',
-  });
-});
-
-test('a consulta devolve o pagamento reconhecido para o Pedido da jornada', () => {
-  const pagamento = {
-    id: 'a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
-    pedidoId: 'ped-01',
-    resultado: 'aprovado',
-  };
-  assert.equal(conferirPagamento(pagamento, 'ped-01'), pagamento.id);
-});
-
-test('a consulta rejeita um pagamento de outro Pedido ou com outro resultado', () => {
-  const id = 'a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
-  assert.throws(() => conferirPagamento({ id, pedidoId: 'ped-outro', resultado: 'aprovado' }, 'ped-01'));
-  assert.throws(() => conferirPagamento({ id, pedidoId: 'ped-01', resultado: 'falhado' }, 'ped-01'));
+  const resposta = { status: 201, body: { id: 'prod-01' }, texto: '{"id":"prod-01"}' };
+  assert.deepEqual(exigirStatus(resposta, 201, 'criação do Produto'), { id: 'prod-01' });
 });
 
 test('a seleção de fatos ignora eventos de outras jornadas', () => {
@@ -164,10 +156,11 @@ test('o envelope CloudEvents 1.0 é conferido por completo', () => {
 });
 
 test('os três fatos da jornada fecham a correlação entre Produto, Pedido e Pagamento', () => {
-  conferirFatosDaJornada(fatos(), {
+  const todos = fatos();
+  conferirFatosDaJornada(todos, {
     produtoId: 'prod-01',
     pedidoId: 'ped-01',
-    pagamentoId: 'pag-01',
+    pagamentoId: todos.pagamentos[0].data.pagamentoId,
   });
 });
 
@@ -185,16 +178,20 @@ test('a correlação falha quando o fato de pagamentos aponta para outro Pedido'
   }));
 });
 
-test('a correlação rejeita o tipo antigo do fato do catálogo', () => {
+test('a correlação rejeita tipo antigo ou campo sensível no fato do catálogo', () => {
   const todos = fatos();
   todos.catalogo = [
     envelope('io.dio.catalogo.produto.v1.produto-criado', '/catalogo', {
       fato: 'produto-criado', produtoId: 'prod-01', nome: 'Caderno da jornada',
+      categoriaId: 'cat-papelaria', disponivel: true,
     }),
   ];
   assert.throws(() => conferirFatosDaJornada(todos, {
-    produtoId: 'prod-01',
-    pedidoId: 'ped-01',
-    pagamentoId: 'pag-01',
+    produtoId: 'prod-01', pedidoId: 'ped-01', pagamentoId: 'pag-01',
+  }));
+  todos.catalogo = fatos().catalogo;
+  todos.catalogo[0].data.token = 'tok-jornada';
+  assert.throws(() => conferirFatosDaJornada(todos, {
+    produtoId: 'prod-01', pedidoId: 'ped-01', pagamentoId: 'pag-01',
   }));
 });

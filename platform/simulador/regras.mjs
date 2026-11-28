@@ -7,6 +7,8 @@ export const TOPICOS = {
   pagamentos: 'dio.pagamentos.v1',
 };
 
+const CAMPOS_SENSIVEIS = ['token', 'cvv', 'pan', 'cardNumber', 'numeroCartao', 'valor'];
+
 export function novoIdentificador(prefixo) {
   return `${prefixo}-${randomUUID().slice(0, 8)}`;
 }
@@ -24,10 +26,6 @@ export function corpoPedido(produtoId) {
   return { produtoId };
 }
 
-export function corpoWebhook(eventoId, pedidoId) {
-  return { eventoId, pedidoId, resultado: 'aprovado' };
-}
-
 function conferirIdentificador(valor, etiqueta) {
   assert.match(valor ?? '', /^[0-9a-f-]{36}$/, `${etiqueta} não devolveu um identificador válido`);
   return valor;
@@ -39,20 +37,42 @@ export function conferirProdutoCriado(produto, produtoId) {
   return produto.produtoId;
 }
 
-export function conferirPedido(pedido, produtoId) {
-  assert.equal(pedido.produtoId, produtoId, 'o Pedido não aponta para o Produto da jornada');
-  assert.equal(pedido.estado, 'Criado', 'o Pedido não foi registrado como Criado');
-  return conferirIdentificador(pedido.id, 'o Pedido');
+export function conferirPedido(resposta, produtoId) {
+  assert.equal(resposta.status, 202, 'a criação do Pedido não devolveu 202');
+  assert.equal(
+    resposta.headers.get('location'),
+    `/pedidos/${resposta.body.id}`,
+    'a criação do Pedido não devolveu o Location esperado',
+  );
+  assert.equal(resposta.body.produtoId, produtoId, 'o Pedido não aponta para o Produto da jornada');
+  assert.equal(resposta.body.estado, 'Criado', 'o Pedido não foi registrado como Criado');
+  return conferirIdentificador(resposta.body.id, 'o Pedido');
 }
 
-export function conferirValidacao(validacao) {
-  assert.equal(validacao.estado, 'Validado', 'a validação no catálogo não confirmou o Pedido');
+export function conferirConclusao(resposta) {
+  assert.equal(resposta.status, 200, 'a validação/autorização do Pedido não devolveu 200');
+  assert.equal(resposta.body.estado, 'Concluído', 'o Pedido não foi concluído após a autorização');
+  return resposta.body;
 }
 
-export function conferirPagamento(pagamento, pedidoId) {
-  assert.equal(pagamento.pedidoId, pedidoId, 'o pagamento não corresponde ao Pedido da jornada');
-  assert.equal(pagamento.resultado, 'aprovado', 'o resultado do provedor não foi reconhecido');
-  return conferirIdentificador(pagamento.id, 'o pagamento');
+const ESTADOS_TERMINAIS = new Set(['Concluído', 'Cancelado']);
+
+export function conferirEventoPedido(evento, pedidoId, estado, pagamentoIdEsperado) {
+  const permitePagamentoId = ESTADOS_TERMINAIS.has(estado) || pagamentoIdEsperado !== undefined;
+  const permitidos = ['estado', 'pedidoId'];
+  if (permitePagamentoId) {
+    permitidos.push('pagamentoId');
+  }
+  conferirSemCampoSensivel(evento, permitidos, 'o SSE do Pedido');
+  assert.equal(evento.pedidoId, pedidoId, 'o SSE não pertence ao Pedido da jornada');
+  assert.equal(evento.estado, estado, 'o SSE não trouxe a transição esperada');
+  if ('pagamentoId' in evento) {
+    assert.match(evento.pagamentoId, /^[0-9a-f-]{36}$/, 'o SSE não trouxe um pagamentoId válido');
+  }
+  if (pagamentoIdEsperado !== undefined) {
+    assert.equal(evento.pagamentoId, pagamentoIdEsperado, 'o SSE não trouxe o pagamentoId esperado');
+  }
+  return evento.pagamentoId ?? null;
 }
 
 export function exigirStatus(resposta, status, etiqueta) {
@@ -83,6 +103,17 @@ export function conferirEnvelope(evento, { type, source }) {
   return evento.data;
 }
 
+function conferirSemCampoSensivel(dados, permitidos, etiqueta) {
+  assert.deepEqual(
+    Object.keys(dados).sort(),
+    permitidos.slice().sort(),
+    `${etiqueta} trouxe campos inesperados`,
+  );
+  for (const campo of CAMPOS_SENSIVEIS) {
+    assert.ok(!(campo in dados), `${etiqueta} não pode carregar ${campo}`);
+  }
+}
+
 export function conferirFatosDaJornada(fatosPorContexto, ids) {
   const doCatalogo = fatosPor(fatosPorContexto.catalogo, 'produtoId', ids.produtoId);
   assert.equal(doCatalogo.length, 1, 'produto-criado não encontrado para a jornada');
@@ -90,8 +121,14 @@ export function conferirFatosDaJornada(fatosPorContexto, ids) {
     type: 'io.dio.catalogo.produto.v1.criado',
     source: '/catalogo',
   });
+  conferirSemCampoSensivel(
+    dadosProduto,
+    ['categoriaId', 'disponivel', 'fato', 'nome', 'produtoId'],
+    'o fato do catálogo',
+  );
   assert.equal(dadosProduto.fato, 'produto-criado');
   assert.equal(dadosProduto.nome, 'Caderno da jornada');
+  assert.equal(dadosProduto.disponivel, true);
 
   const doPedido = fatosPor(fatosPorContexto.pedidos, 'pedidoId', ids.pedidoId);
   assert.equal(doPedido.length, 1, 'pedido-criado não encontrado para a jornada');
@@ -99,6 +136,11 @@ export function conferirFatosDaJornada(fatosPorContexto, ids) {
     type: 'io.dio.pedidos.v1.pedido-criado',
     source: '/pedidos',
   });
+  conferirSemCampoSensivel(
+    dadosPedido,
+    ['estado', 'fato', 'pedidoId', 'produtoId'],
+    'o fato de pedidos',
+  );
   assert.equal(dadosPedido.fato, 'pedido-criado');
   assert.equal(dadosPedido.produtoId, ids.produtoId);
   assert.equal(dadosPedido.estado, 'Criado');
@@ -109,6 +151,11 @@ export function conferirFatosDaJornada(fatosPorContexto, ids) {
     type: 'io.dio.pagamentos.v1.pagamento-aprovado',
     source: '/pagamentos',
   });
+  conferirSemCampoSensivel(
+    dadosPagamento,
+    ['fato', 'pagamentoId', 'pedidoId', 'resultado'],
+    'o fato de pagamentos',
+  );
   assert.equal(dadosPagamento.fato, 'pagamento-aprovado');
   assert.equal(dadosPagamento.pagamentoId, ids.pagamentoId);
   assert.equal(dadosPagamento.resultado, 'aprovado');

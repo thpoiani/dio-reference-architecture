@@ -36,3 +36,11 @@ databaseChangeLog:
                     nullable: false
         - sql:
             sql: ALTER TABLE pagamento REPLICA IDENTITY FULL
+  - changeSet:
+      id: 002-pedido-id-unico
+      author: dio
+      changes:
+        - addUniqueConstraint:
+            tableName: pagamento
+            columnNames: pedido_id
+            constraintName: uq_pagamento_pedido_id

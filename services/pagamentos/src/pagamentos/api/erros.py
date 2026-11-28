@@ -1,9 +1,9 @@
-class ResultadoInvalido(ValueError):
-    """Entrada que não pode ser reconhecida como resultado de pagamento."""
-
-
 class PagamentoNaoEncontrado(Exception):
     """Nenhum pagamento reconhecido para o identificador informado."""
+
+
+class ProvedorIndisponivel(Exception):
+    """O provedor externo não respondeu à autorização solicitada."""
 
 
 class PublicacaoIndisponivel(Exception):

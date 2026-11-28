@@ -16,6 +16,8 @@ x-pedidos-env: &pedidos-env
   SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
   SPRING_DATASOURCE_USERNAME: pedidos
   SPRING_DATASOURCE_PASSWORD: pedidos-lab
+  # Token opaco definido fora de pedidos, pelo laboratório que dirige a jornada.
+  PAGAMENTO_TOKEN: tok-jornada
 
 x-pedidos-deps: &pedidos-deps
   mysql:
@@ -74,11 +76,14 @@ services:
     environment:
       <<: *pedidos-env
       CATALOGO_GRPC_TARGET: catalogo:50051
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
     ports:
       - "${PEDIDOS_PORT:-8081}:8080"
     depends_on:
       <<: *pedidos-deps
       catalogo:
+        condition: service_healthy
+      pagamentos:
         condition: service_healthy
 
   # Instância idêntica, apontando para o catálogo com dependência inalcançável.
@@ -89,11 +94,32 @@ services:
     environment:
       <<: *pedidos-env
       CATALOGO_GRPC_TARGET: catalogo-indisponivel:50051
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
     ports:
       - "${PEDIDOS_INDISPONIVEL_PORT:-8082}:8080"
     depends_on:
       <<: *pedidos-deps
       catalogo-indisponivel:
+        condition: service_healthy
+      pagamentos:
+        condition: service_healthy
+
+  # Instância idêntica, apontando para pagamentos com provedor inalcançável.
+  # Fica atrás do profile de verificação para exercer UNAVAILABLE sem hook de teste.
+  pedidos-provedor-indisponivel:
+    <<: *pedidos
+    profiles: [verificacao]
+    environment:
+      <<: *pedidos-env
+      CATALOGO_GRPC_TARGET: catalogo:50051
+      PAGAMENTOS_GRPC_TARGET: pagamentos-provedor-indisponivel:50052
+    ports:
+      - "${PEDIDOS_SEM_PROVEDOR_PORT:-8085}:8080"
+    depends_on:
+      <<: *pedidos-deps
+      catalogo:
+        condition: service_healthy
+      pagamentos-provedor-indisponivel:
         condition: service_healthy
 
   # Instância com o profile Spring "mensageria", única a publicar no Kafka.
@@ -105,10 +131,13 @@ services:
       <<: *pedidos-env
       SPRING_PROFILES_ACTIVE: mensageria
       KAFKA_BROKER: kafka:19092
+      PAGAMENTOS_GRPC_TARGET: pagamentos-mensageria:50052
     ports:
       - "${PEDIDOS_MENSAGERIA_PORT:-8083}:8080"
     depends_on:
       <<: *pedidos-deps
+      pagamentos-mensageria:
+        condition: service_healthy
       kafka:
         condition: service_healthy
 
@@ -121,20 +150,28 @@ services:
       <<: *pedidos-env
       SPRING_PROFILES_ACTIVE: mensageria
       KAFKA_BROKER: kafka-indisponivel:19092
+      PAGAMENTOS_GRPC_TARGET: pagamentos-kafka-indisponivel:50052
     ports:
       - "${PEDIDOS_KAFKA_INDISPONIVEL_PORT:-8084}:8080"
     depends_on:
       <<: *pedidos-deps
+      pagamentos-kafka-indisponivel:
+        condition: service_healthy
 
   verificacao-pedidos:
     profiles: [verificacao]
     build:
       context: ./verify
     image: dio-verificacao-pedidos:local
+    environment:
+      PEDIDOS_URL: http://pedidos:8080
+      PEDIDOS_SEM_PROVEDOR_URL: http://pedidos-provedor-indisponivel:8080
     depends_on:
       pedidos:
         condition: service_healthy
       pedidos-indisponivel:
+        condition: service_healthy
+      pedidos-provedor-indisponivel:
         condition: service_healthy
 
   verificacao-eventos-pedidos:

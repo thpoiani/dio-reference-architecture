@@ -1,25 +1,25 @@
 from pagamentos.api.dtos import (
+    AutorizarPagamentoInput,
+    AutorizarPagamentoOutput,
     PagamentoOutput,
-    ReconhecerResultadoInput,
-    ReconhecerResultadoOutput,
     para_output,
 )
 from pagamentos.api.erros import (
     PagamentoNaoEncontrado,
+    ProvedorIndisponivel,
     PublicacaoIndisponivel,
-    ResultadoInvalido,
 )
+from pagamentos.api.usecases.autorizar_pagamento import AutorizarPagamento
 from pagamentos.api.usecases.consultar_pagamento import ConsultarPagamento
-from pagamentos.api.usecases.reconhecer_resultado import ReconhecerResultado
 
 __all__ = [
+    "AutorizarPagamento",
+    "AutorizarPagamentoInput",
+    "AutorizarPagamentoOutput",
     "ConsultarPagamento",
     "PagamentoNaoEncontrado",
     "PagamentoOutput",
+    "ProvedorIndisponivel",
     "PublicacaoIndisponivel",
-    "ReconhecerResultado",
-    "ReconhecerResultadoInput",
-    "ReconhecerResultadoOutput",
-    "ResultadoInvalido",
     "para_output",
 ]

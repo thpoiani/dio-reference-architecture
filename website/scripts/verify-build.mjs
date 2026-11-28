@@ -142,6 +142,10 @@ const adrPagamentosEventos = await verifier.read(
   path.join(website, 'build', 'adr', '0018', 'index.html'),
   website,
 );
+const adrAutorizacao = await verifier.read(
+  path.join(website, 'build', 'adr', '0019', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -509,13 +513,13 @@ const expectedContent = [
   ],
   [
     pagamentos,
-    'webhook como ponto de entrada exigido pelo produto',
-    'O produto exige um webhook do provedor como ponto de entrada',
+    'comando de autorização exigido pelo produto',
+    'O domínio recebe um Comando de autorização',
   ],
   [
     pagamentos,
-    'resultado recebido pelo webhook',
-    'É por esse ponto que o resultado da cobrança chega ao domínio',
+    'resultado vindo da chamada ao provedor',
+    'O resultado vem da resposta da chamada que pagamentos faz ao provedor externo',
   ],
   [
     pagamentos,
@@ -1061,8 +1065,8 @@ const expectedContent = [
   ],
   [
     pedidosImplementados,
-    'estado reconhecido sem rota nesta etapa',
-    'nenhuma rota para <code>Concluído</code> é criada nesta etapa',
+    'desfecho com rota real no ADR-0019',
+    'deu uma rota real ao desfecho',
   ],
   [
     pedidosImplementados,
@@ -1107,7 +1111,7 @@ const expectedContent = [
   [
     pedidosImplementados,
     'pagamentos identificado como contexto isolado',
-    'pagamentos publica seus próprios fatos',
+    'A integração com pagamentos é o comando síncrono',
   ],
   [
     pedidosImplementados,
@@ -1153,6 +1157,11 @@ const expectedContent = [
     pedidosImplementados,
     'origem no ADR-0014',
     'href="/dio-reference-architecture/adr/0014"',
+  ],
+  [
+    pedidosImplementados,
+    'origem no ADR-0019',
+    'href="/dio-reference-architecture/adr/0019"',
   ],
   [
     pedidosImplementados,
@@ -1223,8 +1232,8 @@ const expectedContent = [
   ],
   [
     pagamentosImplementado,
-    'webhook observável na borda de pagamentos',
-    'POST /webhooks/pagamentos',
+    'comando de autorização observável na borda de pagamentos',
+    'recebe um Comando de autorização por gRPC de pedidos',
   ],
   [
     pagamentosImplementado,
@@ -1263,8 +1272,8 @@ const expectedContent = [
   ],
   [
     pagamentosImplementado,
-    'porta que publica eventos',
-    '8091',
+    'falha do broker devolve resultado explícito',
+    'com <code>resultado</code> explícito',
   ],
   [
     pagamentosImplementado,
@@ -1305,6 +1314,21 @@ const expectedContent = [
     pagamentosImplementado,
     'origem no ADR-0018',
     'href="/dio-reference-architecture/adr/0018"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem no ADR-0019',
+    'href="/dio-reference-architecture/adr/0019"',
+  ],
+  [
+    pagamentosImplementado,
+    'fronteira PCI sem promessa de certificação',
+    'o laboratório não é certificado PCI',
+  ],
+  [
+    pagamentosImplementado,
+    'webhook removido do laboratório',
+    'Não há webhook de entrada',
   ],
   [
     pagamentosImplementado,
@@ -1355,10 +1379,31 @@ const expectedContent = [
     'runtime fixado no ADR-0018',
     '3.14',
   ],
+  [adrAutorizacao, 'ADR-0019 publicado', 'ADR-0019'],
+  [
+    adrAutorizacao,
+    'comando de autorização no ADR-0019',
+    'AutorizarPagamento',
+  ],
+  [
+    adrAutorizacao,
+    'fronteira PCI no ADR-0019',
+    'O laboratório continua sem certificados reais',
+  ],
+  [
+    adrAutorizacao,
+    'contradições registradas no ADR-0019',
+    'Contradiz o ADR-0004',
+  ],
   [
     abertura,
     'link da abertura para a jornada simulada',
     'href="/dio-reference-architecture/jornada-simulada"',
+  ],
+  [
+    abertura,
+    'origem no ADR-0019 na abertura',
+    'href="/dio-reference-architecture/adr/0019"',
   ],
   [
     catalogoImplementado,
@@ -1386,12 +1431,12 @@ const expectedContent = [
   [
     jornadaSimulada,
     'os três fatos anunciados como parte da jornada',
-    '<code>produto-criado</code>, <code>pedido-criado</code> e <code>pagamento-aprovado</code> pertencem à mesma jornada',
+    'correlacionar <code>produto-criado</code>, <code>pedido-criado</code> e <code>pagamento-aprovado</code>',
   ],
   [
     jornadaSimulada,
     'correlação por produtoId e pedidoId na leitura dos tópicos',
-    '<code>dio.catalogo.produto.v1</code> traz o fato <code>produto-criado</code> com o <code>produtoId</code>',
+    '<code>dio.catalogo.produto.v1</code> traz <code>produto-criado</code> com o <code>produtoId</code>',
   ],
   [
     jornadaSimulada,
@@ -1423,6 +1468,22 @@ const expectedContent = [
   [jornadaSimulada, 'origem no ADR-0012', 'href="/dio-reference-architecture/adr/0012"'],
   [jornadaSimulada, 'origem no ADR-0013', 'href="/dio-reference-architecture/adr/0013"'],
   [jornadaSimulada, 'origem no ADR-0018', 'href="/dio-reference-architecture/adr/0018"'],
+  [jornadaSimulada, 'origem no ADR-0019', 'href="/dio-reference-architecture/adr/0019"'],
+  [
+    jornadaSimulada,
+    'laboratório não é certificado PCI',
+    'o laboratório não é certificado PCI nem emite certificados',
+  ],
+  [
+    jornadaSimulada,
+    'projeção de Produtos fora de escopo',
+    'A projeção de Produtos em pedidos continua fora de escopo',
+  ],
+  [
+    jornadaSimulada,
+    'SSE aberto antes da validação',
+    'Por que o stream é aberto antes da validação?',
+  ],
   [jornadaSimulada, 'origem no glossário', 'href="/dio-reference-architecture/glossario"'],
   [jornadaSimulada, 'referência externa ao CloudEvents', 'cloudevents.io'],
   [jornadaSimulada, 'referência externa ao Node.js', 'nodejs.org'],
@@ -1628,6 +1689,10 @@ for (const forbidden of [
   'Pagamentos consome <code>pedido-criado</code>.',
   'O simulador é um contexto delimitado.',
   'O simulador publica portas no host.',
+  'laboratório é certificado PCI',
+  'laboratório emite certificados',
+  'A projeção de Produtos em pedidos está implementada.',
+  'envia o Resultado do provedor ao webhook',
   'Borda de rede em execução.',
   'Autenticação implementada.',
   'Kubernetes em execução.',
@@ -1642,5 +1707,5 @@ for (const forbidden of [
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, catálogo, pedidos, pagamentos e jornada simulada, ADRs 0001 a 0018, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, catálogo, pedidos, pagamentos e jornada simulada, ADRs 0001 a 0019, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );

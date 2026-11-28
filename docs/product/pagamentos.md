@@ -6,20 +6,21 @@ domain: Pagamentos
 
 ## Em 30 segundos
 
-Pagamentos é um contexto delimitado, com linguagem própria para o resultado da cobrança. Pagamentos reconcilia o resultado do provedor para que a confirmação do que foi pedido tenha uma origem confiável. Fora da responsabilidade ficam a decisão sobre a validade do pedido e o conhecimento do que a empresa oferece. O domínio recebe o resultado do provedor por webhook e publica os eventos de aprovação e falha da cobrança como forma de tornar o resultado visível à plataforma. Regras financeiras complexas ficam fora de escopo por decisão didática. Nenhuma linguagem, banco ou framework é decidido aqui.
+Pagamentos é um contexto delimitado, com linguagem própria para o resultado da cobrança. Pagamentos reconcilia o resultado do provedor para que a confirmação do que foi pedido tenha uma origem confiável. Fora da responsabilidade ficam a decisão sobre a validade do pedido e o conhecimento do que a empresa oferece. O domínio recebe um Comando de autorização, chama o provedor externo por requisição direta e publica os eventos de aprovação e falha da cobrança como forma de tornar o resultado visível à plataforma. Regras financeiras complexas ficam fora de escopo por decisão didática. Nenhuma linguagem, banco ou framework é decidido aqui.
 
-[Ver ADR-0001](/adr/0001)
+[Ver ADR-0001](/adr/0001) · [Ver ADR-0019](/adr/0019)
 
 ## Informação recebida
 
 | Informação | O que representa para o produto |
 | --- | --- |
+| Comando de autorização | A solicitação dirigida a pagamentos para iniciar a cobrança de um pedido. |
 | Resultado do provedor | A confirmação ou falha da cobrança que o domínio precisa reconhecer. |
 
 <details className="fundamento">
 <summary>Como o resultado chega?</summary>
 
-O produto exige um webhook do provedor como ponto de entrada. É por esse ponto que o resultado da cobrança chega ao domínio, sem que o provedor precise conhecer a estrutura interna da plataforma. A forma de receber e validar essa chamada fica para o ADR.
+O resultado vem da resposta da chamada que pagamentos faz ao provedor externo, não de um webhook recebido. Assim a plataforma mantém a decisão em uma fronteira estreita: o provedor não precisa conhecer a estrutura interna da plataforma e o domínio não depende de um evento externo para saber o que aconteceu. A forma de autorizar e publicar fica para o [ADR-0019](/adr/0019).
 
 </details>
 
@@ -47,18 +48,19 @@ O resultado do provedor é simulado. Isso mantém o estudo concentrado na fronte
 
 ## O que não é decidido aqui
 
-Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0004](/adr/0004).
+Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0004](/adr/0004) e, para a autorização por Comando, no [ADR-0019](/adr/0019).
 
 <details className="fundamento">
-<summary>O webhook é uma decisão técnica?</summary>
+<summary>A autorização é uma decisão técnica?</summary>
 
-Não neste documento: o ponto de entrada é uma exigência do produto, pois a plataforma precisa receber o resultado do provedor. Como receber, validar e publicar pertence ao ADR de domínio.
+Não neste documento: a plataforma precisa pedir a cobrança e receber o resultado do provedor. Como autorizar, chamar o provedor e publicar pertence aos ADRs de domínio.
 
 </details>
 
 ## Aprofundamento
 
 - [ADR-0001 — Papel dos componentes no SaaS](/adr/0001)
+- [ADR-0019 — Autorização de pagamento por comando e fronteira PCI](/adr/0019)
 - [Especificação de produto — pedidos](/especificacoes/pedidos)
 - [DIO](https://www.dio.me/) — onde a série acontece.
 - [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para os pilares discutidos ao longo da série.

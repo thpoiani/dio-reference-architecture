@@ -1,77 +1,120 @@
 import json
+import os
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-BASE_URL = "http://pagamentos:8000"
+import grpc
+
+from pagamentos.grpc import autorizacao_pb2, autorizacao_pb2_grpc
+
+BASE_URL = os.environ.get("PAGAMENTOS_URL", "http://pagamentos:8000")
+ALVO = os.environ.get("PAGAMENTOS_GRPC_TARGET", "pagamentos:50052")
+SEM_PROVEDOR = os.environ.get(
+    "PAGAMENTOS_SEM_PROVEDOR_GRPC_TARGET", "pagamentos-provedor-indisponivel:50052"
+)
 
 
-def chamar(path: str, metodo: str = "GET", corpo: object | None = None):
-    dados = json.dumps(corpo).encode() if corpo is not None else None
-    requisicao = Request(
-        f"{BASE_URL}{path}",
-        data=dados,
-        method=metodo,
-        headers={"content-type": "application/json"},
-    )
+def chamar(path: str):
+    requisicao = Request(f"{BASE_URL}{path}", method="GET")
     try:
         with urlopen(requisicao, timeout=5) as resposta:
-            return resposta.status, resposta.headers, json.loads(resposta.read() or b"{}")
+            return resposta.status, json.loads(resposta.read() or b"{}")
     except HTTPError as erro:
-        return erro.code, erro.headers, json.loads(erro.read() or b"{}")
+        return erro.code, json.loads(erro.read() or b"{}")
 
 
-status, _, corpo = chamar("/health")
+def cliente(alvo: str):
+    canal = grpc.insecure_channel(alvo)
+    return autorizacao_pb2_grpc.AutorizacaoPagamentosStub(canal), canal
+
+
+def autorizar(stub, pedido_id: str, token: str):
+    return stub.Autorizar(
+        autorizacao_pb2.AutorizarRequest(
+            pedido_id=pedido_id, valor="10.00", moeda="BRL", token=token
+        )
+    )
+
+
+def conferir_id(valor: str) -> str:
+    UUID(valor)
+    return valor
+
+
+status, corpo = chamar("/health")
 assert status == 200 and corpo == {"status": "ok"}, (status, corpo)
 
-evento_id = f"evt-{uuid4().hex}"
-pedido_id = f"ped-{uuid4().hex}"
-webhook = {"eventoId": evento_id, "pedidoId": pedido_id, "resultado": "aprovado"}
-
-status, cabecalhos, criado = chamar("/webhooks/pagamentos", "POST", webhook)
-assert status == 201, (status, criado)
-assert set(criado) == {"id", "pedidoId", "resultado"}, criado
-assert criado["pedidoId"] == pedido_id
-assert criado["resultado"] == "aprovado"
-assert cabecalhos.get("Location") == f"/pagamentos/{criado['id']}"
-
-status, _, consultado = chamar(f"/pagamentos/{criado['id']}")
-assert status == 200 and consultado == criado, (status, consultado)
-
-status, cabecalhos, repetido = chamar("/webhooks/pagamentos", "POST", webhook)
-assert status == 200, (status, repetido)
-assert repetido == criado, repetido
-assert cabecalhos.get("Location") is None
-
-conflitante = {**webhook, "resultado": "falhado"}
-status, _, ignorado = chamar("/webhooks/pagamentos", "POST", conflitante)
-assert status == 200 and ignorado == criado, (status, ignorado)
-
-falhado = {
-    "eventoId": f"evt-{uuid4().hex}",
-    "pedidoId": f"ped-{uuid4().hex}",
-    "resultado": "falhado",
+assert set(autorizacao_pb2.AutorizarRequest.DESCRIPTOR.fields_by_name) == {
+    "pedido_id",
+    "valor",
+    "moeda",
+    "token",
 }
-status, _, resposta_falhada = chamar("/webhooks/pagamentos", "POST", falhado)
-assert status == 201 and resposta_falhada["resultado"] == "falhado", (
-    status,
-    resposta_falhada,
-)
+assert set(autorizacao_pb2.AutorizarResponse.DESCRIPTOR.fields_by_name) == {
+    "pagamento_id",
+    "resultado",
+    "motivo",
+}
 
-for invalido in (
-    {"eventoId": "", "pedidoId": "ped-1", "resultado": "aprovado"},
-    {"eventoId": "evt-1", "pedidoId": "ped-1", "resultado": "desconhecido"},
-):
-    status, _, corpo_invalido = chamar("/webhooks/pagamentos", "POST", invalido)
-    assert status == 400, (status, corpo_invalido)
-    assert corpo_invalido == {"erro": "payload-invalido"}, corpo_invalido
+stub, canal = cliente(ALVO)
+try:
+    pedido_aprovado = f"ped-{uuid4().hex}"
+    aprovado = autorizar(stub, pedido_aprovado, "tok-jornada")
+    assert aprovado.resultado == "aprovado", aprovado
+    assert aprovado.motivo == "aprovado-pelo-provedor", aprovado
+    pagamento_id = conferir_id(aprovado.pagamento_id)
 
-status, _, ausente = chamar("/pagamentos/pag-inexistente")
-assert status == 404 and ausente == {"erro": "pagamento-nao-encontrado"}, (
-    status,
-    ausente,
-)
+    status, consultado = chamar(f"/pagamentos/{pagamento_id}")
+    assert status == 200, (status, consultado)
+    assert consultado == {
+        "id": pagamento_id,
+        "pedidoId": pedido_aprovado,
+        "resultado": "aprovado",
+    }, consultado
+
+    repetido = autorizar(stub, pedido_aprovado, "recusar-abc")
+    assert repetido.pagamento_id == pagamento_id, repetido
+    assert repetido.resultado == "aprovado", repetido
+    assert repetido.motivo == "pagamento-ja-registrado", repetido
+
+    pedido_recusado = f"ped-{uuid4().hex}"
+    recusado = autorizar(stub, pedido_recusado, "recusar-abc")
+    assert recusado.resultado == "falhado", recusado
+    assert recusado.motivo == "recusado-pelo-provedor", recusado
+    assert conferir_id(recusado.pagamento_id) != pagamento_id
+
+    try:
+        autorizar(stub, f"ped-{uuid4().hex}", "")
+    except grpc.RpcError as erro:
+        assert erro.code() == grpc.StatusCode.INVALID_ARGUMENT, erro.code()
+    else:
+        raise AssertionError("token vazio não pode ser autorizado")
+finally:
+    canal.close()
+
+stub_sem_provedor, canal_sem_provedor = cliente(SEM_PROVEDOR)
+try:
+    pedido_sem_provedor = f"ped-{uuid4().hex}"
+    try:
+        autorizar(stub_sem_provedor, pedido_sem_provedor, "tok-jornada")
+    except grpc.RpcError as erro:
+        assert erro.code() == grpc.StatusCode.UNAVAILABLE, erro.code()
+    else:
+        raise AssertionError("falha do provedor não pode virar aprovação")
+finally:
+    canal_sem_provedor.close()
+
+stub, canal = cliente(ALVO)
+try:
+    recuperado = autorizar(stub, pedido_sem_provedor, "tok-jornada")
+    assert recuperado.resultado == "aprovado", recuperado
+    assert recuperado.motivo == "aprovado-pelo-provedor", recuperado
+finally:
+    canal.close()
 
 print(
-    "Verificação de pagamentos concluída: webhook simulado, idempotência atômica, consulta e payload inválido observados pela borda HTTP, com migração aplicada duas vezes antes da subida."
+    "Verificação de pagamentos concluída: autorização aprovada e recusada, "
+    "idempotência por pedidoId, token vazio rejeitado e falha do provedor sem "
+    "aprovação, observados pela borda gRPC e pela consulta HTTP."
 )
