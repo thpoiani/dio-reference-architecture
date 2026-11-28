@@ -9,7 +9,7 @@ description: O que passou a existir em pedidos depois das fatias de criação, v
 
 ## Em 30 segundos
 
-Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência no catálogo por uma chamada gRPC unária e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do conhecimento de produtos; pedidos conhece apenas uma referência e o resultado da validação. Pagamentos segue sem serviço implementado.
+Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência no catálogo por uma chamada gRPC unária e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do conhecimento de produtos; pedidos conhece apenas uma referência e o resultado da validação. Pagamentos publica seus próprios fatos em `dio.pagamentos.v1`, sem consumir `pedido-criado`, em [C4 Container — pagamentos implementado](/pagamentos-implementados).
 
 [Voltar à abertura](/)
 
@@ -104,7 +104,7 @@ A porta <strong>8083 é a instância com o profile Spring <code>mensageria</code
 
 ## O que ainda não existe
 
-- **Não há serviço de pagamentos**, webhook nem integração com provedor. O evento de pedido criado é a fronteira assíncrona preparada para esse contexto, mas ninguém o consome ainda.
+- **Não há integração com pagamentos nem com provedor de pagamento.** O evento de pedido criado segue sem assinante; pagamentos publica seus próprios fatos e não consome `pedido-criado`.
 - **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
 - **Modernização futura, sem execução.** Nenhuma ferramenta de modernização foi instalada e nenhum upgrade foi executado: Java 21 segue como estado atual do componente, conforme o ADR-0009.
 - **Não há remote, tag de versão, mudança de visibilidade, GitHub Pages nem publicação de imagem.** A publicação continua sob decisão humana explícita.

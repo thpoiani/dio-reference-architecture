@@ -108,6 +108,32 @@ const adrPedidosTestes = await verifier.read(
   path.join(website, 'build', 'adr', '0014', 'index.html'),
   website,
 );
+const pagamentosImplementado = await verifier.read(
+  path.join(website, 'build', 'pagamentos-implementados', 'index.html'),
+  website,
+);
+// O diagrama é renderizado no cliente, então a fonte é o seam que comprova
+// que ele existe e que o título usa notação C4.
+const pagamentosImplementadoFonte = await verifier.read(
+  path.join(website, 'src', 'pages', 'pagamentos-implementados', 'index.mdx'),
+  website,
+);
+const adrPagamentosCamadas = await verifier.read(
+  path.join(website, 'build', 'adr', '0015', 'index.html'),
+  website,
+);
+const adrPagamentosContrato = await verifier.read(
+  path.join(website, 'build', 'adr', '0016', 'index.html'),
+  website,
+);
+const adrPagamentosPersistencia = await verifier.read(
+  path.join(website, 'build', 'adr', '0017', 'index.html'),
+  website,
+);
+const adrPagamentosEventos = await verifier.read(
+  path.join(website, 'build', 'adr', '0018', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -907,8 +933,13 @@ const expectedContent = [
   ],
   [
     catalogoImplementado,
-    'nenhum serviço de pagamentos apresentado como implementado',
-    'Não há serviço de pagamentos',
+    'pagamentos identificado como contexto isolado',
+    'pagamentos não o consome',
+  ],
+  [
+    catalogoImplementado,
+    'link do catálogo implementado para pagamentos implementados',
+    'href="/dio-reference-architecture/pagamentos-implementados"',
   ],
   [
     catalogoImplementado,
@@ -969,6 +1000,11 @@ const expectedContent = [
     abertura,
     'link da abertura para a página de pedidos implementados',
     'href="/dio-reference-architecture/pedidos-implementados"',
+  ],
+  [
+    abertura,
+    'link da abertura para a página de pagamentos implementados',
+    'href="/dio-reference-architecture/pagamentos-implementados"',
   ],
   [
     pedidosImplementados,
@@ -1062,8 +1098,13 @@ const expectedContent = [
   ],
   [
     pedidosImplementados,
-    'nenhum serviço de pagamentos apresentado como implementado',
-    'Não há serviço de pagamentos',
+    'pagamentos identificado como contexto isolado',
+    'pagamentos publica seus próprios fatos',
+  ],
+  [
+    pedidosImplementados,
+    'link de pedidos implementados para pagamentos implementados',
+    'href="/dio-reference-architecture/pagamentos-implementados"',
   ],
   [
     pedidosImplementados,
@@ -1157,6 +1198,155 @@ const expectedContent = [
   [adrPedidosEventos, 'tópico de pedidos no ADR-0013', 'dio.pedidos.v1'],
   [adrPedidosTestes, 'ADR-0014 publicado', 'ADR-0014'],
   [adrPedidosTestes, 'runtime fixado no ADR-0014', 'java.version=21'],
+  [
+    pagamentosImplementado,
+    'página de pagamentos implementados em notação C4',
+    'C4 Container',
+  ],
+  [
+    pagamentosImplementado,
+    'resumo de 30 segundos de pagamentos implementados',
+    'Em 30 segundos',
+  ],
+  [
+    pagamentosImplementado,
+    'fundamento recolhível de pagamentos implementados',
+    '<details',
+  ],
+  [
+    pagamentosImplementado,
+    'webhook observável na borda de pagamentos',
+    'POST /webhooks/pagamentos',
+  ],
+  [
+    pagamentosImplementado,
+    'consulta observável na borda de pagamentos',
+    'GET /pagamentos/{id}',
+  ],
+  [
+    pagamentosImplementado,
+    'tópico de eventos de pagamentos',
+    'dio.pagamentos.v1',
+  ],
+  [
+    pagamentosImplementado,
+    'CloudEvents em pagamentos implementados',
+    'CloudEvents 1.0',
+  ],
+  [
+    pagamentosImplementado,
+    'preparação para CDC sem execução',
+    'REPLICA IDENTITY FULL',
+  ],
+  [
+    pagamentosImplementado,
+    'publicação associada ao profile mensageria',
+    'publicador no-op',
+  ],
+  [
+    pagamentosImplementado,
+    'isolamento em relação a pedidos',
+    'não consome <code>pedido-criado</code>',
+  ],
+  [
+    pagamentosImplementado,
+    'CDC ausente afirmado na página',
+    'Não há CDC executado',
+  ],
+  [
+    pagamentosImplementado,
+    'porta que publica eventos',
+    '8091',
+  ],
+  [
+    pagamentosImplementado,
+    'link de pagamentos implementados para o catálogo implementado',
+    'href="/dio-reference-architecture/catalogo-implementado"',
+  ],
+  [
+    pagamentosImplementado,
+    'link de pagamentos implementados para pedidos implementados',
+    'href="/dio-reference-architecture/pedidos-implementados"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem na especificação de produto de pagamentos',
+    'href="/dio-reference-architecture/especificacoes/pagamentos"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem no ADR-0004',
+    'href="/dio-reference-architecture/adr/0004"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem no ADR-0015',
+    'href="/dio-reference-architecture/adr/0015"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem no ADR-0016',
+    'href="/dio-reference-architecture/adr/0016"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem no ADR-0017',
+    'href="/dio-reference-architecture/adr/0017"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem no ADR-0018',
+    'href="/dio-reference-architecture/adr/0018"',
+  ],
+  [
+    pagamentosImplementado,
+    'origem no glossário',
+    'href="/dio-reference-architecture/glossario"',
+  ],
+  [
+    pagamentosImplementado,
+    'referência externa à especificação CloudEvents',
+    'cloudevents.io',
+  ],
+  [
+    pagamentosImplementado,
+    'referência externa ao Postgres',
+    'postgresql.org',
+  ],
+  [
+    pagamentosImplementadoFonte,
+    'diagrama de pagamentos implementados em Mermaid',
+    '```mermaid',
+  ],
+  [
+    pagamentosImplementadoFonte,
+    'título C4 no diagrama de pagamentos implementados',
+    'title: C4 Container — pagamentos implementado',
+  ],
+  [adrPagamentosCamadas, 'ADR-0015 publicado', 'ADR-0015'],
+  [
+    adrPagamentosCamadas,
+    'camadas e DDD tático no ADR-0015',
+    'Casos de uso independentes de framework',
+  ],
+  [adrPagamentosContrato, 'ADR-0016 publicado', 'ADR-0016'],
+  [
+    adrPagamentosContrato,
+    'contrato do webhook no ADR-0016',
+    'POST /webhooks/pagamentos',
+  ],
+  [adrPagamentosPersistencia, 'ADR-0017 publicado', 'ADR-0017'],
+  [
+    adrPagamentosPersistencia,
+    'preparação para CDC no ADR-0017',
+    'wal_level=logical',
+  ],
+  [adrPagamentosEventos, 'ADR-0018 publicado', 'ADR-0018'],
+  [
+    adrPagamentosEventos,
+    'runtime fixado no ADR-0018',
+    '3.14',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -1269,13 +1459,21 @@ for (const forbidden of [
   verifier.forbid(glossario, 'nenhum termo de implementação no glossário', forbidden);
 }
 
-// A abertura descreve o estado atual: pedidos já pode ser observado. A frase
-// antiga, que deixava pedidos fora do laboratório, não pode voltar a aparecer.
-verifier.forbid(
-  abertura,
-  'abertura não deve dizer que pedidos ainda não foi implementado',
+// A abertura descreve o estado atual: os três domínios já podem ser observados.
+// As frases antigas, que deixavam domínios fora do laboratório, não podem voltar.
+for (const forbidden of [
   'Pedidos e pagamentos ainda não têm serviço implementado',
-);
+  'O contexto Pagamentos ainda não tem serviço implementado',
+  'Pagamentos ainda não está implementado',
+  'pagamentos ainda não está implementado',
+  'pagamentos, borda de rede e observabilidade ainda não estão implementados',
+]) {
+  verifier.forbid(
+    abertura,
+    'abertura não deve dizer que um domínio implementado ainda não existe',
+    forbidden,
+  );
+}
 
 // O catálogo implementado aponta para o consumidor do contrato gRPC. A frase
 // antiga, que dizia que nenhum pedido chamava o catálogo, tornou-se falsa.
@@ -1285,33 +1483,56 @@ verifier.forbid(
   'nenhum pedido o chama nesta etapa',
 );
 
-// A página de pedidos descreve apenas o que existe. Nomes de componentes
-// futuros podem aparecer na seção explicitamente negativa, mas nunca como
-// algo em execução ou como modernização realizada.
+// As páginas de catálogo e pedidos descrevem apenas o que existe. Nomes de
+// componentes futuros podem aparecer na seção explicitamente negativa, mas
+// nunca como algo em execução ou como modernização realizada.
 for (const forbidden of [
-  'pagamentos implementado',
+  'Não há serviço de pagamentos',
+  'pagamentos continua sem serviço implementado',
+  'Pagamentos segue sem serviço implementado',
+  'pagamentos ainda não tem serviço implementado',
   'serviço de pagamentos em execução',
-  'FastAPI',
-  'webhook implementado',
+  'integradas a pagamentos',
   'autenticação implementada',
   'Kubernetes em execução',
   'OpenTelemetry em execução',
   'agente de IA em execução',
   'modernização executada',
-  'FastAPI',
-  'webhook implementado',
   'Pagamentos em execução',
   'Kubernetes implementado',
+]) {
+  for (const [page, label] of [
+    [catalogoImplementado, 'catálogo implementado'],
+    [pedidosImplementados, 'pedidos implementados'],
+  ]) {
+    verifier.forbid(
+      page,
+      `nenhuma afirmação obsoleta ou decisão futura apresentada como implementada em ${label}`,
+      forbidden,
+    );
+  }
+}
+
+for (const forbidden of [
+  'CDC em execução',
+  'Debezium em execução',
+  'integração com pedidos implementada',
+  'consumo de eventos implementado',
+  'borda de rede em execução',
   'autenticação implementada',
+  'Kubernetes em execução',
   'OpenTelemetry em execução',
+  'agente de IA em execução',
+  'regras financeiras complexas implementadas',
+  'pagamento-criado consumido',
 ]) {
   verifier.forbid(
-    pedidosImplementados,
-    'nenhuma decisão futura apresentada como implementada',
+    pagamentosImplementado,
+    'pagamentos implementado não deve antecipar decisões futuras',
     forbidden,
   );
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, catálogo e pedidos implementados, ADRs 0001 a 0014, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, catálogo, pedidos e pagamentos implementados, ADRs 0001 a 0018, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );

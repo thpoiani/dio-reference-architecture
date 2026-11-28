@@ -9,7 +9,7 @@ description: O que passou a existir no catálogo depois das fatias de consulta, 
 
 ## Em 30 segundos
 
-O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, responde a uma chamada gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O contrato gRPC já é consumido por pedidos, em [C4 Container — pedidos implementado](/pedidos-implementados); pagamentos continua sem serviço implementado.
+O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, responde a uma chamada gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O contrato gRPC já é consumido por pedidos, em [C4 Container — pedidos implementado](/pedidos-implementados); pagamentos roda isolado, sem consumir esse contrato nem o evento de pedido, em [C4 Container — pagamentos implementado](/pagamentos-implementados).
 
 [Voltar à abertura](/)
 
@@ -79,7 +79,7 @@ O caminho básico, sem profiles, executa Neo4j, as one-shots de migração e see
 
 ## O que ainda não existe
 
-- **Não há serviço de pagamentos**, webhook nem integração com provedor. O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` publicado aqui é consumido por pedidos, cuja fatia está descrita em [C4 Container — pedidos implementado](/pedidos-implementados).
+- **Não há integração com pagamentos nem com provedor de pagamento.** O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` publicado aqui é consumido por pedidos, cuja fatia está descrita em [C4 Container — pedidos implementado](/pedidos-implementados); pagamentos não o consome.
 - **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
 
 ## Origem das decisões
