@@ -1,6 +1,6 @@
 # Spec: Implementação de pagamentos
 
-Status: ready-for-agent
+Status: closed
 
 Bloqueado por: 03-dominios (ADR-0004 e glossário). Executado depois de 05-implementacao-pedidos para que a narrativa evolutiva mostre o terceiro contexto entrando em execução.
 
@@ -93,3 +93,16 @@ O laboratório usa Compose com `include:` no arquivo raiz e composição separad
 - ADR-0004 é a origem das escolhas técnicas de domínio; o glossário é a origem dos significados dos termos usados nos tickets.
 - A ordem dos tickets segue dependências reais: webhook e persistência antes de eventos, eventos antes da preparação observável de CDC, e os três antes da narrativa.
 - A criação dos ADRs 0015 a 0018, o uso de Postgres e a preparação de CDC sem execução foram autorizados explicitamente pelo usuário em 2026-11-27; a linha de base deste spec registra a autorização antes da implementação.
+
+## Retrospectiva
+
+Registro final do esforço, com lições para o próximo degrau e para o rastro SDD:
+
+1. **O verificador one-shot continua sendo o critério de aceite.** Os 16 testes pytest cobriram casos de uso e traduções com fakes, mas a prova dos tickets 01 a 03 só existiu quando os serviços one-shot do Compose chamaram a borda REST, leram o tópico do Kafka e consultaram `pg_settings` e `pg_class`. Teste interno verde não substitui comportamento observável.
+2. **Idempotência é propriedade do banco, não da sequência de chamadas.** `INSERT ... ON CONFLICT (evento_id) DO NOTHING` decide a primeira e a repetição com o mesmo `eventoId` no mesmo statement. Uma leitura seguida de escrita deixaria duas requisições concorrentes criando registros diferentes; a revisão manteve essa distinção explícita na narrativa.
+3. **Falha de publicação precisa de estado e de limpeza.** O `503` do ADR-0016 carrega `resultado`, e a remoção compensatória desfaz o registro criado na tentativa. A revisão Spec mostrou que purgar o produtor era necessário: sem isso, uma mensagem pendente poderia chegar ao tópico depois da remoção. A repetição do mesmo `eventoId` voltou a publicar uma vez.
+4. **Preparar CDC não é executá-lo.** `wal_level=logical`, parâmetros positivos e `REPLICA IDENTITY FULL` ficaram observáveis, enquanto o verificador confirma ausência de slot, publicação e dependência de conector no caminho básico. A revisão ampliou o scan de `image`, `build` e `depends_on` para ambiente, comando, entrypoint, volumes e extensão, e passou a provar que a identidade de replica vem do Liquibase.
+5. **Isolamento é uma decisão que precisa de guarda.** Pagamentos não consome `pedido-criado`, não chama pedidos nem catálogo e não implementa regra financeira. Isso vale para o código, para a página e para o verificador do build: nenhuma dessas superfícies pode transformar a fronteira do ADR-0004 em integração implícita.
+6. **Texto de site é parte do sistema.** A página nova tornou falsas frases das páginas de catálogo, pedidos e da abertura que diziam que pagamentos não estava implementado. As revisões pegaram as contradições e o verificador agora exige os links entre os três domínios, as negações presentes na página e a ausência das formas antigas; uma asserção frágil deixaria a regressão passar.
+7. **As revisões Standards e Spec antes do commit pagaram o rastro.** Elas ajustaram a contagem exata de eventos por pedido, a purga do publicador, a procedência da identidade de replica, o link da abertura e as guardas contra frases obsoletas. Cada ticket terminou com implementação e fechamento apontando hashes, sem tag, remote, Pages ou publicação.
+8. **O próximo degrau começa com uma decisão nova, não com continuação automática.** CDC, consumo dos eventos de pagamentos, borda de rede e observabilidade seguem fora desta entrega. Executar CDC exigirá ADR próprio para conector, formato de mudança e reconciliação com os eventos do ADR-0016; publicar o site e criar tags continuam sob autorização explícita.

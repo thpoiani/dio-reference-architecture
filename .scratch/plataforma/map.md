@@ -8,6 +8,6 @@ Ordem dos esforços registrados até agora. O prefixo numérico é a ordem, não
 4. [04-implementacao-catalogo](./04-implementacao-catalogo/spec.md) — primeiro serviço executável: consulta REST, validação gRPC unária e eventos de produto no Kafka. Bloqueado pelo ADR-0002 e pelo glossário. Fronteira: ticket 01.
 5. [05-implementacao-pedidos](./05-implementacao-pedidos/spec.md) — segundo serviço executável: ciclo de vida REST, validação gRPC no catálogo, evento pedido criado no Kafka e narrativa no site. Bloqueado pelo ADR-0003, pelo glossário e pelo contrato gRPC do catálogo. Fechado: quatro tickets, implementados e documentados até `806057c`.
 
-6. [06-implementacao-pagamentos](./06-implementacao-pagamentos/spec.md) — terceiro serviço executável: webhook simulado, eventos de pagamento no Kafka e Postgres preparado para CDC, sem conector e sem consumo de `pedido-criado`. Bloqueado pelo ADR-0004 e pelo glossário; executado depois de pedidos para a narrativa evolutiva. Fronteira: ticket 01.
+6. [06-implementacao-pagamentos](./06-implementacao-pagamentos/spec.md) — terceiro serviço executável: webhook simulado, eventos de pagamento no Kafka e Postgres preparado para CDC, sem conector e sem consumo de `pedido-criado`. Bloqueado pelo ADR-0004 e pelo glossário; executado depois de pedidos para a narrativa evolutiva. Fechado: quatro tickets, implementados e documentados até `b79404f`.
 
-Cada diretório contém seu `spec.md` e seus tickets. A retro final de pedidos está no final da spec do esforço 05. em `issues/`, numerados a partir de 01.
+Cada diretório contém seu `spec.md` e seus tickets em `issues/`, numerados a partir de 01. A retro final de pedidos está no final da spec do esforço 05 e a de pagamentos no final da spec do esforço 06.
