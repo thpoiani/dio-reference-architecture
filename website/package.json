@@ -6,9 +6,9 @@
     "node": ">=26"
   },
   "scripts": {
-    "start": "docusaurus start",
+    "start": "docusaurus start --port 3001",
     "build": "docusaurus build",
-    "serve": "docusaurus serve",
+    "serve": "docusaurus serve --port 3001",
     "test": "node scripts/verify-build.mjs && node scripts/verify-ci.mjs"
   },
   "dependencies": {

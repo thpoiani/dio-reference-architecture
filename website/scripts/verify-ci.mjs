@@ -8,6 +8,9 @@ const root = path.resolve(website, '..');
 const require = createRequire(import.meta.url);
 const config = require('../docusaurus.config.js');
 const verifier = createVerifier();
+const sitePackage = JSON.parse(
+  await verifier.read(path.join(website, 'package.json'), root),
+);
 
 const workflow = await verifier.read(
   path.join(root, '.github', 'workflows', 'site.yml'),
@@ -48,6 +51,13 @@ const expectations = [
 
 for (const [label, needle] of expectations) {
   verifier.expect(workflow, label, needle);
+}
+
+for (const script of ['start', 'serve']) {
+  verifier.check(
+    sitePackage.scripts[script]?.includes('--port 3001'),
+    `website: ${script} deve usar a porta 3001`,
+  );
 }
 
 for (const caminho of [

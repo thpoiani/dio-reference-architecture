@@ -31,6 +31,8 @@ npm ci
 npm start
 ```
 
+O site usa a porta `3001`, para não disputar a porta `3000` com o catálogo do laboratório. O mesmo vale para `npm run serve`.
+
 Use Node.js 26, a mesma versão fixada no workflow de CI e no runtime distroless das imagens.
 
 Para verificar o build exatamente como será conferido depois:
