@@ -15,3 +15,7 @@
 - [x] A fronteira PCI fica registrada no material: CDE restrita, `token` opaco, mTLS na topologia alvo e ausência de certificados reais no laboratório.
 - [x] Testes escritos antes da implementação cobrem o contrato e as duas respostas determinísticas do provedor.
 - [x] `npm test`, pytest, testes Java e `git diff --check` permanecem verdes.
+
+## Comments
+
+- 2026-11-28: implementado no commit `0e63540`. `services/pagamentos/proto/autorizacao.proto` define `AutorizarPagamento(pedidoId, valor, moeda, token)` e a resposta com `pagamentoId`, `resultado` e `motivo`, sem PAN ou CVV; o arquivo foi copiado sem alteração para `services/pedidos/proto/`, sem biblioteca compartilhada. `platform/provedor-stub/` roda fora dos três contextos, devolve `aprovado` ou `falhado` pelo prefixo do `token` e não conhece Produto, Pedido, regra de negócio ou dado de cartão. `docs/product/pagamentos.md`, `docs/product/pedidos.md` e `docs/glossary/GLOSSARY.md` passaram a descrever Comando, SSE e fronteira PCI sem criar ADR novo: CDE restrita, `token` opaco, mTLS na topologia alvo e nenhum certificado real no laboratório. Testes do contrato e do provedor entraram em `npm test` e no workflow `pagamentos.yml`; suíte completa e `git diff --check` verdes.
