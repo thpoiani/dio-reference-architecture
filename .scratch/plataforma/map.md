@@ -10,6 +10,6 @@ Ordem dos esforços registrados até agora. O prefixo numérico é a ordem, não
 
 6. [06-implementacao-pagamentos](./06-implementacao-pagamentos/spec.md) — terceiro serviço executável: webhook simulado, eventos de pagamento no Kafka e Postgres preparado para CDC, sem conector e sem consumo de `pedido-criado`. Bloqueado pelo ADR-0004 e pelo glossário; executado depois de pedidos para a narrativa evolutiva. Fechado: quatro tickets, implementados e documentados até `b79404f`.
 
-7. [07-simulador](./07-simulador/spec.md) — simulador one-shot da jornada ponta a ponta: Produto no catálogo, Pedido validado em pedidos, Resultado do provedor em pagamentos e os três fatos correlacionados no Kafka, sem mudar fronteiras. Bloqueado pelos três esforços de implementação. Fronteira: ticket 01.
+7. [07-simulador](./07-simulador/spec.md) — simulador one-shot da jornada ponta a ponta: Produto no catálogo, Pedido validado em pedidos, Resultado do provedor em pagamentos e os três fatos correlacionados no Kafka, sem mudar fronteiras. Bloqueado pelos três esforços de implementação. Fechado: quatro tickets, implementados e documentados até `ce30d05`, com a jornada executada repetidamente sem limpar volumes.
 
 Cada diretório contém seu `spec.md` e seus tickets em `issues/`, numerados a partir de 01. A retro final de pedidos está no final da spec do esforço 05 e a de pagamentos no final da spec do esforço 06.
