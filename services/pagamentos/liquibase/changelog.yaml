@@ -1,0 +1,38 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-tabela-pagamento
+      author: dio
+      changes:
+        - createTable:
+            tableName: pagamento
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: evento_id
+                  type: varchar(128)
+                  constraints:
+                    unique: true
+                    nullable: false
+              - column:
+                  name: pedido_id
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resultado
+                  type: varchar(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: criado_em
+                  type: timestamp
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE pagamento REPLICA IDENTITY FULL

@@ -1,0 +1,9 @@
+[project]
+name = "pagamentos"
+version = "0.1.0"
+description = "Serviço de pagamentos da plataforma de referência DIO"
+requires-python = "==3.14"
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]

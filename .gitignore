@@ -10,6 +10,12 @@ npm-debug.log*
 # Java / Maven
 services/pedidos/target/
 
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+services/pagamentos/.venv/
+
 # Variáveis de ambiente e segredos
 .env
 .env.*

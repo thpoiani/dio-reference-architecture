@@ -1,0 +1,91 @@
+x-liquibase-env: &liquibase-env
+  LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres:5432/pagamentos
+  LIQUIBASE_COMMAND_USERNAME: pagamentos
+  LIQUIBASE_COMMAND_PASSWORD: pagamentos-lab
+  LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+
+x-liquibase: &liquibase
+  build:
+    context: ./liquibase
+  image: dio-liquibase-pagamentos:local
+  volumes:
+    - ./liquibase:/liquibase/changelog:ro
+
+x-pagamentos-env: &pagamentos-env
+  PORT: "8000"
+  DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+
+x-pagamentos: &pagamentos
+  build:
+    context: .
+  image: dio-pagamentos:local
+  healthcheck:
+    test: ["CMD", "python", "healthcheck.py"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+    start_period: 20s
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_DB: pagamentos
+      POSTGRES_USER: pagamentos
+      POSTGRES_PASSWORD: pagamentos-lab
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_wal_senders=10
+    volumes:
+      - pagamentos-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pagamentos -d pagamentos"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  migracao-pagamentos:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+    command: [update]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migracao-pagamentos-repeticao:
+    <<: *liquibase
+    environment:
+      <<: *liquibase-env
+    command: [update]
+    depends_on:
+      migracao-pagamentos:
+        condition: service_completed_successfully
+
+  pagamentos:
+    <<: *pagamentos
+    environment:
+      <<: *pagamentos-env
+    ports:
+      - "${PAGAMENTOS_PORT:-8090}:8000"
+    depends_on:
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
+
+  verificacao-pagamentos:
+    profiles: [verificacao]
+    build:
+      context: ./verify
+    image: dio-verificacao-pagamentos:local
+    depends_on:
+      pagamentos:
+        condition: service_healthy
+
+volumes:
+  pagamentos-postgres-data:

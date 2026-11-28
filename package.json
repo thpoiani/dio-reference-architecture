@@ -9,7 +9,8 @@
     "verify:layout": "node services/catalogo/verify-layout.mjs",
     "test:catalogo": "npm --prefix services/catalogo test",
     "test:pedidos": "mvn -B -f services/pedidos/pom.xml test",
+    "test:pagamentos": "python3.14 -m pytest -q services/pagamentos/tests",
     "test:site": "npm --prefix website test",
-    "test": "npm run verify:layout && npm run test:catalogo && npm run test:pedidos && npm run test:site"
+    "test": "npm run verify:layout && npm run test:catalogo && npm run test:pedidos && npm run test:pagamentos && npm run test:site"
   }
 }
