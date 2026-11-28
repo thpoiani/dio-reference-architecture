@@ -117,6 +117,20 @@ services:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
 
+  verificacao-cdc-pagamentos:
+    profiles: [verificacao]
+    build:
+      context: ./verify-cdc
+    image: dio-verificacao-cdc-pagamentos:local
+    volumes:
+      - ./compose.yaml:/compose.yaml:ro
+      - ./liquibase/changelog.yaml:/changelog.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
+
   verificacao-eventos-pagamentos:
     profiles: [mensageria]
     build:
