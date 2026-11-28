@@ -1,7 +1,12 @@
 from datetime import UTC, datetime
 
 from pagamentos.api import PublicacaoIndisponivel
-from pagamentos.domain import Pagamento, ResultadoPagamento
+from pagamentos.domain import (
+    EventoPagamento,
+    FatoPagamento,
+    Pagamento,
+    ResultadoPagamento,
+)
 
 
 class FakePagamentoRepository:
@@ -58,4 +63,18 @@ def pagamento_de_exemplo(
         pedido_id=pedido_id,
         resultado=resultado,
         criado_em=datetime(2026, 11, 27, tzinfo=UTC),
+    )
+
+
+def evento_de_exemplo(
+    *,
+    fato: FatoPagamento = FatoPagamento.PAGAMENTO_APROVADO,
+    resultado: ResultadoPagamento = ResultadoPagamento.APROVADO,
+) -> EventoPagamento:
+    return EventoPagamento(
+        fato=fato,
+        pagamento_id="pag-1",
+        pedido_id="ped-1",
+        resultado=resultado,
+        ocorrido_em=datetime(2026, 11, 27, 12, 30, tzinfo=UTC),
     )
