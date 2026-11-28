@@ -91,7 +91,7 @@ services:
   # O caminho básico continua com o publicador no-op.
   pagamentos-mensageria:
     <<: *pagamentos
-    profiles: [mensageria]
+    profiles: [mensageria, simulacao]
     environment:
       <<: *pagamentos-env
       KAFKA_BROKER: kafka:19092

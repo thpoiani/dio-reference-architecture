@@ -62,6 +62,7 @@ const pacotes = [
   'services/catalogo/package.json',
   'platform/verify/package.json',
   'platform/mensageria/verificar/package.json',
+  'platform/simulador/package.json',
   'website/package.json',
 ];
 for (const pacote of pacotes) {

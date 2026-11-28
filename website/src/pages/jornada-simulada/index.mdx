@@ -1,0 +1,109 @@
+---
+title: Jornada simulada
+description: Um simulador one-shot exercita catálogo, pedidos e pagamentos em sequência e correlaciona os três fatos no Kafka, sem mudar fronteiras.
+---
+
+# C4 Container — jornada simulada
+
+<p className="dio-kicker">Verificação one-shot · três contextos em sequência</p>
+
+## Em 30 segundos
+
+Os três serviços já funcionavam separadamente. O simulador mostra que funcionam juntos: um único serviço one-shot cria um Produto no catálogo, cria e valida um Pedido em pedidos, envia o Resultado do provedor ao webhook de pagamentos e lê os três tópicos do Kafka para provar que `produto-criado`, `pedido-criado` e `pagamento-aprovado` pertencem à mesma jornada. Ele usa apenas REST e eventos publicados, não publica portas e não fica rodando. O `produtoId` liga o catálogo ao Pedido e o `pedidoId` liga o Pedido ao Pagamento, apenas como dado de correlação dirigido de fora; pagamentos continua isolado, como manda o [ADR-0004](/adr/0004). Compare com [C4 Container — catálogo implementado](/catalogo-implementado), [C4 Container — pedidos implementado](/pedidos-implementados) e [C4 Container — pagamentos implementado](/pagamentos-implementados).
+
+[Voltar à abertura](/)
+
+## A jornada
+
+### C4 Container — jornada simulada
+
+```mermaid
+---
+title: C4 Container — jornada simulada
+---
+flowchart LR
+  simulador["Simulador · one-shot · foro externo"]
+  catalogo["catálogo · Node.js · REST"]
+  pedidos["pedidos · Java · REST · validação gRPC interna"]
+  pagamentos["pagamentos · Python · webhook simulado"]
+  kafka[("Kafka · três tópicos")]
+
+  simulador -->|"POST /produtos"| catalogo
+  simulador -->|"POST /pedidos"| pedidos
+  simulador -->|"POST /pedidos/id/validacao"| pedidos
+  pedidos -. "gRPC unário" .-> catalogo
+  simulador -->|"POST /webhooks/pagamentos"| pagamentos
+  simulador -->|"GET /pagamentos/id"| pagamentos
+  catalogo -. "dio.catalogo.produto.v1" .-> kafka
+  pedidos -. "dio.pedidos.v1" .-> kafka
+  pagamentos -. "dio.pagamentos.v1" .-> kafka
+  kafka -. "leitura dos três fatos" .-> simulador
+```
+
+Linha contínua é chamada dirigida pelo simulador. Linha tracejada é evento publicado ou leitura de tópico. A seta gRPC fica entre pedidos e catálogo porque a tradução entre os dois contextos já existe em pedidos, conforme o [ADR-0012](/adr/0012); o simulador não chama gRPC.
+
+<details className="fundamento">
+<summary>O que a jornada prova que os verificadores isolados não provavam?</summary>
+
+Cada serviço tem seu verificador one-shot. Eles provam que a fatia própria funciona, mas não provam que um Produto criado no catálogo é o mesmo referenciado por um Pedido validado e que o Resultado do provedor reconhecido por pagamentos aponta para esse Pedido. O simulador usa identificadores únicos por execução e exige que os três fatos no Kafka fechem essa correlação. Se um dos serviços cair ou um dos fatos não aparecer, ele termina com falha: não existe sucesso parcial.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que o mesmo pedidoId não é uma integração entre pedidos e pagamentos?</summary>
+
+O identificador é gerado por pedidos e apenas repassado pelo simulador no corpo do webhook. Pagamentos não escuta `pedido-criado`, não consulta pedidos e não decide se o Pedido é válido. A jornada é dirigida por quem opera o laboratório; nenhum contexto passou a conhecer o outro por causa dela. É a distinção entre coordenar uma demonstração e alterar a arquitetura dos serviços.
+
+</details>
+
+<details className="fundamento">
+<summary>O que o simulador lê no Kafka?</summary>
+
+Três tópicos, com envelopes CloudEvents 1.0 em JSON: `dio.catalogo.produto.v1` traz o fato `produto-criado` com o `produtoId` e o nome do Produto; `dio.pedidos.v1` traz `pedido-criado` com o mesmo `produtoId` e o `pedidoId` devolvido por pedidos; `dio.pagamentos.v1` traz `pagamento-aprovado` com esse `pedidoId` e o `pagamentoId` devolvido pelo webhook. O [ADR-0006](/adr/0006) fixou a nomenclatura, o [ADR-0013](/adr/0013) o contrato de pedidos e o [ADR-0018](/adr/0018) o de pagamentos.
+
+</details>
+
+<details className="fundamento">
+<summary>O simulador é um quarto serviço da plataforma?</summary>
+
+Não. Ele é infraestrutura de verificação, colocada fora dos três contextos delimitados e sob o profile `simulacao`. Não possui dados, não expõe contrato, não publica portas no host e termina depois da jornada. A página do [glossário](/glossario) continua descrevendo apenas Produto, Pedido, Pagamento, Evento e Comando — nenhum termo novo foi introduzido para a ferramenta de aula.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que a repetição não depende de volumes limpos?</summary>
+
+Cada execução gera identificadores novos para o Produto e para o resultado do provedor. O Pedido e o Pagamento recebem identificadores dos próprios serviços. Assim, uma segunda execução produz outra jornada e outros fatos sem apagar Neo4j, MySQL ou Postgres. A verificação permanece repetível em aula.
+
+</details>
+
+## Como observar no laboratório
+
+```bash
+docker compose --profile simulacao up --build -d
+docker compose --profile simulacao wait simulador
+docker compose --profile simulacao logs simulador
+```
+
+O profile `simulacao` sobe o simulador e, por dependência, o catálogo, a instância de pedidos que publica no Kafka, a instância de pagamentos que publica no Kafka e o broker — essas três últimas também pertencem ao profile `simulacao`, para que um único comando baste. As demais instâncias de verificação continuam atrás dos profiles `verificacao` e `mensageria`. O comando termina quando o simulador termina; a saída traz os identificadores da jornada e a confirmação dos três fatos correlacionados. Para repetir, rode o primeiro comando outra vez: novos identificadores produzem outra jornada sem limpar volumes.
+
+## O que ainda não existe
+
+- **A jornada não muda contratos.** Não há novo endpoint, novo evento, novo consumidor nem conclusão automática do Pedido quando o Pagamento é aprovado.
+- **Pagamentos não consome `pedido-criado`.** O evento de pedidos segue sem assinante nos serviços; o simulador apenas o lê para verificar a jornada.
+- **Não há CDC executado.** O Postgres continua preparado, mas não há Debezium, Kafka Connect, slot de replicação ou tópico de mudanças.
+- **Não há integração real com provedor nem regras financeiras complexas.** O webhook é simulado; valores, moedas, impostos e estornos ficam fora.
+- **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA prontos.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas não estão implementados nesta etapa.
+- **Não há remote, tag de versão, mudança de visibilidade, GitHub Pages nem publicação de imagem.** A publicação continua sob decisão humana explícita.
+
+## Origem das decisões
+
+A jornada não introduz decisões novas: aplica o papel dos componentes do [ADR-0001](/adr/0001), o isolamento do [ADR-0004](/adr/0004), a validação traduzida do [ADR-0012](/adr/0012) e os contratos de eventos dos [ADRs 0006](/adr/0006), [0013](/adr/0013) e [0018](/adr/0018). Os significados de Produto, Pedido, Ciclo de vida do pedido, Resultado do provedor e Evento vêm do [glossário](/glossario). A ordem das fatias está registrada em `.scratch/plataforma/07-simulador/`.
+
+## Aprofundamento
+
+- [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope lido dos três tópicos.
+- [Node.js](https://nodejs.org/) — runtime do simulador e da borda REST do catálogo.
+- [KafkaJS](https://kafka.js.org/) — cliente usado para ler os fatos sem mudar os serviços.
+- [Domain-Driven Design](https://martinfowler.com/tags/domain%20driven%20design.html) — linguagem ubíqua e fronteiras entre contextos.
+- [DIO](https://www.dio.me/) — onde a série acontece.

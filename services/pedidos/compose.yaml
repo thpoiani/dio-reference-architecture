@@ -100,7 +100,7 @@ services:
   # O caminho básico usa o publicador no-op e não depende do broker.
   pedidos-mensageria:
     <<: *pedidos
-    profiles: [mensageria]
+    profiles: [mensageria, simulacao]
     environment:
       <<: *pedidos-env
       SPRING_PROFILES_ACTIVE: mensageria

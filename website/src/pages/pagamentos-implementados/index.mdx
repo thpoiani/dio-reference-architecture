@@ -9,7 +9,7 @@ description: O que passou a existir em pagamentos depois das fatias de webhook, 
 
 ## Em 30 segundos
 
-Pagamentos saiu do papel. Há um serviço Python com FastAPI que recebe o resultado do provedor por um webhook simulado, reconhece esse resultado em Postgres e publica `pagamento-aprovado` ou `pagamento-falhado` no tópico `dio.pagamentos.v1` como CloudEvents 1.0 em JSON. O banco está preparado para replicação lógica, mas nenhum CDC foi executado. A publicação acontece no profile `mensageria`; o caminho básico usa publicador no-op. O serviço é isolado: não consome `pedido-criado`, não consulta pedidos nem catálogo, e nenhuma regra financeira complexa entrou no laboratório. Compare com [C4 Container — catálogo implementado](/catalogo-implementado) e [C4 Container — pedidos implementado](/pedidos-implementados) para ver onde as fronteiras ficam.
+Pagamentos saiu do papel. Há um serviço Python com FastAPI que recebe o resultado do provedor por um webhook simulado, reconhece esse resultado em Postgres e publica `pagamento-aprovado` ou `pagamento-falhado` no tópico `dio.pagamentos.v1` como CloudEvents 1.0 em JSON. O banco está preparado para replicação lógica, mas nenhum CDC foi executado. A publicação acontece no profile `mensageria`; o caminho básico usa publicador no-op. O serviço é isolado: não consome `pedido-criado`, não consulta pedidos nem catálogo, e nenhuma regra financeira complexa entrou no laboratório. Compare com [C4 Container — catálogo implementado](/catalogo-implementado) e [C4 Container — pedidos implementado](/pedidos-implementados) para ver onde as fronteiras ficam; a [C4 Container — jornada simulada](/jornada-simulada) mostra os três em sequência sem transformar o isolamento em integração.
 
 [Voltar à abertura](/)
 

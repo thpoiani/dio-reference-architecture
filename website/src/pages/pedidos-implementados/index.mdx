@@ -9,7 +9,7 @@ description: O que passou a existir em pedidos depois das fatias de criação, v
 
 ## Em 30 segundos
 
-Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência no catálogo por uma chamada gRPC unária e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do conhecimento de produtos; pedidos conhece apenas uma referência e o resultado da validação. Pagamentos publica seus próprios fatos em `dio.pagamentos.v1`, sem consumir `pedido-criado`, em [C4 Container — pagamentos implementado](/pagamentos-implementados).
+Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência no catálogo por uma chamada gRPC unária e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do conhecimento de produtos; pedidos conhece apenas uma referência e o resultado da validação. Pagamentos publica seus próprios fatos em `dio.pagamentos.v1`, sem consumir `pedido-criado`, em [C4 Container — pagamentos implementado](/pagamentos-implementados). A [C4 Container — jornada simulada](/jornada-simulada) liga Produto, Pedido e Pagamento por identificadores repassados de fora.
 
 [Voltar à abertura](/)
 

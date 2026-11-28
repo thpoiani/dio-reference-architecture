@@ -1,6 +1,7 @@
 services:
   kafka:
-    profiles: [mensageria]
+    # Também entra no profile do simulador: a jornada lê os três tópicos.
+    profiles: [mensageria, simulacao]
     image: apache/kafka:4.4.0
     hostname: kafka
     environment:

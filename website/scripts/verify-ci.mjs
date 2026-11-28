@@ -30,6 +30,10 @@ const workflows = {
     path.join(root, '.github', 'workflows', 'pagamentos.yml'),
     root,
   ),
+  simulador: await verifier.read(
+    path.join(root, '.github', 'workflows', 'simulador.yml'),
+    root,
+  ),
 };
 
 const expectations = [
@@ -103,11 +107,13 @@ for (const forbidden of [
   'git remote',
   'gh repo',
 ]) {
-  verifier.forbid(
-    workflow,
-    'workflow não deve publicar nem alterar o repositório',
-    forbidden,
-  );
+  for (const [nome, conteudo] of Object.entries(workflows)) {
+    verifier.forbid(
+      conteudo,
+      `${nome}: workflow não deve publicar nem alterar o repositório`,
+      forbidden,
+    );
+  }
 }
 
 verifier.finish(

@@ -50,7 +50,7 @@ Na raiz do repositório, um único comando confere as convenções de layout e r
 npm test
 ```
 
-Há quatro workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml` e `pagamentos.yml`. Todos usam apenas permissão de leitura e não publicam nada. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
+Há cinco workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos.yml` e `simulador.yml`. Todos usam apenas permissão de leitura e não publicam nada. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
 
 ### Gotchas locais
 
@@ -107,12 +107,25 @@ O verificador one-shot usa um id único por execução, provoca essas três muda
 
 Para descartar volume e containers e recomeçar do zero: `docker compose --profile verificacao --profile mensageria down -v`.
 
+## Simulador da jornada
+
+Um serviço one-shot exercita catálogo, pedidos e pagamentos em sequência e correlaciona os três fatos no Kafka. Ele usa apenas bordas REST e tópicos publicados, não publica portas e não altera contratos nem fronteiras:
+
+```bash
+docker compose --profile simulacao up --build -d
+docker compose --profile simulacao wait simulador
+docker compose --profile simulacao logs simulador
+```
+
+O profile `simulacao` também habilita as instâncias de pedidos e pagamentos que publicam fatos e o broker, para que um único comando baste. As demais instâncias de verificação continuam atrás dos profiles `verificacao` e `mensageria`. Para repetir a jornada, rode o primeiro comando outra vez; novos identificadores evitam dependência de volumes limpos. A jornada está descrita em `website/src/pages/jornada-simulada/index.mdx` e o rastro SDD em `.scratch/plataforma/07-simulador/`.
+
 ## Estrutura
 
 - `website/` — site Docusaurus com a abertura, a agenda e o caminho reservado dos slides.
 - `compose.yaml` — ponto de entrada do laboratório; inclui as composições de plataforma e de serviço.
 - `platform/` — Neo4j, migração, seed e verificação one-shot.
 - `platform/mensageria/` — Kafka, operação didática de escrita e verificação dos eventos.
+- `platform/simulador/` — simulador one-shot da jornada dos três serviços.
 - `services/catalogo/` — serviço NestJS, domínio, borda REST, validação gRPC e eventos de produto do catálogo.
 - `.scratch/plataforma/` — especificações e tickets da evolução, em ordem numérica.
 - `docs/agents/` — convenções de trabalho do repositório.

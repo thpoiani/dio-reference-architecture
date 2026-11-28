@@ -1,0 +1,153 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const base = path.join(raiz, 'platform', 'simulador');
+const falhas = [];
+const check = (condicao, mensagem) => {
+  if (!condicao) {
+    falhas.push(mensagem);
+  }
+};
+
+const ler = (arquivo) => readFileSync(path.join(base, arquivo), 'utf8');
+const compose = ler('compose.yaml');
+const codigo = ler('simulador.mjs') + ler('regras.mjs');
+const pacote = JSON.parse(ler('package.json'));
+const dockerfile = ler('Dockerfile');
+const composeRaiz = readFileSync(path.join(raiz, 'compose.yaml'), 'utf8');
+const composeMensageria = readFileSync(
+  path.join(raiz, 'platform', 'mensageria', 'compose.yaml'),
+  'utf8',
+);
+const composePedidos = readFileSync(
+  path.join(raiz, 'services', 'pedidos', 'compose.yaml'),
+  'utf8',
+);
+const composePagamentos = readFileSync(
+  path.join(raiz, 'services', 'pagamentos', 'compose.yaml'),
+  'utf8',
+);
+const pacoteRaiz = JSON.parse(readFileSync(path.join(raiz, 'package.json'), 'utf8'));
+
+check(
+  compose.includes('profiles: [simulacao]'),
+  'o simulador deve ficar atrás do profile simulacao',
+);
+for (const dependencia of ['catalogo:', 'pedidos-mensageria:', 'pagamentos-mensageria:', 'kafka:']) {
+  check(
+    compose.includes(dependencia),
+    `o simulador deve depender de ${dependencia.replace(':', '')} saudável`,
+  );
+}
+check(!/^\s+ports:/m.test(compose), 'o simulador não deve publicar portas no host');
+check(
+  composeRaiz.includes('platform/simulador/compose.yaml'),
+  'o Compose raiz deve incluir a composição do simulador',
+);
+for (const [arquivo, servico] of [
+  [composeMensageria, 'kafka'],
+  [composePedidos, 'pedidos-mensageria'],
+  [composePagamentos, 'pagamentos-mensageria'],
+]) {
+  const trecho = arquivo.split(new RegExp(`^  ${servico}:\\s*$`, 'm'))[1]?.split(/^  \S/m)[0] ?? '';
+  check(
+    trecho.includes('profiles: [mensageria, simulacao]'),
+    `${servico} também deve pertencer ao profile simulacao para que um único profile resolva as dependências`,
+  );
+}
+
+const importacoes = [...codigo.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((match) => match[1]);
+for (const modulo of importacoes) {
+  check(
+    ['node:crypto', 'node:assert/strict', 'kafkajs', './regras.mjs'].includes(modulo),
+    `import não permitido no simulador: ${modulo}`,
+  );
+}
+for (const proibido of [
+  'from \'pg\'',
+  'from "pg"',
+  'mysql',
+  'neo4j',
+  '@grpc',
+  'services/',
+  'proto/',
+  'grpc',
+]) {
+  check(!codigo.includes(proibido), `o simulador não deve usar ${proibido}`);
+}
+
+check(pacote.engines?.node === '>=26', 'o simulador deve fixar engines.node em >=26');
+check(pacote.dependencies?.kafkajs === '2.2.4', 'o simulador deve fixar kafkajs em 2.2.4');
+check(
+  dockerfile.includes('node:26-alpine') && dockerfile.includes('distroless/nodejs26'),
+  'a imagem do simulador deve usar Node 26 no build e distroless no runtime',
+);
+check(
+  pacoteRaiz.scripts.test?.includes('verify:simulador'),
+  'npm test na raiz deve executar a verificação do simulador',
+);
+
+for (const topico of [
+  'dio.catalogo.produto.v1',
+  'dio.pedidos.v1',
+  'dio.pagamentos.v1',
+]) {
+  check(codigo.includes(topico), `o simulador deve ler o tópico ${topico}`);
+}
+for (const tipo of [
+  'io.dio.catalogo.produto.v1.criado',
+  'io.dio.pedidos.v1.pedido-criado',
+  'io.dio.pagamentos.v1.pagamento-aprovado',
+]) {
+  check(codigo.includes(tipo), `o simulador deve conferir o fato ${tipo}`);
+}
+check(
+  !codigo.includes('producer(') && !codigo.includes('.send('),
+  'o simulador deve apenas ler o Kafka, sem publicar fatos',
+);
+check(
+  !/^\s+(DATABASE_URL|NEO4J_|MYSQL_|POSTGRES_)/m.test(compose),
+  'o simulador não deve receber credenciais de banco',
+);
+
+function arquivosEm(diretorio) {
+  return readdirSync(diretorio, { withFileTypes: true }).flatMap((entrada) => {
+    const caminho = path.join(diretorio, entrada.name);
+    return entrada.isDirectory() ? arquivosEm(caminho) : [caminho];
+  });
+}
+
+const fontePagamentos = arquivosEm(path.join(raiz, 'services', 'pagamentos', 'src'))
+  .map((arquivo) => readFileSync(arquivo, 'utf8'))
+  .join('\n');
+check(
+  !fontePagamentos.includes('dio.pedidos.v1') &&
+    !fontePagamentos.includes('pedido-criado') &&
+    !composePagamentos.includes('PEDIDOS_URL') &&
+    !composePagamentos.includes('KAFKA_TOPICO_PEDIDOS') &&
+    !/^\s+pedidos:/m.test(composePagamentos),
+  'pagamentos não pode consumir pedido-criado nem apontar para pedidos, conforme ADR-0004',
+);
+
+const workflow = readFileSync(
+  path.join(raiz, '.github', 'workflows', 'simulador.yml'),
+  'utf8',
+);
+check(workflow.includes('platform/simulador/**'), 'a CI do simulador deve escutar platform/simulador/**');
+check(
+  workflow.includes('npm run verify:simulador'),
+  'a CI do simulador deve executar npm run verify:simulador',
+);
+
+if (falhas.length > 0) {
+  for (const falha of falhas) {
+    console.error(`- ${falha}`);
+  }
+  process.exitCode = 1;
+} else {
+  console.log(
+    'Simulador verificado: profile próprio, dependências pelas bordas públicas, sem portas, sem banco e sem código dos serviços.',
+  );
+}

@@ -1,0 +1,22 @@
+services:
+  # One-shot externo aos três contextos: dirige a jornada pelas bordas REST e,
+  # depois, pelos tópicos. Não publica portas e não fica rodando.
+  simulador:
+    profiles: [simulacao]
+    build:
+      context: .
+    image: dio-simulador:local
+    environment:
+      CATALOGO_URL: http://catalogo:3000
+      PEDIDOS_URL: http://pedidos-mensageria:8080
+      PAGAMENTOS_URL: http://pagamentos-mensageria:8000
+      KAFKA_BROKER: kafka:19092
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      pedidos-mensageria:
+        condition: service_healthy
+      pagamentos-mensageria:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy

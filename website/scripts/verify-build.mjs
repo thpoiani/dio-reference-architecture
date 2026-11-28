@@ -118,6 +118,14 @@ const pagamentosImplementadoFonte = await verifier.read(
   path.join(website, 'src', 'pages', 'pagamentos-implementados', 'index.mdx'),
   website,
 );
+const jornadaSimulada = await verifier.read(
+  path.join(website, 'build', 'jornada-simulada', 'index.html'),
+  website,
+);
+const jornadaSimuladaFonte = await verifier.read(
+  path.join(website, 'src', 'pages', 'jornada-simulada', 'index.mdx'),
+  website,
+);
 const adrPagamentosCamadas = await verifier.read(
   path.join(website, 'build', 'adr', '0015', 'index.html'),
   website,
@@ -1347,6 +1355,87 @@ const expectedContent = [
     'runtime fixado no ADR-0018',
     '3.14',
   ],
+  [
+    abertura,
+    'link da abertura para a jornada simulada',
+    'href="/dio-reference-architecture/jornada-simulada"',
+  ],
+  [
+    catalogoImplementado,
+    'link do catálogo implementado para a jornada simulada',
+    'href="/dio-reference-architecture/jornada-simulada"',
+  ],
+  [
+    pedidosImplementados,
+    'link de pedidos implementado para a jornada simulada',
+    'href="/dio-reference-architecture/jornada-simulada"',
+  ],
+  [
+    pagamentosImplementado,
+    'link de pagamentos implementado para a jornada simulada',
+    'href="/dio-reference-architecture/jornada-simulada"',
+  ],
+  [jornadaSimulada, 'título C4 da jornada simulada', 'C4 Container — jornada simulada'],
+  [jornadaSimulada, 'resumo de 30 segundos na jornada simulada', 'Em 30 segundos'],
+  [jornadaSimulada, 'fundamento recolhível na jornada simulada', '<details'],
+  [
+    jornadaSimulada,
+    'comando único da jornada com o profile do simulador',
+    'docker compose --profile simulacao up --build -d',
+  ],
+  [
+    jornadaSimulada,
+    'os três fatos anunciados como parte da jornada',
+    '<code>produto-criado</code>, <code>pedido-criado</code> e <code>pagamento-aprovado</code> pertencem à mesma jornada',
+  ],
+  [
+    jornadaSimulada,
+    'correlação por produtoId e pedidoId na leitura dos tópicos',
+    '<code>dio.catalogo.produto.v1</code> traz o fato <code>produto-criado</code> com o <code>produtoId</code>',
+  ],
+  [
+    jornadaSimulada,
+    'fato de pedidos correlacionado ao Produto',
+    '<code>dio.pedidos.v1</code> traz <code>pedido-criado</code> com o mesmo <code>produtoId</code>',
+  ],
+  [
+    jornadaSimulada,
+    'fato de pagamentos correlacionado ao Pedido',
+    '<code>dio.pagamentos.v1</code> traz <code>pagamento-aprovado</code> com esse <code>pedidoId</code>',
+  ],
+  [
+    jornadaSimulada,
+    'link da jornada para o catálogo implementado',
+    'href="/dio-reference-architecture/catalogo-implementado"',
+  ],
+  [
+    jornadaSimulada,
+    'link da jornada para pedidos implementado',
+    'href="/dio-reference-architecture/pedidos-implementados"',
+  ],
+  [
+    jornadaSimulada,
+    'link da jornada para pagamentos implementado',
+    'href="/dio-reference-architecture/pagamentos-implementados"',
+  ],
+  [jornadaSimulada, 'origem no ADR-0001', 'href="/dio-reference-architecture/adr/0001"'],
+  [jornadaSimulada, 'origem no ADR-0004', 'href="/dio-reference-architecture/adr/0004"'],
+  [jornadaSimulada, 'origem no ADR-0012', 'href="/dio-reference-architecture/adr/0012"'],
+  [jornadaSimulada, 'origem no ADR-0013', 'href="/dio-reference-architecture/adr/0013"'],
+  [jornadaSimulada, 'origem no ADR-0018', 'href="/dio-reference-architecture/adr/0018"'],
+  [jornadaSimulada, 'origem no glossário', 'href="/dio-reference-architecture/glossario"'],
+  [jornadaSimulada, 'referência externa ao CloudEvents', 'cloudevents.io'],
+  [jornadaSimulada, 'referência externa ao Node.js', 'nodejs.org'],
+  [
+    jornadaSimuladaFonte,
+    'diagrama da jornada em Mermaid',
+    '```mermaid',
+  ],
+  [
+    jornadaSimuladaFonte,
+    'título C4 no diagrama da jornada',
+    'title: C4 Container — jornada simulada',
+  ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
@@ -1533,6 +1622,25 @@ for (const forbidden of [
   );
 }
 
+for (const forbidden of [
+  'Há CDC executado.',
+  'Há integração real com provedor.',
+  'Pagamentos consome <code>pedido-criado</code>.',
+  'O simulador é um contexto delimitado.',
+  'O simulador publica portas no host.',
+  'Borda de rede em execução.',
+  'Autenticação implementada.',
+  'Kubernetes em execução.',
+  'OpenTelemetry em execução.',
+  'Agente de IA em execução.',
+]) {
+  verifier.forbid(
+    jornadaSimulada,
+    'a jornada simulada não deve transformar verificação em arquitetura alvo',
+    forbidden,
+  );
+}
+
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, catálogo, pedidos e pagamentos implementados, ADRs 0001 a 0018, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, catálogo, pedidos, pagamentos e jornada simulada, ADRs 0001 a 0018, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );
