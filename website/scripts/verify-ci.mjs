@@ -13,11 +13,30 @@ const workflow = await verifier.read(
   path.join(root, '.github', 'workflows', 'site.yml'),
   root,
 );
+const workflows = {
+  site: workflow,
+  catalogo: await verifier.read(
+    path.join(root, '.github', 'workflows', 'catalogo.yml'),
+    root,
+  ),
+  pedidos: await verifier.read(
+    path.join(root, '.github', 'workflows', 'pedidos.yml'),
+    root,
+  ),
+  pagamentos: await verifier.read(
+    path.join(root, '.github', 'workflows', 'pagamentos.yml'),
+    root,
+  ),
+};
 
 const expectations = [
   ['workflow dispara em mudanças do site', 'push:'],
   ['workflow dispara em mudanças do site', 'pull_request:'],
   ['workflow dispara em mudanças do site', 'website/**'],
+  ['workflow dispara em mudanças da documentação do site', 'docs/adr/**'],
+  ['workflow dispara em mudanças da documentação do site', 'docs/product/**'],
+  ['workflow dispara em mudanças da documentação do site', 'docs/glossary/**'],
+  ['workflow dispara em mudanças da documentação do site', 'GLOSSARY.md'],
   ['workflow usa o mesmo comando local', 'npm ci'],
   ['workflow usa o mesmo comando local', 'npm run build'],
   ['workflow usa o mesmo comando local', 'npm test'],
@@ -29,6 +48,32 @@ const expectations = [
 
 for (const [label, needle] of expectations) {
   verifier.expect(workflow, label, needle);
+}
+
+for (const caminho of [
+  'docs/adr/**',
+  'docs/product/**',
+  'docs/glossary/**',
+  'GLOSSARY.md',
+]) {
+  const ocorrencias = workflow.split(caminho).length - 1;
+  verifier.check(
+    ocorrencias === 2,
+    `site.yml deve disparar em push e pull_request para ${caminho}`,
+  );
+}
+
+for (const [nome, conteudo] of Object.entries(workflows)) {
+  const usos = [
+    ...conteudo.matchAll(
+      /^\s*-\s+uses:\s+actions\/[^\s@]+@[0-9a-f]{40}\s+#\s+v[^\s]+\s*$/gm,
+    ),
+  ];
+  const todos = [...conteudo.matchAll(/^\s*-\s+uses:\s+actions\/\S+/gm)];
+  verifier.check(
+    todos.length > 0 && usos.length === todos.length,
+    `${nome}: todas as actions devem estar pinadas por commit com versão em comentário`,
+  );
 }
 
 verifier.check(
@@ -56,5 +101,5 @@ for (const forbidden of [
 }
 
 verifier.finish(
-  'CI verificado: mesmo build local, links quebrados falhando e nenhuma publicação no workflow.',
+  'CI verificado: mesmo build local, links quebrados falhando, actions pinadas por commit e nenhuma publicação no workflow.',
 );
