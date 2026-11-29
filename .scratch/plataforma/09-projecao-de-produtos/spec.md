@@ -94,3 +94,30 @@ A entrega é organizada em quatro fatias verticais: leitura local da projeção 
 - A retro final deste esforço é escrita ao final da spec, no mesmo formato das retrospectivas dos esforços 05 a 08.
 - A implementação acontece somente depois do ADR-0020 aceito. Toda contradição com decisões anteriores é registrada no ADR, não escondida na narrativa.
 - O laboratório continua sem certificado real e sem promessa de conformidade PCI. A consistência eventual da projeção é apresentada como limite didático, não como benefício de desempenho medido.
+
+## Retrospectiva do esforço 09
+
+### O que mudou
+
+A decisão de validar o Produto saiu do gRPC unário e passou a ser uma leitura local em pedidos. O catálogo continua dono do Produto e publica `dio.catalogo.produto.v1`; o consumidor dedicado em pedidos transforma `produto-criado` e `produto-atualizado` em uma projeção somente leitura, e a porta `ReferenciaValidator` devolve as mesmas quatro respostas de antes. A borda REST, o SSE, a autorização por comando e os três fatos correlacionados não mudaram: mudou a origem do dado que a decisão consome.
+
+### O que deu certo
+
+Quatro fatias verticais mantiveram a fronteira observável: projeção e porta, eventos e aplicador, backfill e verificadores, narrativa e guardas. O one-shot de projeção provou que criar e desativar um Produto no catálogo muda a validação do Pedido, e que uma referência sem evento é recusada sem consulta ao dono do Produto. O verificador de pedidos preservou as transições, a reconexão, a recusa, o `503 pagamento-indisponivel` e recuperou o `503 validacao-indisponivel` por um schema sem a tabela de projeção — agora com origem real, sem hook de teste. O backfill passou a ler o tópico antes de publicar: a segunda rodada encontrou `21` fatos conhecidos e anunciou `0` duplicatas. A jornada foi executada duas vezes seguidas sem limpar volumes: `prod-jornada-b416803f` / `6ee325dc-dd53-43f7-aaed-3698b32c157f` / `c97b9827-c07c-49b6-9ec8-40e2fe1726fc` e `prod-jornada-e877d06d` / `3b3ec508-c888-46ec-8bb0-a9a5ecef44b3` / `3156f612-928c-490f-8090-f8eb47bae0f5`, ambos em `Concluído` com três fatos correlacionados. O esforço entrou no commit `29a1d10` e os quatro tickets foram fechados com comentário apontando para ele.
+
+### O que foi difícil
+
+A estabilidade do laboratório não foi garantida pelo código: Neo4j e Kafka entraram em `exit 137` por pressão de memória durante os builds, e dois one-shots só passaram depois de reiniciar os serviços e reconectar o consumidor à rede. O backfill ingênuo duplicaria fatos de Produtos criados por REST; ler o próprio tópico antes de publicar resolveu o problema sem transformar o one-shot em seed do MySQL. No simulador, aquecer a projeção criando Pedidos extras teria inflado os fatos da jornada; o aquecimento agora espera o fato no tópico que a própria jornada já lê, sem Pedido extra e sem consulta a banco.
+
+### Julgamentos de revisão registrados
+
+- **Backfill sem duplicata.** A revisão Spec apontou que publicar para todo Produto retornado por `GET /produtos` repetiria fatos já anunciados. O one-shot passou a drenar o histórico do tópico e publicar só o que não tem `produto-criado`. A janela de drenagem é curta e determinística, coerente com o laboratório; não há promessa de entrega exatamente uma vez.
+- **Aquecimento da jornada.** A mesma revisão apontou Pedidos extras criados pelo simulador para esperar a projeção. Como a spec pede uma jornada com um Pedido e três fatos correlacionados, o aquecimento passou a observar o tópico do catálogo pela mesma borda que o simulador já usa no fim da jornada, seguido de um curto intervalo para a propagação.
+- **Especificação do catálogo.** A revisão apontou que a especificação de produto do catálogo antecipava a decisão do ADR-0020. O texto voltou ao estado anterior, deixando a sintaxe e a implementação para o ADR, e as guardas do site ganharam o par positivo/negativo que falharia se a frase antiga retornasse.
+- **Mapper e sentinel.** A revisão Standards apontou duplicação na construção do `ProdutoProjetado` e um valor `IGNORADO` que não era um fato. O aplicador passou a compartilhar a mescla, e o mapper devolve `Optional.empty()` para fatos desconhecidos; o enum só guarda os dois fatos que a projeção aplica.
+- **`ocorridoEm` como string.** Mantivemos o instante como texto ISO do CloudEvents porque ele é gravado assim no envelope e na coluna `ocorrido_em`; a comparação usa `Instant.parse` no aplicador. Um tipo de tempo rico exigiria um contrato de serialização que a spec não pede e seria speculation neste degrau.
+- **Controle de falha de leitura.** A revisão Spec questionou a perda do `503 validacao-indisponivel`. Como a spec preserva esse contrato para falha de leitura da projeção, criamos um schema sem a tabela e uma instância dedicada, ambos sob profile `verificacao` e sem porta publicada. Nenhum teste hook entrou no serviço.
+
+### O que fica para depois
+
+Não há tag, remote, mudança de visibilidade, Pages, GHCR ou publicação neste degrau. Nenhum certificado real, PAN, CVV ou afirmação de conformidade PCI entrou no laboratório. Continuam fora de escopo versionamento de evento, chave de partição, remoção de Produto, outbox, dead-letter, entrega exatamente uma vez e qualquer promessa de ordenação forte além da comparação best-effort por `ocorridoEm`.
