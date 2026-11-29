@@ -1,15 +1,15 @@
 ---
 title: Catálogo implementado
-description: O que passou a existir no catálogo depois das fatias de consulta, validação e eventos, ligado ao ADR-0002.
+description: O que passou a existir no catálogo depois das fatias de consulta, validação e eventos, ligado aos ADRs 0002 e 0020.
 ---
 
 # C4 Container — catálogo implementado
 
-<p className="dio-kicker">Estado implementado · ADR-0002 executado</p>
+<p className="dio-kicker">Estado implementado · ADR-0002 executado · ADR-0020 encerrado</p>
 
 ## Em 30 segundos
 
-O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, responde a uma chamada gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O contrato gRPC já é consumido por pedidos, em [C4 Container — pedidos implementado](/pedidos-implementados); pagamentos roda isolado, sem consumir esse contrato nem o evento de pedido, em [C4 Container — pagamentos implementado](/pagamentos-implementados). A [C4 Container — jornada simulada](/jornada-simulada) exercita os três em sequência sem alterar essas fronteiras.
+O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, expõe a operação gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O [ADR-0020](/adr/0020) encerrou o consumo do contrato gRPC por pedidos: a validação agora lê a projeção local em [C4 Container — pedidos implementado](/pedidos-implementados), enquanto o catálogo continua dono do Produto. Pagamentos roda isolado, em [C4 Container — pagamentos implementado](/pagamentos-implementados). A [C4 Container — jornada simulada](/jornada-simulada) exercita os três em sequência sem alterar essas fronteiras.
 
 [Voltar à abertura](/)
 
@@ -24,6 +24,7 @@ title: C4 Container — catálogo implementado
 flowchart LR
   cliente["Cliente HTTP · curl"]
   verificador["Verificação one-shot · REST e gRPC"]
+  pedidos["pedidos-projecao · consumidor"]
   catalogo["catálogo · Node.js 26 · NestJS"]
   grafo[("Neo4j · grafo · Liquibase")]
   kafka["Kafka · dio.catalogo.produto.v1"]
@@ -33,6 +34,7 @@ flowchart LR
   verificador -->|"REST e gRPC · 50051"| catalogo
   catalogo -->|"bolt"| grafo
   catalogo -. "CloudEvents 1.0 · JSON" .-> kafka
+  kafka -. "consumo dedicado" .-> pedidos
   kafka -. "consumo one-shot" .-> eventos
 ```
 
@@ -79,7 +81,7 @@ O caminho básico, sem profiles, executa Neo4j, as one-shots de migração e see
 
 ## O que ainda não existe
 
-- **Não há integração com pagamentos nem com provedor de pagamento.** O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` publicado aqui é consumido por pedidos, cuja fatia está descrita em [C4 Container — pedidos implementado](/pedidos-implementados); pagamentos não o consome.
+- **Não há integração com pagamentos nem com provedor de pagamento.** O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` continua publicado, mas [ADR-0020](/adr/0020) removeu seu consumo por pedidos; pagamentos nunca o consumiu. Pedidos passou a validar pela projeção alimentada por `dio.catalogo.produto.v1`.
 - **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
 
 ## Origem das decisões

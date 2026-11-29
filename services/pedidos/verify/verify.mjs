@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 
 const pedidosUrl = process.env.PEDIDOS_URL ?? 'http://pedidos:8080';
-const pedidosIndisponivelUrl =
-  process.env.PEDIDOS_INDISPONIVEL_URL ?? 'http://pedidos-indisponivel:8080';
 const pedidosSemProvedorUrl =
   process.env.PEDIDOS_SEM_PROVEDOR_URL ?? 'http://pedidos-provedor-indisponivel:8080';
+const pedidosSemProjecaoUrl =
+  process.env.PEDIDOS_SEM_PROJECAO_URL ?? 'http://pedidos-sem-projecao:8080';
 
 async function chamar(baseUrl, path, options = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -189,19 +189,18 @@ await eventosRecusa.return();
 await validarComResultado(pedidosUrl, 'prod-03', 'Cancelado');
 await validarComResultado(pedidosUrl, 'prod-inexistente', 'Cancelado');
 
-const comDependenciaIndisponivel = await criarPedido(pedidosIndisponivelUrl, 'prod-01');
-const indisponivel = await validarPedido(
-  pedidosIndisponivelUrl,
-  comDependenciaIndisponivel.id,
+// O schema desta instância não tem a tabela de projeção: a leitura falha de
+// verdade e a borda devolve 503 sem mudar o estado do Pedido.
+const semProjecao = await criarPedido(pedidosSemProjecaoUrl, 'prod-01');
+const validacaoIndisponivel = await validarPedido(pedidosSemProjecaoUrl, semProjecao.id);
+assert.equal(validacaoIndisponivel.status, 503, JSON.stringify(validacaoIndisponivel.body));
+assert.equal(validacaoIndisponivel.body.erro, 'validacao-indisponivel');
+assert.equal(validacaoIndisponivel.body.estado, 'Criado');
+const consultadoSemProjecao = await chamar(
+  pedidosSemProjecaoUrl,
+  `/pedidos/${semProjecao.id}`,
 );
-assert.equal(indisponivel.status, 503, JSON.stringify(indisponivel.body));
-assert.equal(indisponivel.body.erro, 'validacao-indisponivel');
-assert.equal(indisponivel.body.estado, 'Criado');
-const consultadoIndisponivel = await chamar(
-  pedidosIndisponivelUrl,
-  `/pedidos/${comDependenciaIndisponivel.id}`,
-);
-assert.equal(consultadoIndisponivel.body.estado, 'Criado');
+assert.equal(consultadoSemProjecao.body.estado, 'Criado');
 
 const semProvedor = await criarPedido(pedidosSemProvedorUrl, 'prod-01');
 const streamSemProvedor = await abrirStream(pedidosSemProvedorUrl, semProvedor.id);
@@ -228,5 +227,5 @@ const consultadoSemProvedor = await chamar(
 assert.equal(consultadoSemProvedor.body.estado, 'Validado');
 
 console.log(
-  'Verificação de pedidos concluída: 202 com Location, SSE com estado atual, transições terminais, reconexão, recusa, 503 do provedor e 503 da validação observados pelas bordas REST e SSE.',
+  'Verificação de pedidos concluída: 202 com Location, SSE com estado atual, transições terminais, reconexão, recusa, 503 da validação e 503 do provedor observados pelas bordas REST e SSE.',
 );

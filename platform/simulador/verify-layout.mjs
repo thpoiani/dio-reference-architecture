@@ -35,7 +35,14 @@ check(
   compose.includes('profiles: [simulacao]'),
   'o simulador deve ficar atrás do profile simulacao',
 );
-for (const dependencia of ['catalogo:', 'pedidos-mensageria:', 'pagamentos-mensageria:', 'kafka:']) {
+for (const dependencia of [
+  'catalogo:',
+  'pedidos-mensageria:',
+  'pagamentos-mensageria:',
+  'kafka:',
+  'backfill-produtos:',
+  'pedidos-projecao:',
+]) {
   check(
     compose.includes(dependencia),
     `o simulador deve depender de ${dependencia.replace(':', '')} saudável`,
@@ -53,7 +60,7 @@ for (const [arquivo, servico] of [
 ]) {
   const trecho = arquivo.split(new RegExp(`^  ${servico}:\\s*$`, 'm'))[1]?.split(/^  \S/m)[0] ?? '';
   check(
-    trecho.includes('profiles: [mensageria, simulacao]'),
+    /profiles: \[[^\]]*simulacao[^\]]*\]/.test(trecho),
     `${servico} também deve pertencer ao profile simulacao para que um único profile resolva as dependências`,
   );
 }

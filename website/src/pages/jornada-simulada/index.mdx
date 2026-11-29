@@ -1,6 +1,6 @@
 ---
 title: Jornada simulada
-description: Um simulador one-shot cria Pedido, abre SSE, pede autorização por gRPC e correlaciona os três fatos no Kafka sem transformar o laboratório em promessa de conformidade PCI.
+description: Um simulador one-shot cria Produto, aguarda a projeção, cria Pedido, abre SSE, pede autorização e correlaciona os três fatos no Kafka sem transformar o laboratório em promessa de conformidade PCI.
 ---
 
 # C4 Container — jornada simulada
@@ -9,7 +9,7 @@ description: Um simulador one-shot cria Pedido, abre SSE, pede autorização por
 
 ## Em 30 segundos
 
-O simulador dirige a jornada pelas bordas públicas: cria um Produto no catálogo, cria um Pedido em pedidos (`202` com `Location`), abre o stream SSE e só então pede a validação. A validação no catálogo continua por gRPC; em seguida pedidos envia um Comando de autorização a pagamentos, que chama o provedor simulado, registra o Pagamento e publica o fato. O cliente vê o Pedido passar de `Criado` para `Validado` e terminar em `Concluído` (ou `Cancelado` quando o token começa com `recusar-`), sem polling. Os três tópicos do Kafka continuam sendo lidos para correlacionar `produto-criado`, `pedido-criado` e `pagamento-aprovado`. Nenhum dado de cartão aparece no comando, no evento, no log ou no SSE: o laboratório demonstra a fronteira PCI, não conformidade certificada. Compare com [C4 Container — catálogo implementado](/catalogo-implementado), [C4 Container — pedidos implementado](/pedidos-implementados) e [C4 Container — pagamentos implementado](/pagamentos-implementados).
+O simulador dirige a jornada pelas bordas públicas: cria um Produto no catálogo, aguarda o fato no tópico e a propagação para a projeção de pedidos, cria um Pedido (`202` com `Location`), abre o stream SSE e só então pede a validação. A validação lê a projeção local; em seguida pedidos envia um Comando de autorização a pagamentos, que chama o provedor simulado, registra o Pagamento e publica o fato. O cliente vê o Pedido passar de `Criado` para `Validado` e terminar em `Concluído` (ou `Cancelado` quando o token começa com `recusar-`), sem polling. Os três tópicos do Kafka continuam sendo lidos para correlacionar `produto-criado`, `pedido-criado` e `pagamento-aprovado`. Nenhum dado de cartão aparece no comando, no evento, no log ou no SSE: o laboratório demonstra a fronteira PCI, não conformidade certificada. Compare com [C4 Container — catálogo implementado](/catalogo-implementado), [C4 Container — pedidos implementado](/pedidos-implementados) e [C4 Container — pagamentos implementado](/pagamentos-implementados).
 
 [Voltar à abertura](/)
 
@@ -23,7 +23,8 @@ title: C4 Container — jornada simulada
 ---
 flowchart LR
   simulador["Simulador · one-shot · foro externo"]
-  catalogo["catálogo · Node.js · REST · gRPC de validação"]
+  catalogo["catálogo · Node.js · REST"]
+  projecao["pedidos-projecao · projeção local"]
   pedidos["pedidos · Java · REST · SSE"]
   pagamentos["pagamentos · Python · gRPC de autorização"]
   provedor["provedor-stub · fora dos contextos"]
@@ -33,7 +34,8 @@ flowchart LR
   simulador -->|"POST /pedidos"| pedidos
   simulador -->|"GET /pedidos/id/eventos · SSE"| pedidos
   simulador -->|"POST /pedidos/id/validacao"| pedidos
-  pedidos -. "gRPC unário de validação" .-> catalogo
+  catalogo -. "dio.catalogo.produto.v1" .-> projecao
+  projecao -. "projeção gravada" .-> pedidos
   pedidos -->|"AutorizarPagamento · token opaco"| pagamentos
   pagamentos -->|"requisição direta"| provedor
   catalogo -. "dio.catalogo.produto.v1" .-> kafka
@@ -42,7 +44,7 @@ flowchart LR
   kafka -. "leitura dos três fatos" .-> simulador
 ```
 
-Linha contínua é chamada dirigida; linha tracejada é evento publicado ou leitura de tópico. O simulador não chama gRPC, não abre webhook, não consulta `GET /pagamentos/{id}` e não publica portas. O [ADR-0019](/adr/0019) contradiz o [ADR-0004](/adr/0004) e o [ADR-0016](/adr/0016): a cobrança agora começa com um comando de pedidos, e o provedor é chamado por pagamentos. A validação no catálogo continua como decidida no [ADR-0012](/adr/0012).
+Linha contínua é chamada dirigida; linha tracejada é evento publicado ou leitura de tópico. O simulador não chama gRPC, não abre webhook, não consulta `GET /pagamentos/{id}` e não publica portas. O [ADR-0019](/adr/0019) contradiz o [ADR-0004](/adr/0004) e o [ADR-0016](/adr/0016): a cobrança agora começa com um comando de pedidos, e o provedor é chamado por pagamentos. A validação passou a ler a projeção local conforme o [ADR-0020](/adr/0020), que contradiz o [ADR-0012](/adr/0012).
 
 <details className="fundamento">
 <summary>Por que o stream é aberto antes da validação?</summary>
@@ -75,7 +77,7 @@ A CDE é restrita a pagamentos, seu Postgres, ao `provedor-stub` e aos segredos 
 <details className="fundamento">
 <summary>O simulador é um quarto serviço da plataforma?</summary>
 
-Não. Ele é infraestrutura de verificação, fora dos três contextos delimitados e sob o profile `simulacao`. Não possui banco, não conhece código dos serviços, não chama gRPC diretamente, não publica portas e termina depois da jornada. A projeção de Produtos em pedidos continua fora de escopo: ela exigiria um ADR próprio e autorização explícita, conforme o [ADR-0019](/adr/0019).
+Não. Ele é infraestrutura de verificação, fora dos três contextos delimitados e sob o profile `simulacao`. Não possui banco, não conhece código dos serviços, não chama gRPC diretamente, não publica portas e termina depois da jornada. A projeção de Produtos em pedidos foi decidida no [ADR-0020](/adr/0020) e é alimentada por um consumidor dedicado; o simulador apenas espera a propagação pela borda REST, sem consultar Kafka nem banco de pedidos.
 
 </details>
 
@@ -98,7 +100,7 @@ O profile `simulacao` sobe o simulador e, por dependência, o catálogo, a inst�
 
 ## O que ainda não existe
 
-- **A projeção de Produtos em pedidos está fora de escopo.** A validação continua por gRPC no catálogo; mudar isso exige ADR próprio e autorização explícita.
+- **A projeção não tem garantia de entrega ou ordenação.** O backfill one-shot cobre os produtos do seed; eventos repetidos ou antigos não revertem a projeção, e não há fallback gRPC nem dead-letter.
 - **Pagamentos não consome `pedido-criado`, e pedidos não consome fatos de pagamento.** O comando é o gatilho da cobrança; os eventos servem apenas para verificação e extensibilidade.
 - **Não há CDC executado.** O Postgres continua preparado, mas não há Debezium, Kafka Connect, slot de replicação ou tópico de mudanças.
 - **Não há mTLS real, certificado, PAN, CVV ou provedor de pagamento.** O `token` é fictício e o laboratório não declara conformidade com PCI DSS.
@@ -107,13 +109,13 @@ O profile `simulacao` sobe o simulador e, por dependência, o catálogo, a inst�
 
 ## Origem das decisões
 
-A jornada aplica o papel dos componentes do [ADR-0001](/adr/0001), a validação traduzida do [ADR-0012](/adr/0012), os contratos de eventos dos [ADRs 0006](/adr/0006), [0013](/adr/0013) e [0018](/adr/0018) e, sobretudo, a autorização por comando e a fronteira PCI do [ADR-0019](/adr/0019), que contradiz o isolamento descrito no [ADR-0004](/adr/0004) e o webhook do [ADR-0016](/adr/0016). Os significados de Produto, Pedido, Ciclo de vida do pedido, Resultado do provedor e Comando vêm do [glossário](/glossario). A ordem das fatias está registrada em `.scratch/plataforma/08-autorizacao-de-pagamento/`.
+A jornada aplica o papel dos componentes do [ADR-0001](/adr/0001), a projeção local do [ADR-0020](/adr/0020), os contratos de eventos dos [ADRs 0006](/adr/0006), [0013](/adr/0013) e [0018](/adr/0018) e, sobretudo, a autorização por comando e a fronteira PCI do [ADR-0019](/adr/0019), que contradiz o isolamento descrito no [ADR-0004](/adr/0004) e o webhook do [ADR-0016](/adr/0016). Os significados de Produto, Pedido, Ciclo de vida do pedido, Resultado do provedor e Comando vêm do [glossário](/glossario). A ordem das fatias está registrada em `.scratch/plataforma/08-autorizacao-de-pagamento/`.
 
 ## Aprofundamento
 
 - [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope lido dos três tópicos.
 - [Node.js](https://nodejs.org/) — runtime do simulador one-shot e do provedor-stub.
-- [gRPC](https://grpc.io/) — chamada unária usada para validação e autorização.
+- [gRPC](https://grpc.io/) — chamada unária usada para autorização.
 - [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) — stream HTTP unidirecional usado para o desfecho do Pedido.
 - [PCI Security Standards Council](https://www.pcisecuritystandards.org/) — referência para o escopo que o laboratório não certifica.
 - [Domain-Driven Design](https://martinfowler.com/tags/domain%20driven%20design.html) — linguagem ubíqua e fronteiras entre contextos.

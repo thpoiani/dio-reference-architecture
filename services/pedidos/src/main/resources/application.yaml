@@ -16,17 +16,20 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: ${KAFKA_GRUPO_PROJECAO:pedidos-projecao}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
 
 pedidos:
   eventos:
     topico: ${KAFKA_TOPICO_PEDIDOS:dio.pedidos.v1}
+  produtos:
+    topico: ${KAFKA_TOPICO_PRODUTOS:dio.catalogo.produto.v1}
   pagamentos:
     # O laboratório define PAGAMENTO_TOKEN; o default só evita quebrar execução isolada.
     token: ${PAGAMENTO_TOKEN:tok-jornada}
-
-catalogo:
-  grpc:
-    target: ${CATALOGO_GRPC_TARGET:catalogo:50051}
 
 pagamentos:
   grpc:

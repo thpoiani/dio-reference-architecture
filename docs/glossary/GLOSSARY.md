@@ -20,9 +20,10 @@ Os termos abaixo têm significado único nas especificações de produto e nos A
 | Relacionamento alterado | Catálogo | O evento que anuncia a mudança em um produto relacionado. |
 | Evento de produto | Catálogo | Fato do catálogo anunciado sem exigir consulta prévia; inclui produto criado, produto atualizado e relacionamento alterado. |
 | Pedido | Pedidos | A intenção de compra que percorre um ciclo de vida. |
+| Projeção de Produto | Pedidos | Cópia local e somente leitura usada para validar a referência; o catálogo continua sendo o dono do Produto. |
 | Ciclo de vida do pedido | Pedidos | O caminho que a intenção de compra percorre, do registro até o resultado reconhecido pelo produto. |
 | Criado | Pedidos | Estado em que a intenção de compra é registrada. |
-| Validado | Pedidos | Estado em que o catálogo confirma o que foi pedido. |
+| Validado | Pedidos | Estado em que a projeção local confirma o que foi pedido. |
 | Concluído | Pedidos | Estado em que o ciclo termina. |
 | Cancelado | Pedidos | Estado em que a intenção deixa de seguir. |
 | Pedido criado | Pedidos | O evento que anuncia o registro da intenção de compra. |
@@ -50,3 +51,4 @@ Os termos abaixo têm significado único nas especificações de produto e nos A
 - [ADR-0002 — Decisões técnicas do catálogo](/adr/0002)
 - [ADR-0003 — Decisões técnicas de pedidos](/adr/0003)
 - [ADR-0004 — Decisões técnicas de pagamentos](/adr/0004)
+- [ADR-0020 — Projeção de Produtos em pedidos](/adr/0020)

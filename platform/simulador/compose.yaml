@@ -19,3 +19,7 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      backfill-produtos:
+        condition: service_completed_successfully
+      pedidos-projecao:
+        condition: service_healthy

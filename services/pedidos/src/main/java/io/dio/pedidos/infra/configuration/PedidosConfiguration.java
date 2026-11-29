@@ -8,6 +8,8 @@ import io.dio.pedidos.api.usecases.ValidarPedido;
 import io.dio.pedidos.domain.AutorizacaoPagamentos;
 import io.dio.pedidos.domain.NotificadorEstadoPedido;
 import io.dio.pedidos.domain.PedidoRepository;
+import io.dio.pedidos.domain.ProdutoProjetadoRepository;
+import io.dio.pedidos.domain.ProjecaoReferenciaValidator;
 import io.dio.pedidos.domain.PublicadorEventos;
 import io.dio.pedidos.domain.ReferenciaValidator;
 import java.util.UUID;
@@ -26,6 +28,11 @@ public class PedidosConfiguration {
   @Bean
   ConsultarPedido consultarPedido(PedidoRepository repository) {
     return new ConsultarPedido(repository);
+  }
+
+  @Bean
+  ReferenciaValidator referenciaValidator(ProdutoProjetadoRepository repository) {
+    return new ProjecaoReferenciaValidator(repository);
   }
 
   @Bean

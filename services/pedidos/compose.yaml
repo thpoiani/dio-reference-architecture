@@ -75,32 +75,11 @@ services:
     <<: *pedidos
     environment:
       <<: *pedidos-env
-      CATALOGO_GRPC_TARGET: catalogo:50051
       PAGAMENTOS_GRPC_TARGET: pagamentos:50052
     ports:
       - "${PEDIDOS_PORT:-8081}:8080"
     depends_on:
       <<: *pedidos-deps
-      catalogo:
-        condition: service_healthy
-      pagamentos:
-        condition: service_healthy
-
-  # Instância idêntica, apontando para o catálogo com dependência inalcançável.
-  # Fica atrás do profile de verificação para exercer UNAVAILABLE sem hook de teste.
-  pedidos-indisponivel:
-    <<: *pedidos
-    profiles: [verificacao]
-    environment:
-      <<: *pedidos-env
-      CATALOGO_GRPC_TARGET: catalogo-indisponivel:50051
-      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
-    ports:
-      - "${PEDIDOS_INDISPONIVEL_PORT:-8082}:8080"
-    depends_on:
-      <<: *pedidos-deps
-      catalogo-indisponivel:
-        condition: service_healthy
       pagamentos:
         condition: service_healthy
 
@@ -111,16 +90,76 @@ services:
     profiles: [verificacao]
     environment:
       <<: *pedidos-env
-      CATALOGO_GRPC_TARGET: catalogo:50051
       PAGAMENTOS_GRPC_TARGET: pagamentos-provedor-indisponivel:50052
     ports:
       - "${PEDIDOS_SEM_PROVEDOR_PORT:-8085}:8080"
     depends_on:
       <<: *pedidos-deps
-      catalogo:
-        condition: service_healthy
       pagamentos-provedor-indisponivel:
         condition: service_healthy
+
+  # Schema sem a tabela de projeção: a leitura falha de verdade e a borda
+  # responde 503 validacao-indisponivel, sem hook de teste no serviço.
+  pedidos-sem-projecao-schema:
+    profiles: [verificacao]
+    image: docker.io/library/mysql:8.4
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        mysql -h mysql -uroot -ppedidos-lab -e
+        "CREATE DATABASE IF NOT EXISTS pedidos_sem_projecao;
+        GRANT ALL PRIVILEGES ON pedidos_sem_projecao.* TO 'pedidos'@'%';
+        FLUSH PRIVILEGES;"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  migracao-pedidos-sem-projecao:
+    <<: *liquibase
+    profiles: [verificacao]
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:mysql://mysql:3306/pedidos_sem_projecao?useSSL=false&allowPublicKeyRetrieval=true
+      LIQUIBASE_COMMAND_USERNAME: pedidos
+      LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog-sem-projecao.yaml
+    command: [update]
+    depends_on:
+      pedidos-sem-projecao-schema:
+        condition: service_completed_successfully
+
+  pedidos-sem-projecao:
+    <<: *pedidos
+    profiles: [verificacao]
+    environment:
+      <<: *pedidos-env
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos_sem_projecao?useSSL=false&allowPublicKeyRetrieval=true
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    depends_on:
+      pedidos-sem-projecao-schema:
+        condition: service_completed_successfully
+      migracao-pedidos-sem-projecao:
+        condition: service_completed_successfully
+      pagamentos:
+        condition: service_healthy
+
+  # Instância com o profile Spring "projecao": consome fatos do catálogo e
+  # grava a projeção no mesmo MySQL. Não publica porta no host.
+  pedidos-projecao:
+    <<: *pedidos
+    profiles: [mensageria, verificacao, simulacao]
+    environment:
+      <<: *pedidos-env
+      SPRING_PROFILES_ACTIVE: projecao
+      KAFKA_BROKER: kafka:19092
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    depends_on:
+      <<: *pedidos-deps
+      pagamentos:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      backfill-produtos:
+        condition: service_completed_successfully
 
   # Instância com o profile Spring "mensageria", única a publicar no Kafka.
   # O caminho básico usa o publicador no-op e não depende do broker.
@@ -166,12 +205,33 @@ services:
     environment:
       PEDIDOS_URL: http://pedidos:8080
       PEDIDOS_SEM_PROVEDOR_URL: http://pedidos-provedor-indisponivel:8080
+      PEDIDOS_SEM_PROJECAO_URL: http://pedidos-sem-projecao:8080
     depends_on:
       pedidos:
         condition: service_healthy
-      pedidos-indisponivel:
-        condition: service_healthy
       pedidos-provedor-indisponivel:
+        condition: service_healthy
+      pedidos-sem-projecao:
+        condition: service_healthy
+      pedidos-projecao:
+        condition: service_healthy
+      backfill-produtos:
+        condition: service_completed_successfully
+
+  verificacao-projecao-pedidos:
+    profiles: [mensageria, verificacao]
+    build:
+      context: ./verify-projecao
+    image: dio-verificacao-projecao-pedidos:local
+    environment:
+      PEDIDOS_URL: http://pedidos:8080
+      CATALOGO_URL: http://catalogo:3000
+    depends_on:
+      pedidos:
+        condition: service_healthy
+      pedidos-projecao:
+        condition: service_healthy
+      catalogo:
         condition: service_healthy
 
   verificacao-eventos-pedidos:

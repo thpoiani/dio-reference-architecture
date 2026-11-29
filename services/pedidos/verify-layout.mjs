@@ -1,0 +1,128 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const falhas = [];
+const check = (condicao, mensagem) => {
+  if (!condicao) {
+    falhas.push(mensagem);
+  }
+};
+
+const proibidos = [
+  'GrpcReferenciaValidator',
+  'ResultadoValidacaoMapper',
+  'CATALOGO_GRPC_TARGET',
+  'catalogo.grpc.target',
+  'catalogo.validacao.v1',
+  'ValidacaoCatalogo',
+  'proto/validacao.proto',
+  'pedidos-indisponivel',
+  'PEDIDOS_INDISPONIVEL_URL',
+];
+
+function arquivos(diretorio) {
+  return readdirSync(diretorio, { withFileTypes: true }).flatMap((entrada) => {
+    const absoluto = path.join(diretorio, entrada.name);
+    if (entrada.isDirectory()) {
+      if (['target', 'node_modules'].includes(entrada.name)) {
+        return [];
+      }
+      return arquivos(absoluto);
+    }
+    return entrada.isFile() ? [absoluto] : [];
+  });
+}
+
+const diretorioPedidos = path.join(raiz, 'services', 'pedidos');
+for (const arquivo of arquivos(diretorioPedidos)) {
+  const relativo = path.relative(raiz, arquivo);
+  // O próprio guarda carrega os termos proibidos como texto de verificação.
+  if (relativo === 'services/pedidos/verify-layout.mjs') {
+    continue;
+  }
+  const fonte = readFileSync(arquivo, 'utf8');
+  for (const termo of proibidos) {
+    check(!fonte.includes(termo), `${relativo} ainda contém ${termo}`);
+  }
+}
+
+check(
+  !existsSync(path.join(diretorioPedidos, 'proto', 'validacao.proto')),
+  'o contrato de validação copiado em pedidos deve ser removido',
+);
+
+const obrigatorios = [
+  'services/pedidos/src/main/java/io/dio/pedidos/domain/ProdutoProjetado.java',
+  'services/pedidos/src/main/java/io/dio/pedidos/domain/ProdutoProjetadoRepository.java',
+  'services/pedidos/src/main/java/io/dio/pedidos/domain/ProjecaoReferenciaValidator.java',
+  'services/pedidos/src/main/java/io/dio/pedidos/infra/persistence/JdbcProdutoProjetadoRepository.java',
+  'services/pedidos/src/main/java/io/dio/pedidos/domain/AplicadorProjecaoProduto.java',
+  'services/pedidos/src/main/java/io/dio/pedidos/infra/mensageria/ConsumidorEventosProduto.java',
+  'services/pedidos/src/main/java/io/dio/pedidos/infra/mensageria/EventoProdutoCloudEventsMapper.java',
+  'services/pedidos/verify-projecao/verificar.mjs',
+];
+for (const relativo of obrigatorios) {
+  check(existsSync(path.join(raiz, relativo)), `${relativo} não existe`);
+}
+
+const changelog = readFileSync(path.join(diretorioPedidos, 'liquibase', 'changelog.yaml'), 'utf8');
+check(changelog.includes('produto_projetado'), 'a migração da projeção não existe');
+
+const aplicacao = readFileSync(path.join(diretorioPedidos, 'src', 'main', 'resources', 'application.yaml'), 'utf8');
+check(
+  aplicacao.includes('dio.catalogo.produto.v1'),
+  'a configuração não assina o tópico dos fatos de produto',
+);
+check(aplicacao.includes('group-id:'), 'o consumidor da projeção não tem group-id');
+
+const compose = readFileSync(path.join(diretorioPedidos, 'compose.yaml'), 'utf8');
+const instanciaProjecao =
+  compose.match(/^  pedidos-projecao:\n([\s\S]*?)(?=^  [\w-]+:\n|^volumes:)/m)?.[1] ?? '';
+check(instanciaProjecao.length > 0, 'a instância de projeção não existe no Compose');
+check(instanciaProjecao.includes('SPRING_PROFILES_ACTIVE: projecao'), 'a instância de projeção não ativa o profile projecao');
+check(!instanciaProjecao.includes('ports:'), 'a instância de projeção não deve publicar portas');
+check(
+  compose.includes('verificacao-projecao-pedidos:'),
+  'o verificador one-shot da projeção não existe no Compose',
+);
+const instanciaSemProjecao =
+  compose.match(/^  pedidos-sem-projecao:\n([\s\S]*?)(?=^  [\w-]+:\n|^volumes:)/m)?.[1] ?? '';
+check(instanciaSemProjecao.length > 0, 'a instância sem tabela de projeção não existe no Compose');
+check(!instanciaSemProjecao.includes('ports:'), 'a instância sem projeção não deve publicar portas');
+check(
+  !instanciaSemProjecao.includes('SPRING_PROFILES_ACTIVE: projecao'),
+  'a instância sem projeção não deve consumir fatos de produto',
+);
+
+const pacoteRaiz = JSON.parse(readFileSync(path.join(raiz, 'package.json'), 'utf8'));
+check(
+  pacoteRaiz.scripts.test?.includes('verify:pedidos-layout'),
+  'npm test na raiz deve executar a verificação da fronteira de pedidos',
+);
+check(
+  pacoteRaiz.scripts['verify:pedidos-layout'] === 'node services/pedidos/verify-layout.mjs',
+  'o script verify:pedidos-layout deve executar o guarda de pedidos',
+);
+
+const workflow = path.join(raiz, '.github', 'workflows', 'pedidos.yml');
+check(existsSync(workflow), 'CI de pedidos não existe');
+if (existsSync(workflow)) {
+  const texto = readFileSync(workflow, 'utf8');
+  check(
+    texto.includes('node services/pedidos/verify-layout.mjs'),
+    'CI de pedidos não executa o guarda da fronteira de validação',
+  );
+}
+
+if (falhas.length > 0) {
+  for (const falha of falhas) {
+    console.error(`- ${falha}`);
+  }
+  process.exitCode = 1;
+} else {
+  console.log(
+    'Fronteira de pedidos verificada: validação pela projeção local, consumidor de fatos de produto sem portas e sem cliente gRPC.',
+  );
+}

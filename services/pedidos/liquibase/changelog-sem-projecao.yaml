@@ -1,0 +1,43 @@
+databaseChangeLog:
+  # Changelog de verificação: aplica só o Pedido, sem a tabela de projeção.
+  # Assim a leitura da projeção falha de verdade e a borda responde 503 sem
+  # hook de teste no serviço.
+  - changeSet:
+      id: 001-tabela-pedido
+      author: dio
+      changes:
+        - createTable:
+            tableName: pedido
+            columns:
+              - column:
+                  name: id
+                  type: varchar(64)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: referencia
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: estado
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: criado_em
+                  type: timestamp
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 002-pagamento-id
+      author: dio
+      changes:
+        - addColumn:
+            tableName: pedido
+            columns:
+              - column:
+                  name: pagamento_id
+                  type: varchar(128)

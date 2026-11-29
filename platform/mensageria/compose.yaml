@@ -1,7 +1,8 @@
 services:
   kafka:
-    # Também entra no profile do simulador: a jornada lê os três tópicos.
-    profiles: [mensageria, simulacao]
+    # Também entra no simulador e na verificação: a jornada lê os três tópicos
+    # e a projeção de pedidos precisa dos fatos do catálogo.
+    profiles: [mensageria, simulacao, verificacao]
     image: apache/kafka:4.4.0
     hostname: kafka
     environment:
@@ -29,6 +30,23 @@ services:
       timeout: 10s
       retries: 24
       start_period: 20s
+
+  # One-shot fora dos três contextos: republica como fatos os Produtos que
+  # entraram pelo seed em Cypher e, por isso, nunca geraram produto-criado.
+  backfill-produtos:
+    profiles: [mensageria, simulacao, verificacao]
+    build:
+      context: ./backfill
+    image: dio-backfill-produtos:local
+    environment:
+      CATALOGO_URL: http://catalogo:3000
+      KAFKA_BROKER: kafka:19092
+      KAFKA_TOPICO_PRODUTOS: dio.catalogo.produto.v1
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
 
   verificacao-eventos:
     profiles: [mensageria]

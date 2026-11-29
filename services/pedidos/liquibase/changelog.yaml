@@ -38,3 +38,31 @@ databaseChangeLog:
               - column:
                   name: pagamento_id
                   type: varchar(128)
+  - changeSet:
+      id: 003-projecao-produto
+      author: dio
+      changes:
+        - createTable:
+            tableName: produto_projetado
+            columns:
+              - column:
+                  name: produto_id
+                  type: varchar(255)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: nome
+                  type: varchar(255)
+              - column:
+                  name: disponivel
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: categoria_id
+                  type: varchar(255)
+              - column:
+                  name: ocorrido_em
+                  type: varchar(64)

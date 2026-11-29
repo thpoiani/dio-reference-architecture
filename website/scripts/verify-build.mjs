@@ -146,6 +146,10 @@ const adrAutorizacao = await verifier.read(
   path.join(website, 'build', 'adr', '0019', 'index.html'),
   website,
 );
+const adrProjecao = await verifier.read(
+  path.join(website, 'build', 'adr', '0020', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -434,7 +438,7 @@ const expectedContent = [
   [
     pedidos,
     'estado validado',
-    '<strong>Validado</strong>, quando o catálogo confirma o que foi pedido',
+    '<strong>Validado</strong>, quando a projeção local confirma o que foi pedido',
   ],
   [
     pedidos,
@@ -458,13 +462,18 @@ const expectedContent = [
   ],
   [
     pedidos,
-    'validação síncrona no catálogo',
-    'o pedido precisa confirmar no catálogo que o que foi pedido existe e está disponível',
+    'validação síncrona da referência',
+    'o pedido precisa confirmar que o que foi pedido existe e está disponível',
   ],
   [
     pedidos,
-    'contextos distintos na validação',
-    'Catálogo e pedidos são contextos distintos, com linguagem e dados próprios',
+    'projeção local como origem da validação',
+    'a resposta vem da projeção local de Produto, alimentada pelos fatos do catálogo',
+  ],
+  [
+    pedidos,
+    'origem da projeção no ADR-0020',
+    'href="/dio-reference-architecture/adr/0020"',
   ],
   [
     pedidos,
@@ -946,7 +955,7 @@ const expectedContent = [
   [
     catalogoImplementado,
     'pagamentos identificado como contexto isolado',
-    'pagamentos não o consome',
+    'pagamentos nunca o consumiu',
   ],
   [
     catalogoImplementado,
@@ -1050,8 +1059,18 @@ const expectedContent = [
   ],
   [
     pedidosImplementados,
-    'contrato gRPC consumido por pedidos',
-    'catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto',
+    'tópico de fatos de produto consumido pela projeção',
+    'dio.catalogo.produto.v1',
+  ],
+  [
+    pedidosImplementados,
+    'instância dedicada da projeção',
+    'pedidos-projecao',
+  ],
+  [
+    pedidosImplementados,
+    'projeção local como origem da validação',
+    'confirma a referência em uma projeção local',
   ],
   [
     pedidosImplementados,
@@ -1165,6 +1184,11 @@ const expectedContent = [
   ],
   [
     pedidosImplementados,
+    'origem no ADR-0020',
+    'href="/dio-reference-architecture/adr/0020"',
+  ],
+  [
+    pedidosImplementados,
     'origem no glossário',
     'href="/dio-reference-architecture/glossario"',
   ],
@@ -1175,8 +1199,8 @@ const expectedContent = [
   ],
   [
     pedidosImplementados,
-    'referência externa ao gRPC',
-    'grpc.io',
+    'referência externa ao Kafka',
+    'kafka.apache.org',
   ],
   [
     pedidosImplementados,
@@ -1395,6 +1419,17 @@ const expectedContent = [
     'contradições registradas no ADR-0019',
     'Contradiz o ADR-0004',
   ],
+  [adrProjecao, 'ADR-0020 publicado', 'ADR-0020'],
+  [
+    adrProjecao,
+    'projeção local no ADR-0020',
+    'Projeção local substitui a chamada gRPC de validação',
+  ],
+  [
+    adrProjecao,
+    'contradições registradas no ADR-0020',
+    'Contradiz o ADR-0001',
+  ],
   [
     abertura,
     'link da abertura para a jornada simulada',
@@ -1469,6 +1504,7 @@ const expectedContent = [
   [jornadaSimulada, 'origem no ADR-0013', 'href="/dio-reference-architecture/adr/0013"'],
   [jornadaSimulada, 'origem no ADR-0018', 'href="/dio-reference-architecture/adr/0018"'],
   [jornadaSimulada, 'origem no ADR-0019', 'href="/dio-reference-architecture/adr/0019"'],
+  [jornadaSimulada, 'origem no ADR-0020', 'href="/dio-reference-architecture/adr/0020"'],
   [
     jornadaSimulada,
     'laboratório não é certificado PCI',
@@ -1476,8 +1512,13 @@ const expectedContent = [
   ],
   [
     jornadaSimulada,
-    'projeção de Produtos fora de escopo',
-    'A projeção de Produtos em pedidos continua fora de escopo',
+    'validação pela projeção local na jornada',
+    'A validação lê a projeção local',
+  ],
+  [
+    jornadaSimulada,
+    'expectativa de propagação antes da validação',
+    'aguarda o fato no tópico e a propagação para a projeção de pedidos',
   ],
   [
     jornadaSimulada,
@@ -1514,9 +1555,10 @@ for (const [term, domain, definition] of [
   ['Relacionamento alterado', 'Catálogo', 'O evento que anuncia a mudança em um produto relacionado'],
   ['Evento de produto', 'Catálogo', 'Fato do catálogo anunciado sem exigir consulta prévia'],
   ['Pedido', 'Pedidos', 'A intenção de compra que percorre'],
+  ['Projeção de Produto', 'Pedidos', 'Cópia local e somente leitura'],
   ['Ciclo de vida do pedido', 'Pedidos', 'O caminho que a intenção de compra percorre'],
   ['Criado', 'Pedidos', 'Estado em que a intenção de compra é registrada'],
-  ['Validado', 'Pedidos', 'Estado em que o catálogo confirma o que foi pedido'],
+  ['Validado', 'Pedidos', 'Estado em que a projeção local confirma o que foi pedido'],
   ['Concluído', 'Pedidos', 'Estado em que o ciclo termina'],
   ['Cancelado', 'Pedidos', 'Estado em que a intenção deixa de seguir'],
   ['Pedido criado', 'Pedidos', 'O evento que anuncia o registro da intenção de compra'],
@@ -1625,13 +1667,37 @@ for (const forbidden of [
   );
 }
 
-// O catálogo implementado aponta para o consumidor do contrato gRPC. A frase
-// antiga, que dizia que nenhum pedido chamava o catálogo, tornou-se falsa.
+// O catálogo implementado descreve o contrato gRPC que ainda expõe, mas pedidos
+// deixou de consumi-lo. Nenhuma das duas frases antigas pode voltar.
 verifier.forbid(
   catalogoImplementado,
   'catálogo implementado não deve dizer que nenhum pedido consome o contrato',
   'nenhum pedido o chama nesta etapa',
 );
+
+// A projeção implementada substituiu frases que descreviam a validação gRPC
+// como caminho atual. Cada assertiva positiva tem o guarda da frase antiga.
+for (const [pagina, rotulo] of [
+  [pedidos, 'especificação de pedidos'],
+  [pedidosImplementados, 'pedidos implementados'],
+  [catalogoImplementado, 'catálogo implementado'],
+]) {
+  for (const forbidden of [
+    'confirma a referência no catálogo por gRPC unário',
+    'precisa validar a intenção no catálogo',
+    'contrato gRPC consumido por pedidos',
+    'A projeção de Produtos em pedidos continua fora de escopo',
+    'a validação continua por gRPC no catálogo',
+    'o pedido precisa confirmar no catálogo que o que foi pedido',
+    'quando o catálogo confirma o que foi pedido',
+  ]) {
+    verifier.forbid(
+      pagina,
+      `${rotulo} não deve descrever a validação gRPC como caminho atual`,
+      forbidden,
+    );
+  }
+}
 
 // As páginas de catálogo e pedidos descrevem apenas o que existe. Nomes de
 // componentes futuros podem aparecer na seção explicitamente negativa, mas
@@ -1691,7 +1757,8 @@ for (const forbidden of [
   'O simulador publica portas no host.',
   'laboratório é certificado PCI',
   'laboratório emite certificados',
-  'A projeção de Produtos em pedidos está implementada.',
+  'A projeção de Produtos em pedidos continua fora de escopo',
+  'A validação no catálogo continua por gRPC',
   'envia o Resultado do provedor ao webhook',
   'Borda de rede em execução.',
   'Autenticação implementada.',
@@ -1707,5 +1774,5 @@ for (const forbidden of [
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, catálogo, pedidos, pagamentos e jornada simulada, ADRs 0001 a 0019, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, contexto, componentes, catálogo, pedidos, pagamentos e jornada simulada, ADRs 0001 a 0020, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
 );

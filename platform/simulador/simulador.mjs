@@ -34,6 +34,22 @@ async function chamar(url, metodo, corpo) {
   return { status: resposta.status, body: corpoResposta, texto, headers: resposta.headers };
 }
 
+async function coletar(contexto, topico) {
+  const kafka = new Kafka({ clientId: 'simulador-jornada', brokers: [broker] });
+  const consumer = kafka.consumer({
+    groupId: novoIdentificador(`simulador-jornada-${contexto}`),
+  });
+  await consumer.connect();
+  await consumer.subscribe({ topic: topico, fromBeginning: true });
+  const eventos = [];
+  await consumer.run({
+    eachMessage: async ({ message }) => {
+      eventos.push(JSON.parse(message.value.toString('utf8')));
+    },
+  });
+  return { consumer, eventos };
+}
+
 async function* eventosDoStream(body) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -71,6 +87,28 @@ const produtoId = conferirProdutoCriado(
   produtoIdGerado,
 );
 
+// A decisão do Pedido é síncrona sobre um dado propagado de forma assíncrona.
+// O simulador espera o fato do catálogo no tópico que já lê no fim da jornada;
+// nenhum Pedido extra é criado e nenhum banco é consultado para aquecer.
+async function esperarFatoDoProduto() {
+  const { consumer, eventos } = await coletar('catalogo-aquecimento', TOPICOS.catalogo);
+  try {
+    const limite = Date.now() + 40000;
+    while (Date.now() < limite) {
+      if (fatosPor(eventos, 'produtoId', produtoId).length > 0) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error('o fato de criação do Produto da jornada não apareceu em 40s');
+  } finally {
+    await consumer.disconnect();
+  }
+}
+
+await esperarFatoDoProduto();
+await new Promise((resolve) => setTimeout(resolve, 1000));
+
 const pedidoId = conferirPedido(
   await chamar(`${pedidosUrl}/pedidos`, 'POST', corpoPedido(produtoId)),
   produtoId,
@@ -105,22 +143,6 @@ const pagamentoId = conferirEventoPedido(concluido.value, pedidoId, 'Concluído'
 assert.ok(pagamentoId, 'o estado terminal não trouxe o pagamentoId');
 const fim = await transicoes.next();
 assert.equal(fim.done, true, 'o stream não fechou no estado terminal');
-
-async function coletar(contexto, topico) {
-  const kafka = new Kafka({ clientId: 'simulador-jornada', brokers: [broker] });
-  const consumer = kafka.consumer({
-    groupId: novoIdentificador(`simulador-jornada-${contexto}`),
-  });
-  await consumer.connect();
-  await consumer.subscribe({ topic: topico, fromBeginning: true });
-  const eventos = [];
-  await consumer.run({
-    eachMessage: async ({ message }) => {
-      eventos.push(JSON.parse(message.value.toString('utf8')));
-    },
-  });
-  return { consumer, eventos };
-}
 
 const colecoes = await Promise.all(
   Object.entries(TOPICOS).map(async ([contexto, topico]) => ({
