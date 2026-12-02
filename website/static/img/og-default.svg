@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-label="Arquitetura Evolutiva e System Design na Prática">
+  <rect width="1200" height="1200" fill="#0c0c0c"/>
+  <g transform="translate(0 285)">
+    <rect x="0" y="0" width="10" height="630" fill="#e5e145"/>
+    <g stroke="#2b2b28" stroke-width="1" opacity="0.55">
+      <path d="M760 0v630M860 0v630M960 0v630M1060 0v630M1160 0v630"/>
+      <path d="M0 90h1200M0 180h1200M0 270h1200M0 360h1200M0 450h1200M0 540h1200"/>
+    </g>
+    <rect x="760" y="0" width="440" height="630" fill="#0c0c0c" opacity="0.72"/>
+    <text x="80" y="118" fill="#8a8a84" font-family="Menlo, monospace" font-size="22" letter-spacing="6">DIO · CURSO</text>
+    <text x="80" y="238" fill="#f2f2ee" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="700">Arquitetura Evolutiva</text>
+    <text x="80" y="322" fill="#f2f2ee" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="700">e System Design</text>
+    <text x="80" y="406" fill="#f2f2ee" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="700">na Prática</text>
+    <text x="80" y="478" fill="#8a8a84" font-family="Arial, Helvetica, sans-serif" font-size="30">Uma plataforma SaaS de referência,</text>
+    <text x="80" y="520" fill="#8a8a84" font-family="Arial, Helvetica, sans-serif" font-size="30">construída uma decisão por vez.</text>
+    <rect x="80" y="558" width="88" height="4" fill="#e5e145"/>
+    <text x="80" y="600" fill="#e5e145" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700">DIO</text>
+    <text x="138" y="600" fill="#8a8a84" font-family="Menlo, monospace" font-size="20">dio.me</text>
+  </g>
+</svg>

@@ -1,0 +1,56 @@
+---
+title: Edge — Estado atual
+description: Como a plataforma entrava antes do ADR-0022 e por que a borda precisava de uma decisão.
+slug: /edge/estado-atual
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# Estado atual
+
+<p className="dio-kicker">Sem ponto de entrada · controle disperso · risco de exceção</p>
+
+## Em 30 segundos
+
+Depois da segmentação do [ADR-0021](/adr/0021), o laboratório passou a ter redes internas e nenhum serviço publicando porta. Isso protegeu os workloads, mas deixou uma pergunta sem resposta: **como um cliente externo entra no sistema?** A ausência de uma borda definida não é só falta de proxy; é falta de um ponto único para DNS, TLS, roteamento, WAF, rate limit, autenticação, logs e negação explícita.
+
+## O que existia antes do ADR-0022
+
+| Área | Situação antes da borda | Risco |
+| --- | --- | --- |
+| Entrada externa | Nenhum serviço publicava porta; expor algo exigiria uma exceção manual. | Topologia inconsistente e difícil de auditar. |
+| DNS e TLS | Sem nome público nem terminação TLS definidos. | Produção não teria HTTPS válido nem renovação de certificado. |
+| Roteamento | Cada consumidor precisaria conhecer host/porta de cada serviço. | Acoplamento à topologia interna. |
+| WAF | Sem inspeção HTTP central; controles poderiam ser duplicados ou ausentes. | Ataques comuns chegariam direto aos serviços. |
+| Rate limit | Sem política comum de limite e resposta `429`. | Abuso e esgotamento de recursos sem contenção. |
+| Identidade | Cada serviço decidiria como validar token, API key ou mTLS. | Políticas divergentes e superfície de auth maior. |
+| Observabilidade | Logs dispersos, sem request id comum na entrada. | Dificuldade de correlação e resposta a incidentes. |
+| Admin e métricas | Sem política explícita de exposição. | Risco de admin/métricas acessíveis por conveniência. |
+| CDE | Pagamentos e dados de cartão sem rota pública definida. | Risco de exposição acidental ao publicar uma rota. |
+
+## Perguntas que motivaram o ADR
+
+- Como clientes encontram o sistema e qual nome resolve para a borda?
+- Onde TLS termina e onde o tráfego segue em HTTP dentro da rede interna?
+- Quem decide quais rotas são públicas e quais continuam privadas?
+- Onde aplicar WAF, rate limit e autenticação sem repetir a mesma política em cada serviço?
+- Como negar `pagamentos`, CDE, admin e métricas **por padrão**, e não por lembrança?
+- Como provar que a borda está saudável, roteando e bloqueando o que deve bloquear?
+
+## Por que uma decisão de arquitetura
+
+A borda combina componentes com responsabilidades diferentes: DNS, terminação TLS, reverse proxy, WAF, API gateway, políticas de tráfego e observabilidade. Escolher um único produto sem explicitar essas responsabilidades costuma esconder acoplamentos: WAF no lugar errado, autenticação duplicada, rate limit sem estado compartilhado ou admin exposto junto com o tráfego público.
+
+O [ADR-0022](/adr/0022) registra a decisão: **Caddy** como edge L7 com TLS/ACME, reverse proxy e Coraza/OWASP CRS; **Kong** como API gateway interno com rotas, rate limit, políticas e upstreams. Apenas a borda publica portas, e só rotas explicitamente permitidas atravessam.
+
+## O que mudou
+
+- Caddy é o único ponto com portas publicadas no host: `8080` para tráfego didático e `127.0.0.1:8081` para operação.
+- Kong fica na rede interna, em modo DB-less, com rotas explícitas para catálogo e pedidos.
+- `pagamentos`, CDE, admin, métricas e caminhos desconhecidos são negados na borda.
+- WAF, rate limit, headers, logs e health checks passaram a ter um ponto de enforcement comum.
+- A verificação runtime ganhou sondas positivas e negativas para provar a topologia.
+
+## O que ainda não é o estado final
+
+O laboratório usa HTTP explícito em vez de TLS público/ACME, uma instância de borda (SPOF), WAF em `DetectionOnly` e rate limit local. IdP/OIDC, SIEM externo, DDoS volumétrico e múltiplas instâncias de borda continuam como próximos degraus. A [Implementação](/edge/implementacao) mostra o que está em execução; a [Operação](/edge/operacao) cobre observabilidade e limites.

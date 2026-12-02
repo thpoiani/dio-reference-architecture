@@ -1,0 +1,91 @@
+---
+title: Edge — Conceitos
+description: Reverse proxy, load balancer, API gateway, WAF e SIEM na borda.
+slug: /edge/conceitos
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# Conceitos
+
+<p className="dio-kicker">Reverse proxy · load balancer · API gateway · WAF · SIEM</p>
+
+## Em 30 segundos
+
+A borda é a fronteira entre a internet e a plataforma. Vários produtos parecem fazer “a mesma coisa” — receber uma requisição e encaminhar para outro lugar —, mas resolvem problemas diferentes. Entender essa separação evita colocar responsabilidade de auth no WAF, esperar alta disponibilidade de um único proxy ou chamar qualquer load balancer de API gateway.
+
+## Termos-chave
+
+| Termo | Pergunta que responde | Papel neste projeto |
+| --- | --- | --- |
+| **Reverse proxy** | Como receber a conexão pública e encaminhar para um backend, escondendo a topologia interna? | **Caddy** termina a conexão, aplica TLS/headers e encaminha para o Kong. |
+| **Load balancer** | Como distribuir requisições entre instâncias saudáveis? | **Kong upstreams** balanceiam backends; produção precisa de LB também para a própria borda. |
+| **API gateway** | Como aplicar políticas de API — rotas, auth, quota, rate limit, transformação e observabilidade — em um ponto comum? | **Kong** concentra rotas, rate limit e políticas de API. |
+| **WAF** | Como inspecionar HTTP e detectar/blockar padrões de ataque conhecidos? | **Coraza + OWASP CRS** roda no Caddy antes do encaminhamento interno. |
+| **SIEM** | Como centralizar, correlacionar, reter e alertar sobre eventos de segurança? | Em produção, logs de borda/WAF/auth/rate limit vão para um SIEM; no lab ficam em stdout/logs estruturados. |
+| **DNS** | Como um nome público chega até o entrypoint? | No lab, `localhost`/hosts; em produção, zona DNS gerenciada. |
+| **TLS/ACME** | Como criptografar a conexão e renovar certificados? | Produção: Automatic HTTPS/ACME no Caddy. Lab: HTTP explícito para didática. |
+| **Rate limit** | Como limitar abuso por rota, consumidor ou IP? | Kong responde `429` com `Retry-After`; estado distribuído fica para múltiplas instâncias. |
+| **Deny by default** | O que acontece com uma rota não prevista? | Caddy e Kong só encaminham caminhos explícitos; o resto recebe `404`. |
+
+## Reverse proxy
+
+Um reverse proxy fica na frente dos servidores e recebe conexões em nome deles. Ele pode terminar TLS, ajustar headers, comprimir, cachear, reescrever caminhos e escolher um backend. Para o cliente, existe um único endpoint; a topologia interna não precisa ser conhecida.
+
+No projeto, o Caddy é o reverse proxy de entrada. Ele recebe `GET /produtos`, aplica WAF e encaminha para `kong:8000`. O Kong, por sua vez, é outro proxy especializado: roteia a requisição para `catalogo:3000`.
+
+## Load balancer
+
+Um load balancer distribui tráfego entre múltiplos destinos. Ele precisa saber quais destinos estão saudáveis, remover instâncias com falha e escolher uma política de distribuição (round-robin, least connections, hash etc.). Balanceamento pode ocorrer em L4 (TCP/UDP) ou L7 (HTTP).
+
+Kong faz L7 load balancing entre targets de um upstream. Isso não torna a borda inteira altamente disponível: se o Caddy ou o Kong tiverem uma única instância, eles continuam sendo pontos únicos de falha. Em produção, a própria borda precisa de múltiplas instâncias e um LB na frente.
+
+## API gateway
+
+Um API gateway é um reverse proxy com foco em APIs. Além de encaminhar, ele entende consumidores, rotas, métodos, quotas, rate limit, autenticação, transformação de request/response, versionamento e métricas por operação. Ele é um **PEP** (policy enforcement point), não a autoridade final de regra de negócio.
+
+O Kong deste laboratório usa configuração declarativa (`kong.yml`), modo DB-less e rotas prefixadas `/produtos` e `/pedidos`. O gateway não decide se um pagamento pode ser autorizado; ele aplica políticas de entrada. A decisão de negócio continua no serviço.
+
+## WAF
+
+Um Web Application Firewall inspeciona requisições HTTP e procura padrões de ataque — SQL injection, XSS, path traversal, execução remota, scanners — aplicando ações de log, challenge ou bloqueio. O OWASP CRS é um conjunto de regras gerenciadas para esses ataques comuns.
+
+Aqui, o Coraza roda integrado ao Caddy com OWASP CRS em `DetectionOnly`. Isso permite observar falsos positivos antes de bloquear. WAF é defesa em profundidade: não substitui validação de entrada, queries parametrizadas, encoding de saída ou autorização no serviço.
+
+## SIEM
+
+SIEM significa **Security Information and Event Management**. É a plataforma que coleta, normaliza, correlaciona, retém e alerta sobre eventos de segurança vindos de várias fontes: proxy, WAF, gateway, autenticação, aplicação, cloud e endpoint.
+
+Sem SIEM, cada log fica isolado e um incidente exige investigação manual em vários lugares. Com SIEM, é possível correlacionar um pico de `401`, bloqueios WAF e mudanças de configuração no mesmo período. Exemplos: Splunk, Elastic Security, Microsoft Sentinel, Wazuh e OpenSearch Security Analytics.
+
+SIEM **não previne** o ataque por si só; ele dá visibilidade, detecção e resposta. A prevenção continua na borda, no código e nas políticas de identidade. No laboratório, os logs estruturados do Caddy e do Kong são a evidência local; em produção, eles devem ser encaminhados com correlação e retenção adequadas.
+
+## L4 e L7
+
+- **L4** enxerga IP, porta e protocolo. É eficiente para TCP/UDP genérico, mas não entende path, header ou body HTTP.
+- **L7** entende HTTP e permite roteamento por host/path, WAF, autenticação, rate limit fino e transformação.
+
+A borda do projeto é L7 porque as decisões dependem de HTTP. Proteção volumétrica L3/L4 contra DDoS continua sendo responsabilidade de provedor/CDN em produção.
+
+## Como os componentes se combinam
+
+```mermaid
+flowchart LR
+  C[Cliente] --> DNS[DNS]
+  DNS --> CADDY[Reverse proxy + TLS + WAF]
+  CADDY --> KONG[API gateway + rate limit]
+  KONG --> CAT[catalogo]
+  KONG --> PED[pedidos]
+  CADDY --> LOGS[Logs estruturados]
+  KONG --> LOGS
+  LOGS -. produção .-> SIEM[SIEM]
+  KONG -. sem rota .-> PAG[pagamentos/CDE]
+```
+
+## O que não confundir
+
+- **WAF não é autorização de negócio.** Passar pelo WAF não significa que o consumidor pode executar a operação.
+- **API gateway não é service mesh.** O gateway controla entrada/saída de API; mesh controla identidade e política L7 entre serviços.
+- **Load balancer não é alta disponibilidade automática.** Um LB com um único backend continua tendo um ponto único de falha.
+- **SIEM não é prevenção.** Ele detecta, correlaciona e apoia resposta; não substitui controle de acesso.
+- **Reverse proxy não é necessariamente API gateway.** Todo API gateway faz proxy, mas nem todo proxy tem políticas de API.

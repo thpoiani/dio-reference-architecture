@@ -1,0 +1,54 @@
+---
+title: Edge — Decisão
+description: Decisões aceitas para a borda, TLS, WAF, gateway e observabilidade.
+slug: /edge/decisao
+sidebar_position: 7
+hide_table_of_contents: true
+---
+
+# Decisão
+
+<p className="dio-kicker">ADR-0022 · accepted · Caddy + Kong</p>
+
+## Em 30 segundos
+
+O [ADR-0022](/adr/0022) aceita uma borda L7 em duas camadas: **Caddy** para entrada, TLS/ACME, reverse proxy e WAF com Coraza/OWASP CRS; **Kong** para rotas, políticas de API, rate limit, autenticação de consumidor e upstreams. Só rotas explicitamente públicas atravessam; `pagamentos`, CDE, admin e métricas ficam fora da superfície pública.
+
+## O que foi decidido
+
+- **Superfície pública explícita.** `/produtos*` vai para o catálogo e `/pedidos*` vai para pedidos. Rotas desconhecidas e caminhos sensíveis recebem `404`.
+- **Deny by default.** Caddy nega `/pagamentos`, `/cde`, `/admin`, `/metrics` e `/kong`; o Kong só tem services/rotas declarados.
+- **Portas apenas na borda.** Caddy publica `8080` e `127.0.0.1:8081`. Kong, serviços, bancos, broker, provedor e CDE não publicam portas no host.
+- **Admin restrito.** A Admin API do Kong fica em loopback (`127.0.0.1:8001`) e não é roteada pela entrada pública.
+- **TLS e DNS.** Produção usa Automatic HTTPS/ACME com DNS gerenciado; o laboratório usa HTTP explícito em `8080` por didática, sem fingir certificado público.
+- **WAF em profundidade.** Coraza + OWASP CRS inicia em `DetectionOnly`, com logs para tuning; bloqueio automático é um próximo degrau.
+- **Rate limit no gateway.** Kong aplica `120/min` no catálogo e `60/min` em pedidos, com `429` e `Retry-After`.
+- **Auth no gateway como PEP.** JWT/OIDC, API key/mTLS, forward auth ou OPA são opções; autorização fina de negócio permanece no serviço.
+- **Observabilidade e SIEM.** Logs de acesso, WAF, rate limit e auth precisam de correlação; em produção seguem para SIEM, com retenção e alarmes.
+- **Resiliência explícita.** Uma instância de borda no lab é SPOF; produção exige múltiplas instâncias, LB, autoscaling e proteção L3/L4.
+
+## Por que Caddy e Kong
+
+| Componente | Motivo da escolha | Limite |
+| --- | --- | --- |
+| Caddy | Integração oficial com Coraza via `coraza-caddy`, TLS/ACME simples, configuração legível e logs JSON. | Não é um API gateway completo. |
+| Kong | Rotas/services, plugins de rate limit, auth, IP restriction, upstreams e health checks com configuração declarativa. | WAF/CRS não tem integração nativa equivalente à do Caddy. |
+| Divisão em camadas | Cada componente faz o que é bom, com responsabilidades explícitas. | Mais um salto e mais um componente para operar. |
+
+## Alternativas consideradas
+
+- **Publicar portas diretamente nos serviços:** rejeitada. Contradiz o ADR-0021, amplia a superfície e não cria ponto central de política.
+- **Só Caddy:** simples, mas insuficiente para consumidores, quotas, rate limit e políticas de API mais ricas.
+- **Só Kong:** forte em gateway, mas deixa TLS/ACME e WAF/CRS menos diretos no desenho didático.
+- **Traefik:** alternativa válida, especialmente em orquestradores; não foi o padrão inicial por causa do encaixe com Coraza/CRS.
+- **Nginx/HAProxy/Envoy:** maduros, mas exigem mais composição para o mesmo conjunto de TLS + WAF + gateway.
+- **WAF gerenciado de nuvem:** ótimo em produção, mas não é reproduzível localmente nem agnóstico de provedor no lab.
+
+## Consequências e limites
+
+A plataforma ganha um ponto de entrada controlado e verificável, mas também ganha mais um componente, mais configuração e mais um lugar para observar. O WAF não corrige código inseguro, o rate limit local não é distribuído, IP/geo bloqueio tem falso positivo e contorno, e uma borda única não é alta disponibilidade.
+
+## Leia as decisões completas
+
+- [ADR-0021 — Segmentação de rede e zonas de confiança](/adr/0021)
+- [ADR-0022 — Borda de entrada, DNS, TLS e controles de segurança](/adr/0022)

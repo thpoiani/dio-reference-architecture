@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-A [especificação de produto do catálogo](/especificacoes/catalogo) exige relacionar produtos, categorias e produtos relacionados, consultar a oferta, validar pedidos e anunciar mudanças. As decisões abaixo respondem a cada uma dessas exigências.
+A [especificação de produto do catálogo](/fundamentos/especificacoes/catalogo) exige relacionar produtos, categorias e produtos relacionados, consultar a oferta, validar pedidos e anunciar mudanças. As decisões abaixo respondem a cada uma dessas exigências.
 
 ## Decisões
 

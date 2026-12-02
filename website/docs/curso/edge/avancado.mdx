@@ -1,0 +1,85 @@
+---
+title: Edge — Avançado
+description: Auth, WAF tuning, SIEM, API gateway, service proxy e próximos degraus da borda.
+keywords:
+  - WAF tuning
+  - SIEM
+  - API gateway
+  - service proxy
+  - OAuth
+  - mTLS
+  - Kong
+  - Coraza
+  - DIO
+slug: /edge/avancado
+sidebar_position: 10
+hide_table_of_contents: true
+---
+
+# Avançado
+
+<p className="dio-kicker">Próximos passos · auth · WAF · SIEM · gateway</p>
+
+## Em 30 segundos
+
+O ADR-0022 fecha a borda inicial, não o assunto. Os próximos degraus são endurecer identidade, transformar WAF de detecção em bloqueio com tuning, levar eventos para SIEM, evoluir políticas de API e escolher conscientemente entre proxy, gateway, mesh e CDN. Egress e identidade interna continuam na trilha de [Networking > Avançado](/networking/avancado).
+
+## Próximos degraus
+
+| Tema | Pergunta | Próxima decisão |
+| --- | --- | --- |
+| Auth | Como autenticar consumidores e operadores? | OIDC/JWT, API key, mTLS, Keycloak/Authentik, Auth0. |
+| Autorização | Onde fica a regra de negócio? | Gateway como PEP; OPA/policy para decisões contextuais; AuthZ no serviço. |
+| WAF tuning | Quando sair de detecção para bloqueio? | Baseline de falsos positivos, exceções versionadas, modo block por rota. |
+| SIEM | Como correlacionar borda, WAF, auth e aplicação? | Encaminhar logs estruturados, definir retenção, alarmes e runbooks. |
+| API gateway | Quais políticas pertencem ao gateway? | Quotas, rate limit, transforms, versionamento e catálogo de APIs. |
+| Service proxy | Qual data plane usar? | Caddy, Envoy, HAProxy, NGINX ou Traefik conforme operação e ecossistema. |
+| TLS/DNS | Como automatizar certificados e nomes? | ACME HTTP-01/DNS-01, wildcard, rotação e monitoramento de expiração. |
+| DDoS | Como absorver volume? | CDN/provedor com proteção L3/L4; WAF/rate limit para abuso L7. |
+
+## Auth e autorização
+
+O gateway pode validar JWT/OIDC, API key ou mTLS e encaminhar identidade para o serviço. Isso não substitui autorização de negócio: o serviço ainda decide se aquele consumidor pode criar, consultar ou cancelar um pedido. Um fluxo comum é **gateway autentica, serviço autoriza**.
+
+Opções de IdP: Keycloak, Authentik, Zitadel e Auth0. Para consumidores técnicos, mTLS e API keys são alternativas; para autorização contextual, OPA ou um external authorizer pode apoiar o gateway. A escolha depende de operação, custo e experiência de desenvolvedor.
+
+## WAF tuning
+
+O WAF começa em `DetectionOnly` para criar baseline. O próximo passo é revisar falsos positivos, versionar exclusões, separar regras por rota e ativar bloqueio gradualmente. Regras devem ser testadas com tráfego representativo; bloquear sem baseline costuma quebrar clientes legítimos.
+
+Coraza é a engine em Go compatível com SecLang/CRS usada no Caddy. ModSecurity/libmodsecurity é a referência clássica. O OWASP CRS fornece as regras; a qualidade final depende de tuning e de não usar WAF como substituto de código seguro.
+
+## SIEM e resposta
+
+SIEM centraliza e correlaciona eventos de borda, WAF, gateway, auth e aplicação. Para que isso funcione, os logs precisam de campos consistentes: timestamp, request id/trace id, rota, status, latência, IP confiável, consumidor e ação (allow/block/challenge/rate-limit). Segredos, tokens e dados sensíveis não devem ser logados.
+
+Alarmes mínimos: pico de `4xx/5xx`, aumento anormal de `429`, bloqueios WAF, falha de health check, expiração de certificado e mudança de configuração. O SIEM não previne o ataque; ele encurta detecção e resposta.
+
+## API gateway e service proxy
+
+| Categoria | Exemplos | Quando faz sentido |
+| --- | --- | --- |
+| **API gateway** | Kong, Emissary-ingress, Tyk, AWS API Gateway | Políticas de API, consumidores, quotas, rate limit, catálogo e observabilidade por operação. |
+| **Service proxy / data plane** | Envoy, HAProxy, NGINX, Traefik, Caddy | Terminação TLS, roteamento, retries, timeouts, balanceamento e inspeção L7. |
+| **Service mesh** | Istio, Linkerd, Cilium Mesh | Identidade mTLS e política L7 entre serviços, não entrada pública de API. |
+| **CDN/edge gerenciado** | CloudFront, Cloudflare, Akamai | Cache, absorção de DDoS, TLS gerenciado e distribuição global. |
+
+Traefik é uma alternativa válida ao Caddy, especialmente em ambientes com orquestradores e descoberta dinâmica. Kong continua forte quando o problema é política de API. A combinação Caddy + Kong foi escolhida para o laboratório por tornar explícita a diferença entre edge proxy/WAF e API gateway; ela pode ser consolidada ou trocada se a complexidade operacional não se justificar.
+
+## Referências selecionadas
+
+- [ModSecurity/libmodsecurity](https://github.com/owasp-modsecurity/ModSecurity)
+- [Coraza](https://coraza.io/docs/tutorials/introduction/)
+- [coraza-caddy](https://github.com/corazawaf/coraza-caddy)
+- [OWASP CRS](https://coreruleset.org/)
+- [Traefik](https://doc.traefik.io/traefik/)
+- [Kong Gateway](https://developer.konghq.com/gateway/)
+- [Caddy Automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+- [Let's Encrypt](https://letsencrypt.org/how-it-works/)
+- [Envoy](https://www.envoyproxy.io/)
+- [HAProxy](https://www.haproxy.org/)
+- [NGINX](https://nginx.org/)
+- [AWS API Gateway Security Best Practices](https://docs.aws.amazon.com/apigateway/latest/developerguide/security-best-practices.html)
+- [AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html)
+- [CNCF Cloud Native Landscape Guide](https://landscape.cncf.io/guide)
+- [NIST SP 800-207 — Zero Trust](https://csrc.nist.gov/pubs/sp/800/207/final)

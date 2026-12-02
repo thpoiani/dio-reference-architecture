@@ -1,5 +1,5 @@
 ---
-title: Jornada simulada
+title: Jornada simulada — arquitetura inicial
 description: Um simulador one-shot cria Produto, aguarda a projeção, cria Pedido, abre SSE, pede autorização e correlaciona os três fatos no Kafka sem transformar o laboratório em promessa de conformidade PCI.
 slug: /arquitetura-inicial/jornada-simulada
 sidebar_position: 5
@@ -101,7 +101,7 @@ O profile `simulacao` sobe o simulador e, por dependência, o catálogo, a inst�
 
 ## Origem das decisões
 
-A jornada usa as fronteiras e contratos dos [ADRs 0001](/adr/0001), [0002](/adr/0002), [0003](/adr/0003), [0004](/adr/0004), [0006](/adr/0006), [0013](/adr/0013), [0018](/adr/0018), [0019](/adr/0019) e [0020](/adr/0020). O roteiro desta evolução está em `.scratch/plataforma/07-simulador/`, `.scratch/plataforma/08-autorizacao-de-pagamento/` e `.scratch/plataforma/09-projecao-de-produtos/`; os significados de Produto, Pedido, Pagamento, Evento e Comando vêm do [glossário](/glossario).
+A jornada usa as fronteiras e contratos dos [ADRs 0001](/adr/0001), [0002](/adr/0002), [0003](/adr/0003), [0004](/adr/0004), [0006](/adr/0006), [0013](/adr/0013), [0018](/adr/0018), [0019](/adr/0019) e [0020](/adr/0020). O roteiro desta evolução está em `.scratch/plataforma/07-simulador/`, `.scratch/plataforma/08-autorizacao-de-pagamento/` e `.scratch/plataforma/09-projecao-de-produtos/`; os significados de Produto, Pedido, Pagamento, Evento e Comando vêm do [glossário](/fundamentos/glossario).
 
 ## Aprofundamento
 

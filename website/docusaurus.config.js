@@ -1,16 +1,23 @@
 const path = require('node:path');
 const { themes: prismThemes } = require('prism-react-renderer');
 
+const siteUrl = 'https://thpoiani.github.io';
+const baseUrl = '/dio-reference-architecture/';
+const siteRoot = `${siteUrl}${baseUrl}`;
+const socialImage = `${siteRoot}img/og-default.png`;
+
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'Arquitetura Evolutiva e System Design na Prática',
   tagline: 'Uma plataforma SaaS de referência, construída uma decisão por vez',
-  url: 'https://thpoiani.github.io',
-  baseUrl: '/dio-reference-architecture/',
+  url: siteUrl,
+  baseUrl,
   organizationName: 'thpoiani',
   projectName: 'dio-reference-architecture',
 
   onBrokenLinks: 'throw',
+
+  favicon: 'img/favicon.svg',
 
   i18n: {
     defaultLocale: 'pt-BR',
@@ -39,8 +46,8 @@ const config = {
       {
         id: 'product-specs',
         path: '../docs/product',
-        routeBasePath: 'especificacoes',
-        sidebarPath: require.resolve('./sidebars-referencia.js'),
+        routeBasePath: 'fundamentos/especificacoes',
+        sidebarPath: require.resolve('./sidebars-product.js'),
       },
     ],
     [
@@ -48,9 +55,9 @@ const config = {
       {
         id: 'glossary',
         path: '../docs/glossary',
-        routeBasePath: 'glossario',
+        routeBasePath: 'fundamentos/glossario',
         include: ['GLOSSARY.md'],
-        sidebarPath: require.resolve('./sidebars-referencia.js'),
+        sidebarPath: require.resolve('./sidebars-glossary.js'),
       },
     ],
     path.resolve(__dirname, 'plugins/legacy-redirects.js'),
@@ -81,11 +88,82 @@ const config = {
         theme: {
           customCss: './src/css/custom.css',
         },
+        sitemap: {
+          changefreq: 'weekly',
+          priority: 0.7,
+          lastmod: 'date',
+        },
       },
     ],
   ],
 
+  headTags: [
+    {
+      tagName: 'script',
+      attributes: {
+        type: 'application/ld+json',
+      },
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Organization',
+            '@id': `${siteRoot}#organization`,
+            name: 'DIO',
+            alternateName: 'Digital Innovation One',
+            url: 'https://www.dio.me/',
+          },
+          {
+            '@type': 'WebSite',
+            '@id': `${siteRoot}#website`,
+            name: 'Arquitetura Evolutiva e System Design na Prática',
+            url: siteRoot,
+            inLanguage: 'pt-BR',
+            publisher: {
+              '@id': `${siteRoot}#organization`,
+            },
+          },
+        ],
+      }),
+    },
+  ],
+
   themeConfig: {
+    metadata: [
+      { name: 'author', content: 'DIO' },
+      {
+        name: 'robots',
+        content:
+          'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1',
+      },
+      { name: 'theme-color', content: '#E5E145' },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      {
+        property: 'og:site_name',
+        content: 'Arquitetura Evolutiva e System Design na Prática',
+      },
+      {
+        property: 'og:image',
+        content: socialImage,
+      },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:type', content: 'image/png' },
+      {
+        property: 'og:image:alt',
+        content:
+          'Capa do curso Arquitetura Evolutiva e System Design na Prática, da DIO.',
+      },
+      {
+        name: 'twitter:image',
+        content: socialImage,
+      },
+      {
+        name: 'twitter:image:alt',
+        content:
+          'Capa do curso Arquitetura Evolutiva e System Design na Prática, da DIO.',
+      },
+    ],
     colorMode: {
       defaultMode: 'light',
       respectPrefersColorScheme: false,

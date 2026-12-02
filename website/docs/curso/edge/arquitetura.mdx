@@ -1,31 +1,70 @@
 ---
-title: Arquitetura
-description: DNS, L4/L7, reverse proxy, load balancer e gateway de API.
+title: Edge — Arquitetura
+description: Topologia da borda com DNS, Caddy, Kong, redes e controles.
 slug: /edge/arquitetura
-sidebar_position: 2
+sidebar_position: 4
 hide_table_of_contents: true
 ---
 
 # Arquitetura de borda
 
+<p className="dio-kicker">DNS · Caddy · Kong · redes · controles</p>
+
+## Em 30 segundos
+
+A borda tem duas camadas L7. O **Caddy** recebe a conexão pública, termina TLS, aplica WAF com Coraza/CRS e encaminha apenas rotas explícitas para o **Kong**. O Kong é interno, aplica políticas de API e escolhe o serviço de destino. Nenhum serviço, banco, broker ou CDE publica porta no host.
+
 ## Componentes
 
 | Componente | Camada | Função | No lab |
 | --- | --- | --- | --- |
-| DNS | nome | resolve entrypoint | `localhost` / hosts |
-| Caddy | L7 | TLS, reverse proxy, headers, Coraza/CRS | `caddy:8080`, op `127.0.0.1:8081` |
-| Kong | L7 | gateway, rotas, plugins, upstream LB | `kong:8000` interno |
-| Serviços | L7 | regras de negócio | catálogo/pedidos em redes privadas |
+| DNS | nome | resolve o entrypoint | `localhost` / hosts |
+| Caddy | L7 | TLS, reverse proxy, headers, WAF Coraza/CRS | `caddy:8080`, operação em `127.0.0.1:8081` |
+| Kong | L7 | gateway, rotas, plugins, upstream LB | `kong:8000` interno; admin em `127.0.0.1:8001` |
+| Catálogo | L7 | consulta de produtos | rede interna, sem porta no host |
+| Pedidos | L7 | ciclo de vida do pedido | rede interna, sem porta no host |
+| Pagamentos/CDE | L7 | cobrança e dados sensíveis | sem rota pública |
+| Observabilidade | — | logs, métricas e correlação | stdout/logs locais; SIEM em produção |
 
-## L4 vs L7
+## Fluxo de uma requisição
 
-- **L4** balanceia conexão/fluxo (IP/porta/protocolo). Bom para desempenho e TCP/UDP genérico.
-- **L7** entende HTTP (host/path/header/body). Necessário para WAF, roteamento por rota, auth e rate limit fino.
+```mermaid
+flowchart LR
+  C[Cliente] --> DNS[DNS]
+  DNS --> CADDY[Caddy\nTLS + Coraza/CRS]
+  CADDY -->|/produtos*| KONG[Kong\nrotas + rate limit]
+  CADDY -->|/pedidos*| KONG
+  CADDY -->|/pagamentos /cde /admin| DENY[404]
+  KONG --> CAT[catalogo]
+  KONG --> PED[pedidos]
+  KONG -. sem rota .-> PAG[pagamentos/CDE]
+```
 
-## Load balancer, reverse proxy, API gateway
+## Onde cada controle mora
 
-- **Load balancer:** distribui entre targets saudáveis; health checks; algoritmos.
-- **Reverse proxy:** termina conexões e encaminha para backend; oculta topologia.
-- **API gateway:** reverse proxy especializado em API; auth, quotas, rate limit, transformação, observabilidade.
+| Controle | Componente | Motivo |
+| --- | --- | --- |
+| Terminação TLS | Caddy | Centraliza certificados e HTTP->HTTPS. |
+| WAF/CRS | Caddy + Coraza | Inspeciona HTTP após TLS e antes do gateway. |
+| Roteamento público | Caddy | Decide o que entra e nega o resto por padrão. |
+| Políticas de API | Kong | Rotas, rate limit, auth de consumidor e upstreams. |
+| Balanceamento de backend | Kong | Targets/health checks por serviço. |
+| Auth de negócio | Serviço | O gateway é PEP, não dono da regra de domínio. |
+| Logs e SIEM | Caddy/Kong -> SIEM | Correlação, retenção e resposta em produção. |
 
-Kong faz load balancing L7 entre targets de upstream; não remove a necessidade de redundância da própria borda em produção.
+## Redes da borda
+
+O Compose usa a rede `publica` para a entrada e a rede `interna` para a conversa entre Caddy, Kong e workloads. A borda não participa das redes de dados (`dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`). Isso mantém o caminho de entrada separado do caminho de dados e reduz o alcance lateral.
+
+## Lab e produção
+
+| Tema | Laboratório | Produção |
+| --- | --- | --- |
+| TLS | HTTP explícito em `8080` para didática | HTTPS com ACME/Let's Encrypt |
+| Borda | Uma instância de Caddy e Kong | Múltiplas instâncias + LB |
+| WAF | Coraza/CRS em `DetectionOnly` | Bloqueio após tuning e exceções versionadas |
+| Rate limit | Política local no Kong | Estado distribuído e limites por consumidor |
+| DDoS | Fora de escopo | CDN/provedor com proteção L3/L4 |
+| SIEM | Logs estruturados locais | Encaminhamento para SIEM com retenção e alertas |
+
+Os conceitos de reverse proxy, load balancer, API gateway, WAF e SIEM estão em [Conceitos](/edge/conceitos). A decisão registrada está no [ADR-0022](/adr/0022) e a implementação concreta em [Implementação](/edge/implementacao).

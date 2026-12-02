@@ -1,6 +1,14 @@
 ---
-title: Visão geral
+title: Networking — Visão geral
 description: Por que segmentação e borda de entrada são decisões de rede da plataforma.
+keywords:
+  - segmentação de rede
+  - zero trust
+  - CDE
+  - blast radius
+  - egress
+  - networking
+  - DIO
 slug: /networking/visao-geral
 sidebar_position: 1
 hide_table_of_contents: true
@@ -19,7 +27,7 @@ Os três serviços já rodam, mas rede não é só conectividade: é controle de
 - Qual é o estado real da rede hoje?
 - O que significam zona, segmento, CDE, break-glass e egress?
 - Como entra tráfego externo sem expor dados/CDE?
-- Onde ficam Caddy, Coraza/CRS, Kong, rate limit, IP/geo e SIEM?
+- Como a borda de entrada se conecta à segmentação?
 
 ## Por onde seguir
 
@@ -30,3 +38,5 @@ Os três serviços já rodam, mas rede não é só conectividade: é controle de
 5. [Decisão](/networking/decisao)
 6. [Implementação](/networking/implementacao)
 7. [Avançado](/networking/avancado)
+
+A borda tem trilha própria em [Edge](/edge/visao-geral): conceitos de reverse proxy, load balancer, API gateway, WAF e SIEM; decisão e implementação de Caddy/Kong; e próximos degraus em [Edge > Avançado](/edge/avancado).

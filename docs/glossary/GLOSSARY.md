@@ -1,5 +1,11 @@
 ---
 title: Glossário da linguagem ubíqua
+description: "Glossário da linguagem ubíqua do laboratório: contexto delimitado, produto, pedido, pagamento, evento e comando."
+keywords:
+  - glossário
+  - linguagem ubíqua
+  - contexto delimitado
+  - DIO
 slug: /
 hide_table_of_contents: true
 ---
@@ -45,9 +51,9 @@ Os termos abaixo têm significado único nas especificações de produto e nos A
 
 ## Origem dos termos
 
-- [Especificação de produto — catálogo](/especificacoes/catalogo)
-- [Especificação de produto — pedidos](/especificacoes/pedidos)
-- [Especificação de produto — pagamentos](/especificacoes/pagamentos)
+- [Especificação de produto — catálogo](/fundamentos/especificacoes/catalogo)
+- [Especificação de produto — pedidos](/fundamentos/especificacoes/pedidos)
+- [Especificação de produto — pagamentos](/fundamentos/especificacoes/pagamentos)
 - [ADR-0001 — Papel dos componentes no SaaS](/adr/0001)
 - [ADR-0002 — Decisões técnicas do catálogo](/adr/0002)
 - [ADR-0003 — Decisões técnicas de pedidos](/adr/0003)

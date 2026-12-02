@@ -1,10 +1,73 @@
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { createVerifier } from './verify-helpers.mjs';
+
+// Verificador do build do site. Seções:
+// - Frescor do build
+// - Leituras do build
+// - Conteúdo esperado
+// - CTAs de cursos DIO
+// - SEO (metadados, JSON-LD, sitemap)
+// - Guardas de conteúdo
+// Navegue com: rg -n '^// ===' scripts/verify-build.mjs
 
 const website = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const verifier = createVerifier();
+const require = createRequire(import.meta.url);
+const { roteiro } = require('../sidebars/roteiro.js');
+const { dioCourses, pageCourses } = await import('../src/data/dioCourses.js');
 
+// === Frescor do build ===
+// `npm test` lê build/, mas não builda. Um build velho faria os checks
+// passarem contra o HTML anterior. A guarda falha antes de ler conteúdo.
+const buildIndex = path.join(website, 'build', 'index.html');
+const sourceRoots = [
+  path.join(website, 'docs'),
+  path.join(website, 'src'),
+  path.join(website, 'static'),
+  path.join(website, 'docusaurus.config.js'),
+  path.join(website, 'package.json'),
+  path.join(website, 'package-lock.json'),
+  path.join(website, 'sidebars.js'),
+  path.join(website, 'sidebars-referencia.js'),
+  path.join(website, 'sidebars-product.js'),
+  path.join(website, 'sidebars-glossary.js'),
+  path.join(website, 'sidebars'),
+  path.join(website, 'plugins'),
+  path.join(website, '..', 'docs', 'adr'),
+  path.join(website, '..', 'docs', 'product'),
+  path.join(website, '..', 'docs', 'glossary'),
+  path.join(website, '..', 'GLOSSARY.md'),
+];
+
+function newestMtime(target) {
+  const stat = fs.statSync(target);
+  if (!stat.isDirectory()) return stat.mtimeMs;
+  let newest = stat.mtimeMs;
+  for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
+    if (['node_modules', 'build', '.git'].includes(entry.name)) continue;
+    newest = Math.max(newest, newestMtime(path.join(target, entry.name)));
+  }
+  return newest;
+}
+
+const buildExists = fs.existsSync(buildIndex);
+const newestSource = Math.max(
+  ...sourceRoots.filter((target) => fs.existsSync(target)).map(newestMtime),
+);
+const buildMtime = buildExists ? fs.statSync(buildIndex).mtimeMs : 0;
+
+if (!buildExists || buildMtime < newestSource) {
+  verifier.check(
+    false,
+    'build/index.html está ausente ou velho: rode `npm run build` antes de `npm test`',
+  );
+  verifier.finish('Build não verificado.');
+}
+
+// === Leituras do build ===
 const abertura = await verifier.read(path.join(website, 'build', 'index.html'), website);
 const slides = await verifier.read(
   path.join(website, 'build', 'slides', 'index.html'),
@@ -23,15 +86,15 @@ const adr = await verifier.read(
   website,
 );
 const catalogo = await verifier.read(
-  path.join(website, 'build', 'especificacoes', 'catalogo', 'index.html'),
+  path.join(website, 'build', 'fundamentos', 'especificacoes', 'catalogo', 'index.html'),
   website,
 );
 const pedidos = await verifier.read(
-  path.join(website, 'build', 'especificacoes', 'pedidos', 'index.html'),
+  path.join(website, 'build', 'fundamentos', 'especificacoes', 'pedidos', 'index.html'),
   website,
 );
 const pagamentos = await verifier.read(
-  path.join(website, 'build', 'especificacoes', 'pagamentos', 'index.html'),
+  path.join(website, 'build', 'fundamentos', 'especificacoes', 'pagamentos', 'index.html'),
   website,
 );
 const adrCatalogo = await verifier.read(
@@ -63,7 +126,7 @@ const adrTestes = await verifier.read(
   website,
 );
 const glossario = await verifier.read(
-  path.join(website, 'build', 'glossario', 'index.html'),
+  path.join(website, 'build', 'fundamentos', 'glossario', 'index.html'),
   website,
 );
 const catalogoImplementado = await verifier.read(
@@ -183,6 +246,30 @@ const edgeSeguranca = await verifier.read(
   path.join(website, 'build', 'edge', 'seguranca', 'index.html'),
   website,
 );
+const edgeEstadoAtual = await verifier.read(
+  path.join(website, 'build', 'edge', 'estado-atual', 'index.html'),
+  website,
+);
+const edgeConceitos = await verifier.read(
+  path.join(website, 'build', 'edge', 'conceitos', 'index.html'),
+  website,
+);
+const edgeArquitetura = await verifier.read(
+  path.join(website, 'build', 'edge', 'arquitetura', 'index.html'),
+  website,
+);
+const edgeDecisao = await verifier.read(
+  path.join(website, 'build', 'edge', 'decisao', 'index.html'),
+  website,
+);
+const edgeImplementacao = await verifier.read(
+  path.join(website, 'build', 'edge', 'implementacao', 'index.html'),
+  website,
+);
+const edgeAvancado = await verifier.read(
+  path.join(website, 'build', 'edge', 'avancado', 'index.html'),
+  website,
+);
 const adrIndex = await verifier.read(
   path.join(website, 'build', 'fundamentos', 'adrs', 'index.html'),
   website,
@@ -219,6 +306,36 @@ const redirectJornada = await verifier.read(
   path.join(website, 'build', 'jornada-simulada', 'index.html'),
   website,
 );
+const redirectEspecificacaoCatalogo = await verifier.read(
+  path.join(website, 'build', 'especificacoes', 'catalogo', 'index.html'),
+  website,
+);
+const redirectEspecificacaoPedidos = await verifier.read(
+  path.join(website, 'build', 'especificacoes', 'pedidos', 'index.html'),
+  website,
+);
+const redirectEspecificacaoPagamentos = await verifier.read(
+  path.join(website, 'build', 'especificacoes', 'pagamentos', 'index.html'),
+  website,
+);
+const redirectGlossario = await verifier.read(
+  path.join(website, 'build', 'glossario', 'index.html'),
+  website,
+);
+const robots = await verifier.read(path.join(website, 'build', 'robots.txt'), website);
+const sitemap = await verifier.read(path.join(website, 'build', 'sitemap.xml'), website);
+const coursesData = await verifier.read(
+  path.join(website, 'src', 'data', 'dioCourses.js'),
+  website,
+);
+const ctaComponent = await verifier.read(
+  path.join(website, 'src', 'components', 'DioCourseCta.js'),
+  website,
+);
+const metadataSwizzle = await verifier.read(
+  path.join(website, 'src', 'theme', 'DocItem', 'Metadata', 'index.js'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
@@ -236,8 +353,23 @@ const expectedContent = [
   [networkingSeguranca, 'Networking segurança', 'Break-glass'],
   [networkingSeguranca, 'Networking egress', 'Egress e exfiltração'],
   [edgeVisao, 'Edge visão geral', 'Edge — Visão geral'],
+  [edgeEstadoAtual, 'Edge estado atual', 'Sem ponto de entrada'],
+  [edgeEstadoAtual, 'Edge estado atual aponta o ADR-0022', 'ADR-0022'],
+  [edgeConceitos, 'Edge conceitos API gateway', 'API gateway'],
+  [edgeConceitos, 'Edge conceitos load balancer', 'Load balancer'],
+  [edgeConceitos, 'Edge conceitos WAF', 'WAF'],
+  [edgeConceitos, 'Edge conceitos SIEM', 'SIEM'],
+  [edgeArquitetura, 'Edge arquitetura Caddy', 'Caddy'],
+  [edgeArquitetura, 'Edge arquitetura Kong', 'Kong'],
   [edgeSeguranca, 'Edge segurança WAF', 'Coraza'],
   [edgeSeguranca, 'Edge rate limit', 'Rate limit'],
+  [edgeDecisao, 'Edge decisão ADR-0022', 'ADR-0022'],
+  [edgeDecisao, 'Edge decisão SIEM', 'SIEM'],
+  [edgeImplementacao, 'Edge implementação smoke da borda', 'verify-borda'],
+  [edgeImplementacao, 'Edge implementação 429', 'Retry-After'],
+  [edgeAvancado, 'Edge avançado WAF tuning', 'WAF tuning'],
+  [edgeAvancado, 'Edge avançado Traefik', 'Traefik'],
+  [edgeAvancado, 'Edge avançado Coraza', 'Coraza'],
   [adrIndex, 'índice ADR inclui 0021', '0021'],
   [adrIndex, 'índice ADR inclui 0022', '0022'],
   [oQueEAdr, 'fundamento ADR', 'Architecture Decision Record'],
@@ -269,10 +401,26 @@ const expectedContent = [
     "href: '/arquitetura-inicial/pagamentos'",
   ],
   [
+    roteiroSidebar,
+    'URL de especificações sob fundamentos',
+    "href: '/fundamentos/especificacoes/catalogo'",
+  ],
+  [
+    roteiroSidebar,
+    'URL do glossário sob fundamentos',
+    "href: '/fundamentos/glossario'",
+  ],
+  [
+    roteiroSidebar,
+    'página avançada de edge no roteiro',
+    "href: '/edge/avancado'",
+  ],
+  [
     redirectCatalogo,
     'redirect legado do catálogo',
     'url=/dio-reference-architecture/arquitetura-inicial/catalogo',
   ],
+  [redirectCatalogo, 'redirect legado sem indexação', 'name="robots" content="noindex, follow"'],
   [
     redirectPedidos,
     'redirect legado de pedidos',
@@ -287,6 +435,26 @@ const expectedContent = [
     redirectJornada,
     'redirect legado da jornada',
     'url=/dio-reference-architecture/arquitetura-inicial/jornada-simulada',
+  ],
+  [
+    redirectEspecificacaoCatalogo,
+    'redirect legado da especificação do catálogo',
+    'url=/dio-reference-architecture/fundamentos/especificacoes/catalogo',
+  ],
+  [
+    redirectEspecificacaoPedidos,
+    'redirect legado da especificação de pedidos',
+    'url=/dio-reference-architecture/fundamentos/especificacoes/pedidos',
+  ],
+  [
+    redirectEspecificacaoPagamentos,
+    'redirect legado da especificação de pagamentos',
+    'url=/dio-reference-architecture/fundamentos/especificacoes/pagamentos',
+  ],
+  [
+    redirectGlossario,
+    'redirect legado do glossário',
+    'url=/dio-reference-architecture/fundamentos/glossario',
   ],
   [
     abertura,
@@ -454,7 +622,7 @@ const expectedContent = [
   [
     componentes,
     'link da necessidade dos componentes para a especificação do catálogo',
-    'href="/dio-reference-architecture/especificacoes/catalogo"',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/catalogo"',
   ],
   [
     catalogo,
@@ -524,7 +692,7 @@ const expectedContent = [
   [
     componentes,
     'link da necessidade dos componentes para a especificação de pedidos',
-    'href="/dio-reference-architecture/especificacoes/pedidos"',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pedidos"',
   ],
   [
     pedidos,
@@ -629,7 +797,7 @@ const expectedContent = [
   [
     componentes,
     'link da necessidade dos componentes para a especificação de pagamentos',
-    'href="/dio-reference-architecture/especificacoes/pagamentos"',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pagamentos"',
   ],
   [
     pagamentos,
@@ -705,7 +873,7 @@ const expectedContent = [
   [
     adrCatalogo,
     'origem na especificação de produto',
-    'href="/dio-reference-architecture/especificacoes/catalogo">especificação de produto do catálogo',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/catalogo">especificação de produto do catálogo',
   ],
   [adrCatalogo, 'Node.js com NestJS', 'Node.js com NestJS'],
   [
@@ -799,7 +967,7 @@ const expectedContent = [
   [
     adrPedidos,
     'origem na especificação de produto',
-    'href="/dio-reference-architecture/especificacoes/pedidos">especificação de produto de pedidos',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pedidos">especificação de produto de pedidos',
   ],
   [adrPedidos, 'Java 21 com Spring Boot', 'Java 21 com Spring Boot'],
   [adrPedidos, 'MySQL como persistência', 'persiste em MySQL'],
@@ -884,7 +1052,7 @@ const expectedContent = [
   [
     adrPagamentos,
     'origem na especificação de produto',
-    'href="/dio-reference-architecture/especificacoes/pagamentos">especificação de produto de pagamentos',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pagamentos">especificação de produto de pagamentos',
   ],
   [
     adrPagamentos,
@@ -983,7 +1151,7 @@ const expectedContent = [
   [
     abertura,
     'link da abertura para o glossário',
-    'href="/dio-reference-architecture/glossario"',
+    'href="/dio-reference-architecture/fundamentos/glossario"',
   ],
   [glossario, 'glossário publicado', 'Glossário da linguagem ubíqua'],
   [
@@ -1026,17 +1194,17 @@ const expectedContent = [
   [
     glossario,
     'origem no catálogo',
-    'href="/dio-reference-architecture/especificacoes/catalogo">Especificação de produto — catálogo',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/catalogo">Especificação de produto — catálogo',
   ],
   [
     glossario,
     'origem nos pedidos',
-    'href="/dio-reference-architecture/especificacoes/pedidos">Especificação de produto — pedidos',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pedidos">Especificação de produto — pedidos',
   ],
   [
     glossario,
     'origem nos pagamentos',
-    'href="/dio-reference-architecture/especificacoes/pagamentos">Especificação de produto — pagamentos',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pagamentos">Especificação de produto — pagamentos',
   ],
   [
     glossario,
@@ -1116,7 +1284,7 @@ const expectedContent = [
   [
     catalogoImplementado,
     'origem na especificação de produto do catálogo',
-    'href="/dio-reference-architecture/especificacoes/catalogo"',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/catalogo"',
   ],
   [
     catalogoImplementado,
@@ -1146,7 +1314,7 @@ const expectedContent = [
   [
     catalogoImplementado,
     'origem no glossário',
-    'href="/dio-reference-architecture/glossario"',
+    'href="/dio-reference-architecture/fundamentos/glossario"',
   ],
   [
     catalogoImplementado,
@@ -1296,7 +1464,7 @@ const expectedContent = [
   [
     pedidosImplementados,
     'origem no glossário',
-    'href="/dio-reference-architecture/glossario"',
+    'href="/dio-reference-architecture/fundamentos/glossario"',
   ],
   [
     pedidosImplementados,
@@ -1408,7 +1576,7 @@ const expectedContent = [
   [
     pagamentosImplementado,
     'origem na especificação de produto de pagamentos',
-    'href="/dio-reference-architecture/especificacoes/pagamentos"',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pagamentos"',
   ],
   [
     pagamentosImplementado,
@@ -1443,7 +1611,7 @@ const expectedContent = [
   [
     pagamentosImplementado,
     'origem no glossário',
-    'href="/dio-reference-architecture/glossario"',
+    'href="/dio-reference-architecture/fundamentos/glossario"',
   ],
   [
     pagamentosImplementado,
@@ -1606,7 +1774,7 @@ const expectedContent = [
     'SSE aberto antes da validação',
     'Por que o stream é aberto antes da validação?',
   ],
-  [jornadaSimulada, 'origem no glossário', 'href="/dio-reference-architecture/glossario"'],
+  [jornadaSimulada, 'origem no glossário', 'href="/dio-reference-architecture/fundamentos/glossario"'],
   [jornadaSimulada, 'referência externa ao CloudEvents', 'cloudevents.io'],
   [
     jornadaSimuladaFonte,
@@ -1618,11 +1786,401 @@ const expectedContent = [
     'diagrama da jornada contém simulador',
     'Simulador · one-shot · foro externo',
   ],
+  [
+    catalogo,
+    'meta description da especificação do catálogo',
+    'name="description" content="Especificação de produto do catálogo',
+  ],
+  [
+    pedidos,
+    'meta description da especificação de pedidos',
+    'name="description" content="Especificação de produto de pedidos',
+  ],
+  [
+    pagamentos,
+    'meta description da especificação de pagamentos',
+    'name="description" content="Especificação de produto de pagamentos',
+  ],
+  [
+    glossario,
+    'meta description do glossário',
+    'name="description" content="Glossário da linguagem ubíqua',
+  ],
+  [ctaComponent, 'CTA acessível por título', 'aria-labelledby="dio-course-cta-title"'],
+  [ctaComponent, 'CTA externo com rel seguro', 'rel="noopener noreferrer"'],
+  [ctaComponent, 'CTA abre em nova aba', 'target="_blank"'],
+  [coursesData, 'catálogo central de cursos', 'export const dioCourses'],
+  [coursesData, 'mapa central de páginas', 'export const pageCourses'],
+  // SEO: metadados, Open Graph, Twitter, canonical e structured data
+  [
+    abertura,
+    'título SEO da home',
+    'Curso de Arquitetura Evolutiva e System Design na Prática — DIO',
+  ],
+  [
+    abertura,
+    'canonical da home',
+    'rel="canonical" href="https://thpoiani.github.io/dio-reference-architecture/"',
+  ],
+  [abertura, 'og:type da home', 'property="og:type" content="website"'],
+  [
+    abertura,
+    'og:image absoluta',
+    'property="og:image" content="https://thpoiani.github.io/dio-reference-architecture/img/og-default.png"',
+  ],
+  [abertura, 'twitter card', 'name="twitter:card" content="summary_large_image"'],
+  [abertura, 'twitter title', 'name="twitter:title"'],
+  [abertura, 'robots global', 'name="robots" content="index,follow'],
+  [abertura, 'structured data Course', '"@type":"Course"'],
+  [abertura, 'structured data ItemList', '"@type":"ItemList"'],
+  [abertura, 'provider DIO no Course', '"name":"DIO"'],
+  [edgeAvancado, 'og:type artigo', 'property="og:type" content="article"'],
+  [edgeAvancado, 'structured data Article', '"@type":"Article"'],
+  [edgeAvancado, 'structured data BreadcrumbList', '"@type":"BreadcrumbList"'],
+  [edgeAvancado, 'headline do artigo', 'Edge — Avançado'],
+  [
+    edgeAvancado,
+    'título SEO descritivo de Edge',
+    'Edge — Avançado | Arquitetura Evolutiva e System Design na Prática',
+  ],
+  [edgeAvancado, 'sidebar mantém rótulo curto de Edge', '>Avançado</span></a>'],
+  [networkingVisao, 'sidebar mantém rótulo curto de Networking', '>Visão geral</span></a>'],
+  [metadataSwizzle, 'imagem social padrão', 'DEFAULT_IMAGE'],
+  [robots, 'robots permite indexação', 'Allow: /'],
+  [
+    robots,
+    'robots aponta para o sitemap',
+    'Sitemap: https://thpoiani.github.io/dio-reference-architecture/sitemap.xml',
+  ],
+  [sitemap, 'sitemap contém edge avançado', '/edge/avancado'],
+  [sitemap, 'sitemap contém networking', '/networking/visao-geral'],
+  // Links antigos da DIO não podem voltar: /trilhas e /bootcamps respondem 404.
+  [abertura, 'link válido de bootcamps da DIO', 'https://www.dio.me/bootcamp'],
+  [slides, 'slides marcados como noindex', 'noindex'],
 ];
 
+// === Conteúdo esperado ===
 for (const [source, label, needle] of expectedContent) {
   verifier.expect(source, label, needle);
 }
+
+// === CTAs de cursos DIO ===
+// Asserções de CTA são conteúdo: precisam viver dentro de <article>, não na
+// navegação ou no rodapé.
+const expectedArticleContent = [
+  [abertura, 'CTA na abertura', 'data-dio-course-cta="true"'],
+  [abertura, 'CTA da abertura aponta DevOps', 'https://www.dio.me/curso-devops'],
+  [edgeAvancado, 'CTA na página avançada de edge', 'data-dio-course-cta="true"'],
+  [edgeAvancado, 'CTA de edge aponta Kubernetes', 'https://www.dio.me/curso-kubernetes'],
+  [networkingVisao, 'CTA na visão geral de networking', 'data-dio-course-cta="true"'],
+  [catalogo, 'CTA na especificação do catálogo', 'data-dio-course-cta="true"'],
+  [catalogo, 'CTA da especificação aponta Node.js', 'https://www.dio.me/curso-node-js'],
+];
+
+for (const [source, label, needle] of expectedArticleContent) {
+  verifier.expectInArticle(source, label, needle);
+}
+
+// Todo item do mapa de CTAs precisa existir no build, com o CTA renderizado e
+// com os links externos correspondentes.
+function buildFileForRoute(route) {
+  if (route === '/') {
+    return path.join(website, 'build', 'index.html');
+  }
+  return path.join(website, 'build', route.slice(1), 'index.html');
+}
+
+function articleOf(html) {
+  const match = html.match(/<article[^>]*>([\s\S]*?)<\/article>/);
+  return match?.[1] ?? '';
+}
+
+const ctaRoutes = Object.keys(pageCourses);
+verifier.check(
+  ctaRoutes.length >= 20,
+  `mapa de CTAs: esperado pelo menos 20 rotas, encontrado ${ctaRoutes.length}`,
+);
+
+for (const [route, ids] of Object.entries(pageCourses)) {
+  verifier.check(route.startsWith('/'), `rota de CTA normalizada: ${route}`);
+  verifier.check(ids.length >= 1 && ids.length <= 3, `${route}: 1 a 3 cursos no CTA`);
+
+  const file = buildFileForRoute(route);
+  verifier.check(fs.existsSync(file), `${route}: página com CTA foi buildada`);
+
+  if (fs.existsSync(file)) {
+    const article = articleOf(fs.readFileSync(file, 'utf8'));
+    verifier.check(article.includes('data-dio-course-cta="true"'), `${route}: CTA dentro do artigo`);
+
+    for (const id of ids) {
+      const course = dioCourses[id];
+      verifier.check(Boolean(course), `${route}: curso ${id} existe no catálogo`);
+      if (course) {
+        verifier.check(
+          article.includes(`href="${course.href}"`),
+          `${route}: link do curso ${id} dentro do artigo`,
+        );
+      }
+    }
+  }
+}
+
+// O catálogo é a fonte única dos CTAs: links sempre na DIO e sem URLs antigas.
+for (const [id, course] of Object.entries(dioCourses)) {
+  verifier.check(
+    course.href.startsWith('https://www.dio.me/'),
+    `${id}: link de curso na DIO`,
+  );
+  verifier.check(
+    ['Curso', 'Formação', 'Bootcamp'].includes(course.kind),
+    `${id}: tipo de conteúdo reconhecido`,
+  );
+  verifier.check(
+    Boolean(course.title) && Boolean(course.description),
+    `${id}: título e descrição preenchidos`,
+  );
+  verifier.check(
+    !course.href.endsWith('/trilhas') && !course.href.endsWith('/bootcamps'),
+    `${id}: sem URL antiga da DIO`,
+  );
+}
+
+// === Sidebar e metadados ===
+// O rótulo do sidebar vem do roteiro, não do título da página. Sem esta
+// guarda, um título SEO descritivo vaza para a navegação.
+function* walkRoteiro(items) {
+  for (const item of items) {
+    if (item.items) {
+      yield* walkRoteiro(item.items);
+    } else {
+      yield item;
+    }
+  }
+}
+
+const roteiroLeaves = [...walkRoteiro(roteiro)].filter(
+  (item) => item.href && item.label,
+);
+verifier.check(
+  roteiroLeaves.length >= 20,
+  `roteiro: esperado pelo menos 20 páginas no sidebar, encontrado ${roteiroLeaves.length}`,
+);
+
+for (const item of roteiroLeaves) {
+  const file = buildFileForRoute(item.href);
+  verifier.check(fs.existsSync(file), `${item.href}: página do sidebar foi buildada`);
+  if (!fs.existsSync(file)) continue;
+
+  const html = fs.readFileSync(file, 'utf8');
+  const active = html.match(/<a[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? '';
+  const label = active.replace(/<[^>]+>/g, '').trim();
+  const currentCount = (html.match(/aria-current="page"/g) ?? []).length;
+
+  verifier.check(
+    currentCount === 1,
+    `${item.href}: esperado um item ativo no sidebar, encontrado ${currentCount}`,
+  );
+  verifier.check(
+    label === item.label,
+    `${item.href}: sidebar esperado "${item.label}", encontrado "${label}"`,
+  );
+}
+
+// Toda página indexável precisa de uma descrição própria, com tamanho útil e
+// diferente do primeiro heading. Isso pega descrições automáticas como
+// "Em 30 segundos" e kickers curtos.
+function walkHtml(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const target = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkHtml(target, out);
+    } else if (entry.name === 'index.html') {
+      out.push(target);
+    }
+  }
+  return out;
+}
+
+const builtPages = walkHtml(path.join(website, 'build'));
+verifier.check(
+  builtPages.length >= 40,
+  `build: esperado pelo menos 40 páginas indexáveis, encontrado ${builtPages.length}`,
+);
+
+for (const file of builtPages) {
+  const html = fs.readFileSync(file, 'utf8');
+  if (html.includes('name="robots" content="noindex')) continue;
+
+  const relative = path.relative(website, file);
+  const description =
+    html.match(/<meta[^>]*name="description" content="([^"]*)"/)?.[1] ?? '';
+  const firstHeading =
+    html.match(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/)?.[1]?.replace(/<[^>]+>/g, '').trim() ??
+    '';
+
+  verifier.check(
+    description.length >= 50,
+    `${relative}: meta description ausente ou com menos de 50 caracteres`,
+  );
+  verifier.check(
+    description !== firstHeading,
+    `${relative}: meta description repete o heading "${firstHeading}"`,
+  );
+}
+
+// A imagem social precisa existir no build e manter o recorte 1200x630.
+function pngDimensions(file) {
+  try {
+    const buffer = fs.readFileSync(file);
+    if (buffer.toString('ascii', 1, 4) !== 'PNG') return null;
+    return {
+      width: buffer.readUInt32BE(16),
+      height: buffer.readUInt32BE(20),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const ogImage = pngDimensions(path.join(website, 'build', 'img', 'og-default.png'));
+verifier.check(
+  ogImage?.width === 1200 && ogImage?.height === 630,
+  'og-default.png deve existir em build/img com 1200x630',
+);
+verifier.check(
+  fs.existsSync(path.join(website, 'build', 'img', 'favicon.svg')),
+  'favicon.svg deve existir no build',
+);
+
+// === SEO: metadados, JSON-LD, sitemap ===
+// Um único artigo e um único breadcrumb por página, sem o breadcrumb de página
+// única que o tema gerava por padrão.
+for (const [page, label] of [
+  [edgeAvancado, 'edge avançado'],
+  [networkingVisao, 'networking visão geral'],
+  [catalogo, 'especificação do catálogo'],
+]) {
+  const articles = (page.match(/"@type":"Article"/g) ?? []).length;
+  const breadcrumbs = (page.match(/"@type":"BreadcrumbList"/g) ?? []).length;
+  verifier.check(articles === 1, `${label}: exatamente um Article estruturado`);
+  verifier.check(breadcrumbs === 1, `${label}: exatamente um BreadcrumbList`);
+}
+
+verifier.check(
+  (abertura.match(/"@type":"BreadcrumbList"/g) ?? []).length === 0,
+  'home: sem BreadcrumbList de página única',
+);
+
+for (const [page, label] of [
+  [abertura, 'home'],
+  [edgeAvancado, 'edge avançado'],
+]) {
+  verifier.check(
+    (page.match(/property="og:image"/g) ?? []).length === 1,
+    `${label}: uma única og:image`,
+  );
+  verifier.check(
+    (page.match(/property="og:type"/g) ?? []).length === 1,
+    `${label}: um único og:type`,
+  );
+}
+
+// Toda página de conteúdo precisa de descrição, canonical e Open Graph básico.
+for (const [page, label] of [
+  [abertura, 'home'],
+  [edgeAvancado, 'edge avançado'],
+  [networkingVisao, 'networking visão geral'],
+  [catalogo, 'especificação do catálogo'],
+  [glossario, 'glossário'],
+]) {
+  verifier.check(page.includes('name="description"'), `${label}: meta description presente`);
+  verifier.check(page.includes('rel="canonical"'), `${label}: canonical presente`);
+  verifier.check(page.includes('property="og:title"'), `${label}: og:title presente`);
+  verifier.check(page.includes('property="og:description"'), `${label}: og:description presente`);
+}
+
+// Os blocos JSON-LD precisam ser JSON válido e declarar o contexto schema.org.
+for (const [page, label] of [
+  [abertura, 'home'],
+  [edgeAvancado, 'edge avançado'],
+  [catalogo, 'especificação do catálogo'],
+]) {
+  const blocks = [
+    ...page.matchAll(
+      /<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
+    ),
+  ];
+  verifier.check(blocks.length > 0, `${label}: possui JSON-LD`);
+  for (const [, json] of blocks) {
+    let parsed;
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      parsed = null;
+    }
+    verifier.check(Boolean(parsed), `${label}: JSON-LD é JSON válido`);
+    verifier.check(
+      parsed?.['@context'] === 'https://schema.org',
+      `${label}: JSON-LD declara schema.org`,
+    );
+  }
+}
+
+// Toda rota com CTA também precisa estar no sitemap.
+const siteRoot = 'https://thpoiani.github.io/dio-reference-architecture';
+for (const route of Object.keys(pageCourses)) {
+  const loc = route === '/' ? `${siteRoot}/` : `${siteRoot}${route}`;
+  verifier.check(sitemap.includes(`<loc>${loc}</loc>`), `sitemap contém ${route}`);
+}
+
+verifier.forbid(glossario, 'glossário sem CTA de curso', 'data-dio-course-cta');
+verifier.forbid(slides, 'slides sem CTA de curso', 'data-dio-course-cta');
+for (const [page, label] of [
+  [catalogo, 'especificação do catálogo'],
+  [pedidos, 'especificação de pedidos'],
+  [pagamentos, 'especificação de pagamentos'],
+]) {
+  verifier.forbid(
+    page,
+    `${label}: descrição não pode ser o heading "Em 30 segundos"`,
+    'name="description" content="Em 30 segundos"',
+  );
+}
+verifier.forbid(
+  glossario,
+  'glossário: descrição não pode ser o kicker',
+  'name="description" content="termos derivados',
+);
+verifier.forbid(
+  abertura,
+  'título SEO genérico da home não pode voltar',
+  'Abertura | Arquitetura Evolutiva e System Design na Prática',
+);
+verifier.forbid(
+  edgeAvancado,
+  'título descritivo não pode vazar para o sidebar',
+  '>Edge — Avançado</span></a>',
+);
+for (const forbidden of ['dio.me/trilhas', 'dio.me/bootcamps']) {
+  verifier.forbid(abertura, 'link morto da DIO', forbidden);
+}
+
+// Um único item de navegação deve representar a página atual. Categorias
+// ancestrais podem aparecer expandidas/ativas, mas não podem criar um segundo
+// aria-current="page" para a mesma rota.
+for (const [page, label] of [
+  [catalogo, 'catálogo'],
+  [pedidos, 'pedidos'],
+  [pagamentos, 'pagamentos'],
+  [glossario, 'glossário'],
+]) {
+  const current = (page.match(/aria-current="page"/g) ?? []).length;
+  verifier.check(
+    current === 1,
+    `${label}: esperado um único item ativo no sidebar, encontrado ${current}`,
+  );
+}
+
 verifier.forbid(abertura, 'abertura sem sumário lateral', 'theme-doc-toc');
 verifier.forbid(
   catalogoImplementado,

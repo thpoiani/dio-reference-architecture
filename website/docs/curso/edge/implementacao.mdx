@@ -1,0 +1,103 @@
+---
+title: Edge — Implementação
+description: O que foi implementado para cumprir o ADR-0022 e como verificar a borda.
+slug: /edge/implementacao
+sidebar_position: 8
+hide_table_of_contents: true
+---
+
+# Implementação
+
+<p className="dio-kicker">Compose · Caddy · Kong · WAF · verificação</p>
+
+## Em 30 segundos
+
+A borda está em `platform/borda/`, incluída pelo Compose raiz. Caddy é o único serviço com portas publicadas no host; Kong fica na rede interna e recebe apenas o tráfego encaminhado pelo Caddy. O smoke `scripts/verify-borda.mjs` prova as rotas permitidas, as negações, o rate limit e a saúde da borda.
+
+## Onde está no repositório
+
+| Caminho | Papel |
+| --- | --- |
+| `platform/borda/compose.yaml` | Serviços Caddy/Kong, portas, redes e volumes. |
+| `platform/borda/Caddyfile` | Reverse proxy, WAF Coraza/CRS, deny explícito, logs JSON e health. |
+| `platform/borda/Dockerfile` | Build local do Caddy com `coraza-caddy/v2`. |
+| `platform/borda/kong.yml` | Configuração declarativa DB-less: services, rotas e rate limit. |
+| `platform/borda/crs/` | OWASP CRS `4.10.0` versionado. |
+| `compose.yaml` | Inclui a borda e a rede `publica`. |
+| `scripts/verify-borda.mjs` | Smoke runtime de rotas, saúde, negação e `429`. |
+| `scripts/verify-rede.mjs` | Guarda estática de topologia, portas e redes. |
+
+## Checklist
+
+- [x] Caddy publica `8080` e `127.0.0.1:8081`; nenhum outro serviço publica porta no host.
+- [x] Kong em modo DB-less na rede `interna`, com Admin API em `127.0.0.1:8001`.
+- [x] Rotas explícitas no Kong: `/produtos` e `/pedidos` como prefixos.
+- [x] Rate limit de `120/min` no catálogo e `60/min` em pedidos.
+- [x] Caddy nega explicitamente `/pagamentos`, `/cde`, `/admin`, `/metrics` e `/kong`.
+- [x] Coraza + OWASP CRS em `DetectionOnly` com logs JSON.
+- [x] Health público em `/healthz` e operacional em `127.0.0.1:8081/healthz`.
+- [x] Verificação estática e smoke runtime documentados e executáveis.
+
+## Evidência verificada
+
+Com a stack ativa, os comandos passaram:
+
+```bash
+node scripts/verify-rede.mjs
+# verify-rede: ok (39 serviços, 6 redes)
+
+node scripts/verify-borda.mjs
+# verify-borda: ok (14 verificações)
+
+node scripts/verify-borda.mjs --rate-limit
+# verify-borda: ok (15 verificações, incluindo 429)
+```
+
+| Sonda | Resultado observado |
+| --- | --- |
+| `GET /healthz` | `200 ok` |
+| `GET 127.0.0.1:8081/healthz` | `200 ok` |
+| `GET /produtos` | `200`, `Via: 1.1 Caddy, 1.1 kong/3.9.5` |
+| `GET /produtos/{id}` | `200` — o Kong trata `/produtos` como prefixo |
+| `GET /pedidos` | `405` com `Ratelimit-Limit: 60` |
+| `POST /pedidos` | `202` com `Location: /pedidos/{id}` |
+| `GET /pedidos/{id}/eventos` | `200 text/event-stream` |
+| Após esgotar a janela de `/pedidos` | `429` com `Retry-After` |
+| `/nao-existe`, `/pagamentos`, `/cde`, `/admin`, `/metrics`, `/kong` | `404` |
+
+## Como reproduzir
+
+```bash
+docker compose up --build -d
+docker compose ps
+
+node scripts/verify-borda.mjs
+node scripts/verify-borda.mjs --rate-limit
+```
+
+Sondas manuais:
+
+```bash
+curl -i http://localhost:8080/healthz
+curl -i http://127.0.0.1:8081/healthz
+curl -i http://localhost:8080/produtos
+curl -i http://localhost:8080/nao-existe
+```
+
+## Notas de implementação
+
+- O build do Caddy é local porque `ghcr.io/corazawaf/coraza-caddy` respondeu `403 Forbidden` neste ambiente. O `Dockerfile` compila `coraza-caddy/v2` e o CRS `4.10.0` fica versionado em `platform/borda/crs`.
+- O Kong está fixado em `docker.io/library/kong:3.9.5`, em modo DB-less. A Admin API não é publicada na internet.
+- A restrição de `127.0.0.1:8081` é feita no host; dentro do container o Caddy escuta em todas as interfaces para o port-forward funcionar.
+- O WAF inicia em `SecRuleEngine DetectionOnly`. Os logs JSON registram a decisão; bloqueio automático exige tuning e exceções versionadas.
+- O rate limit usa `policy: local`. Com múltiplas instâncias de Kong, é necessário storage compartilhado (por exemplo, Redis) e uma política distribuída.
+
+## Limites a manter visíveis
+
+- Caddy e Kong únicos são SPOF no laboratório.
+- HTTP em `8080` é didático; produção exige TLS público/ACME.
+- WAF em detecção não bloqueia automaticamente.
+- Rate limit local não é distribuído.
+- IdP/OIDC, SIEM externo, DDoS volumétrico e múltiplas instâncias de borda continuam fora do escopo desta etapa.
+
+A decisão está em [Decisão](/edge/decisao) e no [ADR-0022](/adr/0022). A operação e os sinais de observabilidade estão em [Operação](/edge/operacao).

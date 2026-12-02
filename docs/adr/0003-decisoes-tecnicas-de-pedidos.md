@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-A [especificação de produto de pedidos](/especificacoes/pedidos) exige ciclo de vida com estados nomeados, criação e consulta, validação síncrona no catálogo e anúncio do pedido criado. As decisões abaixo respondem a cada uma dessas exigências.
+A [especificação de produto de pedidos](/fundamentos/especificacoes/pedidos) exige ciclo de vida com estados nomeados, criação e consulta, validação síncrona no catálogo e anúncio do pedido criado. As decisões abaixo respondem a cada uma dessas exigências.
 
 ## Decisões
 

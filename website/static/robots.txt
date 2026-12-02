@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://thpoiani.github.io/dio-reference-architecture/sitemap.xml

@@ -1,5 +1,5 @@
 ---
-title: Pedidos
+title: Pedidos — arquitetura inicial
 description: O que passou a existir em pedidos depois das fatias de criação, projeção, autorização e SSE, ligado aos ADRs 0019 e 0020.
 slug: /arquitetura-inicial/pedidos
 sidebar_position: 3
@@ -105,7 +105,7 @@ O caminho básico, sem profile, usa publicador no-op e não depende do Kafka. O 
 
 ## Origem das decisões
 
-A escolha técnica está no [ADR-0003](/adr/0003), nascido da [especificação de produto de pedidos](/especificacoes/pedidos). Os detalhes executados estão nos [ADRs 0009](/adr/0009), [0010](/adr/0010), [0011](/adr/0011), [0012](/adr/0012), [0013](/adr/0013), [0014](/adr/0014), [0019](/adr/0019) e [0020](/adr/0020). Os significados de Pedido, Ciclo de vida do pedido e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
+A escolha técnica está no [ADR-0003](/adr/0003), nascido da [especificação de produto de pedidos](/fundamentos/especificacoes/pedidos). Os detalhes executados estão nos [ADRs 0009](/adr/0009), [0010](/adr/0010), [0011](/adr/0011), [0012](/adr/0012), [0013](/adr/0013), [0014](/adr/0014), [0019](/adr/0019) e [0020](/adr/0020). Os significados de Pedido, Ciclo de vida do pedido e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
 
 ## Aprofundamento
 

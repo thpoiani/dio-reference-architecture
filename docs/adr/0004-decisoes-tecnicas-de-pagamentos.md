@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-A [especificação de produto de pagamentos](/especificacoes/pagamentos) exige receber o resultado do provedor por webhook, anunciar aprovação ou falha e manter regras financeiras complexas fora de escopo. As decisões abaixo respondem a cada uma dessas exigências.
+A [especificação de produto de pagamentos](/fundamentos/especificacoes/pagamentos) exige receber o resultado do provedor por webhook, anunciar aprovação ou falha e manter regras financeiras complexas fora de escopo. As decisões abaixo respondem a cada uma dessas exigências.
 
 ## Decisões
 

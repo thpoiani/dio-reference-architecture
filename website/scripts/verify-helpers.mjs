@@ -6,6 +6,12 @@ import path from 'node:path';
 export function createVerifier() {
   const failures = [];
 
+  const forms = (needle) => {
+    const uEsc = needle.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    const xEsc = needle.replace(/[\u0080-\u00ff]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
+    return [...new Set([needle, uEsc, xEsc])];
+  };
+
   return {
     async read(file, root = process.cwd()) {
       try {
@@ -18,11 +24,6 @@ export function createVerifier() {
 
     async readBuiltAsset(dir, needles, label, root = process.cwd()) {
       const { readdir } = await import('node:fs/promises');
-      const forms = (needle) => {
-        const uEsc = needle.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-        const xEsc = needle.replace(/[\u0080-\u00ff]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
-        return [...new Set([needle, uEsc, xEsc])];
-      };
       try {
         const files = (await readdir(dir)).filter((file) => file.endsWith('.js'));
         for (const file of files) {
@@ -37,10 +38,20 @@ export function createVerifier() {
     },
 
     expect(source, label, needle) {
-      const uEsc = needle.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-      const xEsc = needle.replace(/[\u0080-\u00ff]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
-      if (![needle, uEsc, xEsc].some((form) => source.includes(form))) {
+      if (!forms(needle).some((form) => source.includes(form))) {
         failures.push(`${label}: ausente ${needle}`);
+      }
+    },
+
+    // Asserções de conteúdo precisam ficar dentro de <article>; navegação e
+    // sidebar não podem fazer uma decisão de conteúdo passar.
+    expectInArticle(source, label, needle) {
+      const start = source.indexOf('<article');
+      const end = source.indexOf('</article>');
+      const scoped =
+        start >= 0 && end > start ? source.slice(start, end + '</article>'.length) : '';
+      if (!forms(needle).some((form) => scoped.includes(form))) {
+        failures.push(`${label}: ausente no artigo ${needle}`);
       }
     },
 

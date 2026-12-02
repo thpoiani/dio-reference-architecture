@@ -73,6 +73,11 @@ for (const script of ['start', 'serve']) {
   );
 }
 
+verifier.check(
+  sitePackage.scripts['verify:cursos'] === 'node scripts/verify-dio-courses.mjs',
+  'website: verify:cursos deve checar os links externos da DIO',
+);
+
 for (const caminho of [
   'docs/adr/**',
   'docs/product/**',
@@ -107,6 +112,37 @@ verifier.check(
 verifier.check(
   config.markdown?.hooks?.onBrokenMarkdownLinks === 'throw',
   "config: markdown.hooks.onBrokenMarkdownLinks deve ser 'throw'",
+);
+
+// SEO: o site precisa de favicon, imagem social, Open Graph e dados
+// estruturados globais, além do sitemap do preset classic.
+const classicPreset = config.presets.find(
+  ([name]) => name === '@docusaurus/preset-classic',
+)?.[1];
+verifier.check(
+  Boolean(classicPreset?.sitemap),
+  'config: sitemap do preset classic habilitado',
+);
+verifier.check(
+  config.favicon === 'img/favicon.svg',
+  'config: favicon configurado',
+);
+verifier.check(
+  config.themeConfig?.metadata?.some((meta) => meta.name === 'twitter:card'),
+  'config: twitter:card global',
+);
+verifier.check(
+  config.themeConfig?.metadata?.some((meta) => meta.property === 'og:image'),
+  'config: og:image global',
+);
+verifier.check(
+  Array.isArray(config.headTags) &&
+    config.headTags.some(
+      (tag) =>
+        tag.tagName === 'script' &&
+        tag.innerHTML?.includes('"@type":"Organization"'),
+    ),
+  'config: Organization em JSON-LD global',
 );
 
 for (const forbidden of [

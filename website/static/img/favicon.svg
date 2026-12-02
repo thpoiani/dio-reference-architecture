@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="DIO">
+  <rect width="64" height="64" rx="14" fill="#e5e145"/>
+  <path fill="#0c131e" d="M19 14h12.5C43 14 50 20.6 50 32s-7 18-18.5 18H19V14zm11.6 8.4h-3.2v19.2h3.4c6.2 0 10-3.3 10-9.6 0-6.2-3.7-9.6-10.2-9.6z"/>
+  <circle cx="44" cy="19" r="5" fill="#0c131e"/>
+</svg>

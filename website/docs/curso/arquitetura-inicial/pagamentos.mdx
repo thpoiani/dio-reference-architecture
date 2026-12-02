@@ -1,5 +1,5 @@
 ---
-title: Pagamentos
+title: Pagamentos — arquitetura inicial
 description: O que passou a existir em pagamentos depois do comando de autorização, do provedor simulado, dos eventos e da fronteira PCI, ligado ao ADR-0019.
 slug: /arquitetura-inicial/pagamentos
 sidebar_position: 4
@@ -106,7 +106,7 @@ O caminho básico, sem profile, usa publicador no-op e não depende do Kafka. O 
 
 ## Origem das decisões
 
-A escolha técnica está no [ADR-0004](/adr/0004), nascido da [especificação de produto de pagamentos](/especificacoes/pagamentos). O comando de autorização e a fronteira PCI estão no [ADR-0019](/adr/0019), que contradiz o webhook do [ADR-0016](/adr/0016). Os detalhes executados estão nos [ADRs 0015](/adr/0015), [0016](/adr/0016), [0017](/adr/0017), [0018](/adr/0018) e [0019](/adr/0019). Os significados de Pagamento, Resultado do provedor e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pedidos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/06-implementacao-pagamentos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
+A escolha técnica está no [ADR-0004](/adr/0004), nascido da [especificação de produto de pagamentos](/fundamentos/especificacoes/pagamentos). O comando de autorização e a fronteira PCI estão no [ADR-0019](/adr/0019), que contradiz o webhook do [ADR-0016](/adr/0016). Os detalhes executados estão nos [ADRs 0015](/adr/0015), [0016](/adr/0016), [0017](/adr/0017), [0018](/adr/0018) e [0019](/adr/0019). Os significados de Pagamento, Resultado do provedor e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com catálogo e pedidos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/06-implementacao-pagamentos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
 
 ## Aprofundamento
 

@@ -32,9 +32,22 @@ const roteiro = [
       { docId: 'fundamentos/adrs', label: 'ADRs', href: '/fundamentos/adrs' },
       {
         label: 'Especificações de produto',
-        href: '/especificacoes/catalogo',
+        items: [
+          {
+            label: 'Catálogo',
+            href: '/fundamentos/especificacoes/catalogo',
+          },
+          {
+            label: 'Pedidos',
+            href: '/fundamentos/especificacoes/pedidos',
+          },
+          {
+            label: 'Pagamentos',
+            href: '/fundamentos/especificacoes/pagamentos',
+          },
+        ],
       },
-      { label: 'Glossário', href: '/glossario' },
+      { label: 'Glossário', href: '/fundamentos/glossario' },
     ],
   },
   {
@@ -99,6 +112,62 @@ const roteiro = [
         href: '/networking/implementacao',
       },
       { docId: 'networking/avancado', label: 'Avançado', href: '/networking/avancado' },
+    ],
+  },
+  {
+    label: '5. Edge',
+    className: 'sidebar-live-1',
+    items: [
+      {
+        docId: 'edge/visao-geral',
+        label: 'Visão geral',
+        href: '/edge/visao-geral',
+      },
+      {
+        docId: 'edge/estado-atual',
+        label: 'Estado atual',
+        href: '/edge/estado-atual',
+      },
+      {
+        docId: 'edge/conceitos',
+        label: 'Conceitos',
+        href: '/edge/conceitos',
+      },
+      {
+        docId: 'edge/arquitetura',
+        label: 'Arquitetura',
+        href: '/edge/arquitetura',
+      },
+      {
+        docId: 'edge/seguranca',
+        label: 'Segurança',
+        href: '/edge/seguranca',
+      },
+      {
+        docId: 'edge/governanca-de-api',
+        label: 'Governança de API',
+        href: '/edge/governanca-de-api',
+      },
+      {
+        docId: 'edge/decisao',
+        label: 'Decisão',
+        href: '/edge/decisao',
+      },
+      {
+        docId: 'edge/implementacao',
+        label: 'Implementação',
+        href: '/edge/implementacao',
+      },
+      {
+        docId: 'edge/operacao',
+        label: 'Operação',
+        href: '/edge/operacao',
+      },
+      {
+        docId: 'edge/avancado',
+        label: 'Avançado',
+        href: '/edge/avancado',
+      },
     ],
   },
 ];

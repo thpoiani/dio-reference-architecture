@@ -1,14 +1,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Preserva as URLs antigas das páginas de arquitetura inicial depois que elas
-// passaram a viver sob /arquitetura-inicial/. Não é um redirecionamento 301:
-// é um fallback estático para links já publicados em slides, README e ADRs.
+// Preserva URLs antigas publicadas em slides, README, ADRs e links externos.
+// Não é um redirecionamento 301: é um fallback estático para que o link continue
+// funcionando enquanto a URL canônica vive em outro caminho.
 const redirects = {
   'catalogo-implementado': 'arquitetura-inicial/catalogo',
   'pedidos-implementados': 'arquitetura-inicial/pedidos',
   'pagamentos-implementados': 'arquitetura-inicial/pagamentos',
   'jornada-simulada': 'arquitetura-inicial/jornada-simulada',
+  'especificacoes/catalogo': 'fundamentos/especificacoes/catalogo',
+  'especificacoes/pedidos': 'fundamentos/especificacoes/pedidos',
+  'especificacoes/pagamentos': 'fundamentos/especificacoes/pagamentos',
+  glossario: 'fundamentos/glossario',
 };
 
 module.exports = function legacyRedirects(context) {
@@ -27,6 +31,7 @@ module.exports = function legacyRedirects(context) {
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="refresh" content="0; url=${target}" />
+    <meta name="robots" content="noindex, follow" />
     <link rel="canonical" href="${target}" />
     <title>Redirecionando…</title>
     <script>location.replace(${JSON.stringify(target)});</script>

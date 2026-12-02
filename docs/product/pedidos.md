@@ -1,5 +1,12 @@
 ---
 title: Especificação de produto — pedidos
+description: "Especificação de produto de pedidos: ciclo de vida, criação e consulta REST, validação pela projeção local e evento de pedido criado."
+keywords:
+  - pedidos
+  - ciclo de vida do pedido
+  - especificação de produto
+  - contexto delimitado
+  - DIO
 slug: /pedidos
 domain: Pedidos
 hide_table_of_contents: true
@@ -62,7 +69,7 @@ Não neste documento: a comunicação assíncrona é uma exigência do produto e
 ## Aprofundamento
 
 - [ADR-0001 — Papel dos componentes no SaaS](/adr/0001)
-- [Especificação de produto — catálogo](/especificacoes/catalogo)
+- [Especificação de produto — catálogo](/fundamentos/especificacoes/catalogo)
 - [DIO](https://www.dio.me/) — onde a série acontece.
 - [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para os pilares discutidos ao longo da série.
 - [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.

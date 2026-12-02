@@ -1,5 +1,12 @@
 ---
 title: Especificação de produto — catálogo
+description: "Especificação de produto do catálogo: responsabilidades, informações possuídas, contratos REST e gRPC e eventos de produto."
+keywords:
+  - catálogo
+  - produto
+  - especificação de produto
+  - contexto delimitado
+  - DIO
 slug: /catalogo
 domain: Catálogo
 hide_table_of_contents: true

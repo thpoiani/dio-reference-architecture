@@ -6,6 +6,10 @@ Current stage and ticket order: `.scratch/plataforma/map.md`.
 
 Apply `CODING_STANDARDS.md` when reviewing changes.
 
+## Site content
+
+Course CTAs: `website/src/data/dioCourses.js` (validate external links with `npm run verify:cursos`). SEO metadata and JSON-LD: `website/src/theme/DocItem/Metadata/index.js` and `website/src/seo/structuredData.js`.
+
 ## Agent skills
 
 ### Issue tracker

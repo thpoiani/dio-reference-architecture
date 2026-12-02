@@ -1,6 +1,15 @@
 ---
-title: Visão geral
+title: Edge — Visão geral
 description: Ponto de entrada externo com DNS, TLS, WAF e gateway de API.
+keywords:
+  - API gateway
+  - reverse proxy
+  - WAF
+  - Kong
+  - Caddy
+  - TLS
+  - edge computing
+  - DIO
 slug: /edge/visao-geral
 sidebar_position: 1
 hide_table_of_contents: true
@@ -32,3 +41,16 @@ flowchart LR
 - **Kong**: API gateway, rotas, políticas, upstream LB/health checks.
 - **Deny by default**: só `/produtos*` e `/pedidos*` públicos.
 - **Sem exposição de CDE/admin**: admin local/restrito.
+- **Observabilidade**: logs estruturados na borda; SIEM é o destino em produção.
+
+## Por onde seguir
+
+1. [Estado atual](/edge/estado-atual)
+2. [Conceitos](/edge/conceitos)
+3. [Arquitetura](/edge/arquitetura)
+4. [Segurança](/edge/seguranca)
+5. [Governança de API](/edge/governanca-de-api)
+6. [Decisão](/edge/decisao)
+7. [Implementação](/edge/implementacao)
+8. [Operação](/edge/operacao)
+9. [Avançado](/edge/avancado)
