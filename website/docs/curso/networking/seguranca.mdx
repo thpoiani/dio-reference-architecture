@@ -1,0 +1,58 @@
+---
+title: Segurança
+description: "Borda, WAF, rate limit, IP/geo, break-glass, egress e SIEM."
+slug: /networking/seguranca
+sidebar_position: 5
+hide_table_of_contents: true
+---
+
+# Segurança de rede
+
+<p className="dio-kicker">WAF · rate limit · break-glass · egress · SIEM</p>
+
+## Em 30 segundos
+
+Segmentação reduz raio de impacto; borda controla exposição. Os dois precisam de controles operacionais: WAF, limites de abuso, acesso excepcional auditável, egress controlado e observabilidade com encaminhamento para SIEM.
+
+## Borda e WAF
+
+| Controle | Camada | Onde | Objetivo | Limite |
+| --- | --- | --- | --- | --- |
+| TLS/ACME | L7 | Caddy | Confidencialidade/integridade/autenticidade do endpoint | Terminação no edge exige rede interna confiável. |
+| WAF Coraza + OWASP CRS | L7 | Caddy | Detectar/bloquear SQLi, XSS, RCE, LFI, scanners | Não substitui código seguro; precisa tuning. |
+| Rate limit/quota | L7 | Kong/borda | Mitigar abuso, brute force e picos | IP não identifica usuário; local não é distribuído. |
+| IP allow/deny | L3-L7 | Kong/firewall/WAF | Restringir origens conhecidas | Frágil contra IP dinâmico/botnet. |
+| Geo blocking | L7 | WAF/CDN/plugin GeoIP | Reduzir superfície por região | Falso positivo; VPN/proxy contornam. |
+
+**Coraza/CRS:** iniciar em `DetectionOnly`, medir falsos positivos, versionar exceções e só então bloquear. O ModSecurity/libmodsecurity é a linhagem clássica de engine SecLang; Coraza é engine em Go com integração moderna, incluindo `coraza-caddy`.
+
+## Auth no gateway (nota)
+
+Gateway é PEP (Policy Enforcement Point). Pode validar JWT/OIDC, delegar para IdP (Keycloak, Authentik, Zitadel, Auth0), usar forward auth/external authorizer, API key/mTLS para consumidores técnicos e OPA/policy para decisões contextuais. A autorização fina de negócio continua no serviço.
+
+## Break-glass (acesso a dados)
+
+| Contexto | Prática | Não fazer |
+| --- | --- | --- |
+| Laboratório | `docker compose exec` no container do banco; sem porta publicada. | Publicar porta de banco no host/rede. |
+| Produção | Acesso mediado: bastion, SSM Session Manager, Azure Bastion/PIM, GCP IAP/OS Login, Teleport. Credencial curta, aprovação, auditoria. | VPN permanente ampla, senha compartilhada, root normal. |
+
+## Egress e exfiltração
+
+`internal: true` remove rota externa, mas **não** é allowlist por FQDN, porta, método ou payload. Para dependência externa real: proxy/gateway de egress, DNS controlado, logs, alerta e revisão. Motivação: exfiltração e C2 após compromisso.
+
+## SIEM e detecção
+
+Logs de borda, WAF, rate limit, auth e health devem ser estruturados, com timestamp, request id, rota, origem confiável, ação e resultado. Em produção, encaminhar para SIEM (Splunk, Elastic Security/SIEM, Microsoft Sentinel, Wazuh, OpenSearch Security Analytics) para correlação, retenção, alerta e resposta a incidente.
+
+A AWS recomenda, para APIs gerenciadas: least privilege, logging, CloudWatch alarms, CloudTrail, AWS Config e Security Hub. Em ambiente agnóstico, o equivalente é IAM/RBAC mínimo, logs centralizados, alertas, trilha de auditoria, compliance-as-code e painel de postura.
+
+## Referências
+
+- [AWS API Gateway Security Best Practices](https://docs.aws.amazon.com/apigateway/latest/developerguide/security-best-practices.html)
+- [OWASP SQL Injection Prevention](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)
+- [OWASP Denial of Service](https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html)
+- [OWASP Network Segmentation](https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html)
+- [Coraza WAF](https://coraza.io/docs/tutorials/introduction/)
+- [OWASP CRS](https://coreruleset.org/)
+- [ModSecurity](https://github.com/owasp-modsecurity/ModSecurity)

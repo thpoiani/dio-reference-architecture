@@ -1,0 +1,46 @@
+---
+title: ADRs
+description: Índice das decisões de arquitetura registradas neste repositório.
+slug: /fundamentos/adrs
+sidebar_position: 4
+hide_table_of_contents: true
+---
+
+# Architecture Decision Records
+
+<p className="dio-kicker">Índice · status · rastreabilidade</p>
+
+## Em 30 segundos
+
+Esta página lista as decisões de arquitetura registradas em `docs/adr/`. Leia o [O que é um ADR](/fundamentos/o-que-e-adr) antes de usar a tabela como referência. O status importa: `accepted` significa decisão vigente; `proposed` significaria proposta ainda não aceita; um ADR pode ser contradito por outro mais novo, e o texto precisa dizer isso.
+
+## Índice
+
+| ADR | Título | Status | Resumo |
+| --- | --- | --- | --- |
+| [0001](/adr/0001) | Papel dos componentes no SaaS | accepted | Define fronteiras entre catálogo, pedidos e pagamentos. |
+| [0002](/adr/0002) | Decisões técnicas do catálogo | accepted | Node/NestJS, Neo4j, REST, gRPC e Kafka para o catálogo. |
+| [0003](/adr/0003) | Decisões técnicas de pedidos | accepted | Java 21/Spring, MySQL, REST e Kafka para pedidos. |
+| [0004](/adr/0004) | Decisões técnicas de pagamentos | accepted | Python/FastAPI, Postgres, isolamento e eventos de pagamento. |
+| [0005](/adr/0005) | Casos de uso e DTOs no catálogo | accepted | Separa domínio, casos de uso e bordas no catálogo. |
+| [0006](/adr/0006) | CloudEvents e nomenclatura de tópicos | accepted | Envelope CloudEvents e convenção `dio.<contexto>.<fato>.v1`. |
+| [0007](/adr/0007) | Imagens distroless | accepted | Runtime de container sem shell e com superfície menor. |
+| [0008](/adr/0008) | Estratégia de testes do catálogo | accepted | TDD, fakes e verificadores one-shot por borda. |
+| [0009](/adr/0009) | Camadas, casos de uso e Java 21 em pedidos | accepted | Estrutura de pedidos e disciplina de camadas. |
+| [0010](/adr/0010) | Contrato REST e ciclo de vida de pedidos | accepted | Estados, rotas e resposta inicial de pedidos. |
+| [0011](/adr/0011) | Persistência MySQL e migração de pedidos | accepted | MySQL com Liquibase e esquema controlado. |
+| [0012](/adr/0012) | Camada anticorrupção para validação gRPC | accepted | Protege domínio de pedidos do contrato gRPC do catálogo. |
+| [0013](/adr/0013) | CloudEvents e tópico de pedidos | accepted | Publica `pedido-criado` com envelope CloudEvents. |
+| [0014](/adr/0014) | Runtime Java 21 e testes de pedidos | accepted | Runtime e estratégia de testes para pedidos. |
+| [0015](/adr/0015) | Camadas, casos de uso e DDD em pagamentos | accepted | Estrutura de pagamentos e fronteiras internas. |
+| [0016](/adr/0016) | Contrato do webhook e resultado de pagamentos | accepted | Webhook simulado e compensação; depois contradito pelo 0019. |
+| [0017](/adr/0017) | Postgres, migração e preparação para CDC | accepted | Postgres com WAL lógico preparado, sem CDC executado. |
+| [0018](/adr/0018) | CloudEvents, runtime e testes de pagamentos | accepted | Eventos de pagamento, runtime Python e testes. |
+| [0019](/adr/0019) | Autorização de pagamento por comando e fronteira PCI | accepted | Troca webhook por comando gRPC, provedor simulado e SSE. |
+| [0020](/adr/0020) | Projeção de Produtos em pedidos | accepted | Substitui validação gRPC por projeção local alimentada por eventos. |
+| [0021](/adr/0021) | Segmentação de rede e zonas de confiança | accepted | Define zonas, 6 redes, CDE, break-glass, egress por princípio e verificabilidade. |
+| [0022](/adr/0022) | Borda de entrada, DNS, TLS e controles de segurança | accepted | Define Caddy + Coraza/CRS + Kong, rotas públicas, rate limit, auth no gateway e observabilidade/SIEM. |
+
+## Como manter este índice
+
+Ao criar um novo ADR em `docs/adr/`, adicione uma linha nesta tabela e atualize os testes do site. A tabela é intencionalmente estática para que a ausência de um ADR vire falha visível.

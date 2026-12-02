@@ -1,0 +1,118 @@
+---
+title: Pedidos
+description: O que passou a existir em pedidos depois das fatias de criação, projeção, autorização e SSE, ligado aos ADRs 0019 e 0020.
+slug: /arquitetura-inicial/pedidos
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# C4 Container — pedidos implementado
+
+<p className="dio-kicker">Estado implementado · ADR-0003, ADR-0019 e ADR-0020 executados</p>
+
+## Em 30 segundos
+
+Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência em uma projeção local alimentada por `dio.catalogo.produto.v1`, envia o Comando de autorização a pagamentos e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. A criação devolve `202` com `Location`, e o cliente acompanha o desfecho por SSE: `Criado`, `Validado` e `Concluído` ou `Cancelado`, sem polling. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do Produto; pedidos guarda só uma cópia local para validar a referência e conhece um `token` opaco definido fora dele. A decisão é síncrona sobre um dado propagado de forma assíncrona, sem ordenação ou entrega garantidas. Pagamentos publica seus próprios fatos em `dio.pagamentos.v1`, sem consumir `pedido-criado`, em [Pagamentos](/arquitetura-inicial/pagamentos). A [Jornada simulada](/arquitetura-inicial/jornada-simulada) liga Produto, Pedido e Pagamento em uma sequência verificável.
+
+[Voltar à abertura](/)
+
+## O que está em execução
+
+### C4 Container — pedidos implementado
+
+```mermaid
+---
+title: C4 Container — pedidos implementado
+---
+flowchart LR
+  cliente["Cliente HTTP · curl"]
+  verificador["Verificação one-shot · REST"]
+  pedidos["pedidos · Java 21 · Spring Boot"]
+  mysql[("MySQL · Liquibase")]
+  catalogo["catálogo · REST · produtos"]
+  produtosKafka["Kafka · dio.catalogo.produto.v1"]
+  projecao["pedidos-projecao · profile projecao"]
+  pagamentos["pagamentos · gRPC de autorização"]
+  kafka["Kafka · dio.pedidos.v1"]
+  eventos["Verificação one-shot · eventos"]
+
+  cliente -->|"REST · POST /pedidos e SSE"| pedidos
+  verificador -->|"REST · consulta, validação e SSE"| pedidos
+  pedidos -->|"JDBC"| mysql
+  catalogo -. "CloudEvents 1.0 · fatos de produto" .-> produtosKafka
+  produtosKafka -. "consumo do consumidor dedicado" .-> projecao
+  projecao -->|"JDBC · projeção local"| mysql
+  pedidos -->|"leitura síncrona da projeção"| mysql
+  pedidos -->|"AutorizarPagamento · prazo de 3s"| pagamentos
+  pedidos -. "CloudEvents 1.0 · JSON" .-> kafka
+  kafka -. "consumo one-shot" .-> eventos
+```
+
+Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada indica evento no Kafka. Os verificadores são serviços one-shot do Compose: não ficam rodando e não fazem parte de uma topologia alvo.
+
+<details className="fundamento">
+<summary>O que mudou entre a decisão e a execução?</summary>
+
+O ADR-0003 escolheu Java 21 com Spring Boot, MySQL, REST, Kafka em JSON e DDD tático; o [ADR-0019](/adr/0019) acrescentou o comando de autorização e o SSE; o [ADR-0020](/adr/0020) substituiu a validação gRPC por uma projeção local de Produto. A execução transformou cada escolha em algo que pode ser chamado: `POST /pedidos` devolve `202` com `id`, `produtoId`, `estado: Criado` e header `Location`; `GET /pedidos/{id}` devolve o estado atual ou `404`; `POST /pedidos/{id}/validacao` consulta a projeção e, quando aceita, autoriza a cobrança, devolvendo `Concluído`, `Cancelado` ou `503` sem alterar o estado quando o provedor de pagamento está indisponível. `GET /pedidos/{id}/eventos` transmite o estado atual e cada transição até o desfecho.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que os estados aparecem em português na borda?</summary>
+
+O glossário fixou `Criado`, `Validado`, `Concluído` e `Cancelado` como termos de pedidos, e o ADR-0010 levou esses nomes para a resposta JSON. No código a enumeração usa `CREATED`, `VALIDATED`, `COMPLETED` e `CANCELLED`, com conversão explícita na camada HTTP. O [ADR-0019](/adr/0019) deu uma rota real ao desfecho: **a aprovação leva `Validado → Concluído` e a falha leva `Validado → Cancelado`**. Indisponibilidade do provedor não inventa aprovação e mantém o Pedido em `Validado`. O cliente vê essas transições no SSE, que traz apenas `pedidoId`, `estado` e `pagamentoId` no evento terminal.
+
+</details>
+
+<details className="fundamento">
+<summary>Como pedidos conhece o Produto sem depender do catálogo?</summary>
+
+O [ADR-0020](/adr/0020) removeu o contrato `catalogo.validacao.v1` e o cliente gRPC de pedidos. O catálogo publica `produto-criado` e `produto-atualizado` em `dio.catalogo.produto.v1`; uma instância dedicada, `pedidos-projecao`, consome o tópico, traduz o CloudEvents em um `FatoProdutoProjetado` e mescla os campos presentes em `produto_projetado`. O mapper escolhe a ação pelo campo `data.fato`, não pelo sufixo do `type`. A porta `ReferenciaValidator` continua no domínio e devolve `ACCEPTED`, `REJECTED`, `MISSING_REFERENCE` ou `DEPENDENCY_UNAVAILABLE`, mas o adaptador agora lê a projeção local. Evento repetido ou mais antigo não reverte a projeção; não há ordenação, entrega exatamente uma vez, dead-letter ou outbox. A validação é síncrona sobre um dado propagado de forma assíncrona, sem chamada ao dono do Produto.
+
+</details>
+
+<details className="fundamento">
+<summary>O que pedidos sabe sobre pagamento?</summary>
+
+Muito pouco, por decisão: uma porta no domínio recebe `pedidoId`, `valor`, `moeda` e um `token` opaco, e o adaptador gRPC em `infra` aplica prazo de 3 segundos e traduz apenas `UNAVAILABLE` e `DEADLINE_EXCEEDED` para indisponibilidade. Nenhum PAN, CVV ou valor de cartão entra no contrato, no evento ou no SSE; o `token` é definido pelo laboratório fora de pedidos. A borda não expõe `motivo` do provedor. A validação da referência passou a usar a projeção local decidida no [ADR-0020](/adr/0020); pagamentos segue sem consumir eventos de produto.
+
+</details>
+
+<details className="fundamento">
+<summary>Por que o esquema não nasce do Spring?</summary>
+
+O ADR-0011 decidiu que o esquema é definido por Liquibase, não por `hibernate.ddl-auto`. O MySQL roda com uma migração aplicada como one-shot antes do serviço; a verificação repete a migração para provar que não há efeitos colaterais. O estado do pedido é persistido como rótulo do vocabulário do domínio, `Criado`/`Validado`/`Concluído`/`Cancelado`, e o mapeamento para a enumeração do código fica no adaptador de persistência.
+
+</details>
+
+## Como observar no laboratório
+
+```bash
+docker compose --profile mensageria up --build -d
+docker compose --profile mensageria wait verificacao-pedidos
+docker compose --profile mensageria wait verificacao-eventos-pedidos
+curl -X POST http://localhost:8083/pedidos \
+  -H 'content-type: application/json' \
+  -d '{"produtoId":"prod-01","valor":120.50,"moeda":"BRL"}'
+```
+
+O caminho básico, sem profile, usa publicador no-op e não depende do Kafka. O profile `mensageria` adiciona broker, o publicador real, a instância com broker inalcançável e os verificadores one-shot. As portas são configuráveis por variável de ambiente para evitar conflito com o catálogo na 3000.
+
+## O que ainda não existe
+
+- **Não há consumidor de `pagamento-aprovado` ou `pagamento-falhado` em pedidos.** O desfecho do Pedido vem da resposta do comando de autorização, não de um evento. Os fatos de pagamento existem em `dio.pagamentos.v1` para extensibilidade e auditoria, como registrado no [ADR-0019](/adr/0019).
+- **Não há autenticação, borda de rede, Kubernetes, observabilidade com OpenTelemetry nem agente de IA em execução.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa. O contrato gRPC do catálogo continua publicado, mas pedidos já não depende dele para validar o Produto.
+
+## Origem das decisões
+
+A escolha técnica está no [ADR-0003](/adr/0003), nascido da [especificação de produto de pedidos](/especificacoes/pedidos). Os detalhes executados estão nos [ADRs 0009](/adr/0009), [0010](/adr/0010), [0011](/adr/0011), [0012](/adr/0012), [0013](/adr/0013), [0014](/adr/0014), [0019](/adr/0019) e [0020](/adr/0020). Os significados de Pedido, Ciclo de vida do pedido e Evento vêm do [glossário](/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
+
+## Aprofundamento
+
+- [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope usado nos eventos.
+- [Server-Sent Events](https://developer.mozilla.org/pt-BR/docs/Web/API/Server-sent_events/Using_server-sent_events) — mecanismo usado para acompanhar o desfecho do pedido.
+- [gRPC](https://grpc.io/docs/what-is-grpc/introduction/) — chamada unária usada para autorizar pagamento.
+- [Liquibase](https://docs.liquibase.com/) — migração de esquema usada pelo serviço.
+- [Spring Boot](https://docs.spring.io/spring-boot/index.html) — framework da borda e da composição do serviço.
+- [Martin Fowler](https://martinfowler.com/) — artigos sobre DDD e decisões de arquitetura.
+- [DIO](https://www.dio.me/) — onde a série acontece.

@@ -37,6 +37,8 @@ jobs:
           cache-dependency-path: services/pagamentos/requirements-dev.txt
       - name: Instalar dependências
         run: python3.14 -m pip install -r services/pagamentos/requirements-dev.txt
+      - name: Verificar imagens Python
+        run: node services/pagamentos/verify-layout.mjs
       - name: Testar provedor simulado
         run: npm run test:provedor
       - name: Testar pagamentos

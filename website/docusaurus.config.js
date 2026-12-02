@@ -1,3 +1,4 @@
+const path = require('node:path');
 const { themes: prismThemes } = require('prism-react-renderer');
 
 /** @type {import('@docusaurus/types').Config} */
@@ -27,10 +28,19 @@ const config = {
     [
       '@docusaurus/plugin-content-docs',
       {
+        id: 'adr',
+        path: '../docs/adr',
+        routeBasePath: 'adr',
+        sidebarPath: require.resolve('./sidebars-referencia.js'),
+      },
+    ],
+    [
+      '@docusaurus/plugin-content-docs',
+      {
         id: 'product-specs',
         path: '../docs/product',
         routeBasePath: 'especificacoes',
-        sidebarPath: false,
+        sidebarPath: require.resolve('./sidebars-referencia.js'),
       },
     ],
     [
@@ -40,9 +50,10 @@ const config = {
         path: '../docs/glossary',
         routeBasePath: 'glossario',
         include: ['GLOSSARY.md'],
-        sidebarPath: false,
+        sidebarPath: require.resolve('./sidebars-referencia.js'),
       },
     ],
+    path.resolve(__dirname, 'plugins/legacy-redirects.js'),
   ],
 
   themes: ['@docusaurus/theme-mermaid'],
@@ -59,11 +70,14 @@ const config = {
       '@docusaurus/preset-classic',
       {
         docs: {
-          path: '../docs/adr',
-          routeBasePath: 'adr',
-          sidebarPath: false,
+          path: 'docs/curso',
+          routeBasePath: '/',
+          sidebarPath: require.resolve('./sidebars.js'),
         },
         blog: false,
+        pages: {
+          path: 'src/pages',
+        },
         theme: {
           customCss: './src/css/custom.css',
         },
@@ -73,14 +87,18 @@ const config = {
 
   themeConfig: {
     colorMode: {
-      defaultMode: 'dark',
+      defaultMode: 'light',
       respectPrefersColorScheme: false,
     },
+    docs: {
+      sidebar: {
+        hideable: true,
+        autoCollapseCategories: false,
+      },
+    },
     navbar: {
-      items: [
-        { to: '/', label: 'Abertura', position: 'left' },
-        { to: '/slides', label: 'Slides', position: 'left' },
-      ],
+      title: 'DIO Reference Architecture',
+      items: [{ to: '/slides', label: 'Slides', position: 'left' }],
     },
     footer: {
       style: 'dark',
@@ -89,6 +107,7 @@ const config = {
     prism: {
       theme: prismThemes.github,
       darkTheme: prismThemes.vsDark,
+      additionalLanguages: ['java', 'python', 'bash', 'yaml', 'json', 'protobuf', 'sql'],
     },
   },
 };

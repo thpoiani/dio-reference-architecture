@@ -1,0 +1,29 @@
+---
+title: Estado atual
+description: Como a rede do laboratório se comporta antes da segmentação.
+slug: /networking/estado-atual
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# Estado atual
+
+<p className="dio-kicker">Rede plana · portas publicadas · fronteira ainda implícita</p>
+
+## Em 30 segundos
+
+Antes desta etapa, o Compose subia os serviços para o laboratório funcionar, não para modelar zonas de confiança. A segmentação isolou redes e removeu publicação de portas de workloads/bancos; o ADR-0022 adiciona a borda de entrada como único ponto com portas publicadas.
+
+## O que existe hoje
+
+| Observação | Situação atual | Risco |
+| --- | --- | --- |
+| Entradas | Catálogo, pedidos e pagamentos expõem portas próprias. | Superfície maior que o necessário. |
+| Borda | Não há proxy/gateway único. | Não existe ponto de enforcement central. |
+| Bancos | Neo4j, MySQL e Postgres vivem no Compose sem segmentação de rede por dono. | Alcance lateral maior em caso de compromisso. |
+| Pagamentos | Serviço já tem fronteira lógica PCI. | A fronteira lógica ainda não virou fronteira de rede. |
+| Kafka | Broker compartilhado por contextos. | Precisa de regra clara para não virar atalho entre domínios. |
+
+## O que muda com o ADR-0021
+
+O [ADR-0021](/adr/0021) aceita 3 zonas e 6 redes (5 internas + pública de borda), remove portas publicadas de workloads/bancos e trata egress por princípio. A entrada externa/borda é definida pelo [ADR-0022](/adr/0022).

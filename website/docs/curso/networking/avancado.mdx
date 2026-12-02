@@ -1,0 +1,53 @@
+---
+title: Avançado
+description: "Referências e próximos degraus: edge, auth, SIEM, egress, identidade e K8s."
+slug: /networking/avancado
+sidebar_position: 8
+hide_table_of_contents: true
+---
+
+# Avançado
+
+<p className="dio-kicker">Próximos passos · referências · hardening</p>
+
+## Em 30 segundos
+
+ADR-0021 fecha segmentação; ADR-0022 fecha a borda inicial. Os próximos degraus endurecem identidade, saída, observabilidade e política fina, sem expor a CDE.
+
+## Próximos degraus
+
+| Tema | Pergunta | Próxima decisão |
+| --- | --- | --- |
+| Auth | Como autenticar consumidores? | OIDC/JWT/Keycloak/Authentik, mTLS, API keys. |
+| WAF tuning | Quando bloquear? | CRS em detecção -> bloqueio com exceções versionadas. |
+| SIEM | Como correlacionar eventos? | Encaminhar logs de borda/WAF/auth para SIEM. |
+| Egress | Como permitir saída sem exfiltração? | Gateway/proxy, DNS, allowlist, logs. |
+| Identidade interna | Como serviço prova quem é? | mTLS, SPIFFE/SPIRE, mesh. |
+| Policy L7/K8s | Como impedir porta errada na rede certa? | NetworkPolicy, Cilium, service mesh. |
+
+## CNCF Landscape (mapa mental)
+
+| Categoria | Exemplos | Relação com o curso |
+| --- | --- | --- |
+| Cloud Native Network | Cilium, Calico | Segmentação/política em K8s. |
+| Service Proxy | Envoy, HAProxy, NGINX, Traefik | Data plane/proxy/LB. |
+| API Gateway | Kong, Emissary-ingress, Tyk | Políticas de API na borda. |
+| Service Mesh | Istio, Linkerd, Cilium Mesh | Identidade mTLS/policy L7 entre serviços. |
+| Security & Compliance | cert-manager, OPA, Falco | Certificados, policy, detecção runtime. |
+
+## Referências selecionadas
+
+- [ModSecurity/libmodsecurity](https://github.com/owasp-modsecurity/ModSecurity)
+- [Coraza](https://coraza.io/docs/tutorials/introduction/)
+- [coraza-caddy](https://github.com/corazawaf/coraza-caddy)
+- [OWASP CRS](https://coreruleset.org/)
+- [Traefik](https://doc.traefik.io/traefik/)
+- [Kong Gateway](https://developer.konghq.com/gateway/)
+- [Caddy Automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+- [Let's Encrypt](https://letsencrypt.org/how-it-works/)
+- [AWS Security Best Practices - API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/security-best-practices.html)
+- [AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html)
+- [CNCF Cloud Native Landscape Guide](https://landscape.cncf.io/guide)
+- [Cilium](https://cilium.io/)
+- [Kubernetes Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
+- [NIST SP 800-207](https://csrc.nist.gov/pubs/sp/800/207/final)

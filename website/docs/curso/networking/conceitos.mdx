@@ -1,0 +1,41 @@
+---
+title: Conceitos
+description: Zona, segmento, CDE, blast radius, break-glass, egress e defesa em profundidade.
+slug: /networking/conceitos
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# Conceitos
+
+<p className="dio-kicker">Vocabulário de rede · segurança · tradeoff</p>
+
+## Em 30 segundos
+
+Antes de olhar o Compose, vale alinhar os termos. Segmentação de rede não é “criar redes porque sim”; é decidir **quem pode falar com quem**, **por qual caminho**, **com qual evidência** e **com qual raio de impacto** quando algo dá errado.
+
+## Termos-chave
+
+| Termo | Significado neste projeto |
+| --- | --- |
+| Zona de confiança | Nível de exposição/confiança: `PUBLIC`, `PRIVATE`, `ISOLATED`. |
+| Segmento | Rede concreta que implementa parte de uma zona. No Compose: 6 segmentos (`publica`, `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`). |
+| Blast radius | Quanto do sistema é afetado após um compromisso. |
+| Menor privilégio | Permitir só o fluxo necessário, não o conveniente. |
+| Defesa em profundidade | Mais de um controle: rede, identidade, segredo, auditoria, observabilidade. |
+| CDE | Cardholder Data Environment: sistemas que processam/armazenam/transmitem dados de cartão ou podem impactá-los. Aqui é didática e limitada a pagamentos+Postgres+provedor simulado+segredos. |
+| Break-glass | Acesso excepcional, mediado e auditável, para operação/diagnóstico. |
+| Egress | Saída para fora do segmento/sistema. Precisa ser controlada para reduzir exfiltração/C2. |
+
+## OWASP: por que segmentar
+
+A OWASP destaca que segmentação reduz a velocidade e o alcance do atacante. O risco prático não é abstrato:
+
+| Impacto | Exemplo |
+| --- | --- |
+| Acesso direto a banco | RCE em web server alcança DB sem barreira. |
+| Movimento lateral | Workload comprometido acessa outro serviço/banco. |
+| Exfiltração/C2 | DB ou workload comprometido fala com Internet. |
+| Bypass de controle de aplicação | Host em MIDDLEWARE acessa BACKEND de outro sistema. |
+
+Nossa decisão usa isso como critério: borda não toca dado, dado não tem dono cruzado, CDE não fica em rede comum, e egress direto é proibido por princípio. Na borda, WAF/rate limit/auth são camadas adicionais, não substitutos de validação segura no código.

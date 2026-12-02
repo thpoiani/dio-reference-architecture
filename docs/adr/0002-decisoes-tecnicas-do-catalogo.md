@@ -2,6 +2,7 @@
 title: ADR-0002 — Decisões técnicas do catálogo
 slug: /0002
 status: accepted
+hide_table_of_contents: true
 ---
 
 A [especificação de produto do catálogo](/especificacoes/catalogo) exige relacionar produtos, categorias e produtos relacionados, consultar a oferta, validar pedidos e anunciar mudanças. As decisões abaixo respondem a cada uma dessas exigências.

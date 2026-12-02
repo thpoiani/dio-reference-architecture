@@ -2,6 +2,7 @@
 title: ADR-0009 — Camadas, casos de uso e Java 21 em pedidos
 slug: /0009
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0003](/adr/0003) escolheu Java 21 com Spring Boot e DDD tático para pedidos, mas não separou caso de uso de adaptação HTTP e não registrou por que essa versão é mantida. Decidimos que `api` conterá casos de uso e DTOs imutáveis de entrada e saída, o domínio será puro, e Spring ficará na camada de adaptação. Java 21 é o estado atual do componente, tratado como um serviço existente cuja modernização futura deve ser decidida com evidência.

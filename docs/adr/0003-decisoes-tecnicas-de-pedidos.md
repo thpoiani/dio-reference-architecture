@@ -2,6 +2,7 @@
 title: ADR-0003 — Decisões técnicas de pedidos
 slug: /0003
 status: accepted
+hide_table_of_contents: true
 ---
 
 A [especificação de produto de pedidos](/especificacoes/pedidos) exige ciclo de vida com estados nomeados, criação e consulta, validação síncrona no catálogo e anúncio do pedido criado. As decisões abaixo respondem a cada uma dessas exigências.

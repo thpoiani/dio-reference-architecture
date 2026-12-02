@@ -2,6 +2,7 @@
 title: ADR-0008 — Estratégia de testes do catálogo
 slug: /0008
 status: accepted
+hide_table_of_contents: true
 ---
 
 O spec de implementação definiu o limite externo do Compose como seam principal de aceite. Decidimos complementar esse seam com testes unitários escritos em TDD nos casos de uso e no adaptador HTTP, usando o test runner nativo do Node.js.

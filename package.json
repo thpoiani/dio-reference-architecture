@@ -8,12 +8,17 @@
   "scripts": {
     "verify:layout": "node services/catalogo/verify-layout.mjs",
     "verify:pedidos-layout": "node services/pedidos/verify-layout.mjs",
+    "verify:pagamentos-layout": "node services/pagamentos/verify-layout.mjs",
     "verify:simulador": "node platform/simulador/verify-layout.mjs && npm --prefix platform/simulador test",
+    "verify:rede": "node scripts/verify-rede.mjs",
+    "verify:borda": "node scripts/verify-borda.mjs",
+    "verify:borda:rate": "node scripts/verify-borda.mjs --rate-limit",
+    "verify:rede:runtime": "node scripts/verify-rede-runtime.mjs",
     "test:provedor": "npm --prefix platform/provedor-stub test",
     "test:catalogo": "npm --prefix services/catalogo test",
     "test:pedidos": "mvn -B -f services/pedidos/pom.xml test",
-    "test:pagamentos": "python3.14 -m pytest -q services/pagamentos/tests",
+    "test:pagamentos": "if [ -x services/pagamentos/.venv/bin/python ]; then services/pagamentos/.venv/bin/python -m pytest -q services/pagamentos/tests; else python3.14 -m pytest -q services/pagamentos/tests; fi",
     "test:site": "npm --prefix website test",
-    "test": "npm run verify:layout && npm run verify:pedidos-layout && npm run verify:simulador && npm run test:provedor && npm run test:catalogo && npm run test:pedidos && npm run test:pagamentos && npm run test:site"
+    "test": "npm run verify:rede && npm run verify:layout && npm run verify:pedidos-layout && npm run verify:pagamentos-layout && npm run verify:simulador && npm run test:provedor && npm run test:catalogo && npm run test:pedidos && npm run test:pagamentos && npm run test:site"
   }
 }

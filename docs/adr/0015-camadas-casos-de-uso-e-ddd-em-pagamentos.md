@@ -2,6 +2,7 @@
 title: ADR-0015 — Camadas, casos de uso e DDD tático em pagamentos
 slug: /0015
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0004](/adr/0004) escolheu Python com FastAPI, webhook simulado, eventos de pagamento e DDD tático, mas não separou caso de uso de adaptação HTTP nem definiu o que entra no domínio. Decidimos que `api` conterá casos de uso e DTOs imutáveis, `domain` conterá o agregado `Pagamento` e as portas, e FastAPI, PostgreSQL e Kafka ficarão em `infra`, com composição explícita no ponto de entrada.

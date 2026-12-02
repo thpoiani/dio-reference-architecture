@@ -2,6 +2,7 @@
 title: ADR-0011 — Persistência MySQL e migração de pedidos
 slug: /0011
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0003](/adr/0003) escolheu MySQL para pedidos porque o ciclo de vida pede consultas confiáveis sobre o próprio estado. Decidimos como o esquema chega ao laboratório e como o domínio acessa o banco, sem criar seed de dados iniciais.

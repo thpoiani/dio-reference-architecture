@@ -20,6 +20,7 @@ const proibidos = [
   'proto/validacao.proto',
   'pedidos-indisponivel',
   'PEDIDOS_INDISPONIVEL_URL',
+  'eclipse-temurin:21-jre-alpine',
 ];
 
 function arquivos(diretorio) {
@@ -77,7 +78,32 @@ check(
 );
 check(aplicacao.includes('group-id:'), 'o consumidor da projeção não tem group-id');
 
+const dockerfile = readFileSync(path.join(diretorioPedidos, 'Dockerfile'), 'utf8');
+check(
+  dockerfile.includes('FROM gcr.io/distroless/java21-debian13:nonroot'),
+  'o runtime de pedidos deve ser distroless Java 21 (ADR-0007)',
+);
+check(dockerfile.includes('ENTRYPOINT []'), 'o entrypoint do distroless precisa ser zerado');
+check(
+  existsSync(
+    path.join(
+      diretorioPedidos,
+      'src/main/java/io/dio/pedidos/infra/healthcheck/Healthcheck.java',
+    ),
+  ),
+  'o healthcheck Java sem shell não existe',
+);
+
 const compose = readFileSync(path.join(diretorioPedidos, 'compose.yaml'), 'utf8');
+const xPedidos = compose.match(/^x-pedidos: &pedidos\n([\s\S]*?)(?=^services:)/m)?.[1] ?? '';
+check(
+  xPedidos.includes('io.dio.pedidos.infra.healthcheck.Healthcheck'),
+  'o healthcheck do Compose deve executar a classe Java',
+);
+check(
+  !xPedidos.includes('CMD-SHELL'),
+  'o healthcheck de pedidos não pode depender de shell no runtime distroless',
+);
 const instanciaProjecao =
   compose.match(/^  pedidos-projecao:\n([\s\S]*?)(?=^  [\w-]+:\n|^volumes:)/m)?.[1] ?? '';
 check(instanciaProjecao.length > 0, 'a instância de projeção não existe no Compose');

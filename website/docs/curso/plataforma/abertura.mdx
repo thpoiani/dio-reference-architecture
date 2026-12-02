@@ -1,6 +1,9 @@
 ---
 title: Abertura
 description: Plataforma de referência para estudar arquitetura evolutiva, system design, observabilidade e SRE na prática.
+slug: /
+sidebar_position: 1
+hide_table_of_contents: true
 ---
 
 # Arquitetura Evolutiva e System Design na Prática: Como projetar, proteger e observar uma plataforma SaaS com arquitetura agnóstica e Inteligência Artificial
@@ -11,7 +14,7 @@ description: Plataforma de referência para estudar arquitetura evolutiva, syste
 
 A gente vai construir uma plataforma SaaS de referência em público, uma decisão de arquitetura por vez. O foco é Arquitetura Evolutiva, System Design, Arquitetura de Referência, Observabilidade e SRE. Em vez de receber o diagrama final pronto, você acompanha o caminho até ele — e cada virada fica registrada para você voltar depois.
 
-**O que existe nesta tag:** a estrutura do repositório, este site e os laboratórios de catálogo, pedidos e pagamentos em execução. O catálogo responde consulta REST, validação gRPC unária e eventos de produto no Kafka; pedidos cria pedidos com `202` e `Location`, valida a referência no catálogo, autoriza a cobrança por gRPC, publica `pedido-criado` e entrega o desfecho por SSE; pagamentos chama o provedor simulado, publica `pagamento-aprovado` e `pagamento-falhado` em `dio.pagamentos.v1` e mantém o Postgres preparado para CDC sem executá-lo. Veja [C4 Container — catálogo implementado](/catalogo-implementado), [C4 Container — pedidos implementado](/pedidos-implementados) e [C4 Container — pagamentos implementado](/pagamentos-implementados) para ligar as decisões registradas ao comportamento que já pode ser observado. O [ADR-0019](/adr/0019) substituiu o webhook pelo comando de autorização e estabeleceu a fronteira PCI: nenhum PAN ou CVV entra em proto, evento, log ou SSE, e **o laboratório não é certificado PCI nem emite certificados**. A [C4 Container — jornada simulada](/jornada-simulada) mostra os três em sequência, sem mudar fronteiras.
+**O que existe nesta tag:** a estrutura do repositório, este site e os laboratórios de catálogo, pedidos e pagamentos em execução. O catálogo responde consulta REST, validação gRPC unária e eventos de produto no Kafka; pedidos cria pedidos com `202` e `Location`, valida a referência no catálogo, autoriza a cobrança por gRPC, publica `pedido-criado` e entrega o desfecho por SSE; pagamentos chama o provedor simulado, publica `pagamento-aprovado` e `pagamento-falhado` em `dio.pagamentos.v1` e mantém o Postgres preparado para CDC sem executá-lo. Veja [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos) e [Pagamentos](/arquitetura-inicial/pagamentos) para ligar as decisões registradas ao comportamento que já pode ser observado. O [ADR-0019](/adr/0019) substituiu o webhook pelo comando de autorização e estabeleceu a fronteira PCI: nenhum PAN ou CVV entra em proto, evento, log ou SSE, e **o laboratório não é certificado PCI nem emite certificados**. A [Jornada simulada](/arquitetura-inicial/jornada-simulada) mostra os três em sequência, sem mudar fronteiras.
 
 ## Por que uma plataforma de referência
 
@@ -41,7 +44,7 @@ Datas previstas no artefato de referência, ainda a confirmar:
 
 ## Para onde a plataforma vai
 
-O diagrama abaixo é a **topologia alvo** extraída do artefato "Anatomia de uma Plataforma Enterprise". Ele mostra o destino da série, não o estado desta tag: borda de rede e observabilidade ainda não estão implementados, o provedor de pagamento é simulado e o Kafka do desenho ainda não carrega mudanças de banco vindas de CDC. Catálogo, pedidos e pagamentos são os componentes ali representados que já podem ser observados, em [C4 Container — catálogo implementado](/catalogo-implementado), [C4 Container — pedidos implementado](/pedidos-implementados) e [C4 Container — pagamentos implementado](/pagamentos-implementados).
+O diagrama abaixo é a **topologia alvo** extraída do artefato "Anatomia de uma Plataforma Enterprise". Ele mostra o destino da série, não o estado desta tag: borda de rede e observabilidade ainda não estão implementados, o provedor de pagamento é simulado e o Kafka do desenho ainda não carrega mudanças de banco vindas de CDC. Catálogo, pedidos e pagamentos são os componentes ali representados que já podem ser observados, em [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos) e [Pagamentos](/arquitetura-inicial/pagamentos).
 
 ### C4 Context — topologia alvo da plataforma
 
@@ -95,7 +98,7 @@ Linha contínua indica chamada síncrona. Linha tracejada indica evento no Kafka
 
 São fatias da rede com regras diferentes de acesso. Em `PUBLIC` fica o que recebe tráfego de fora; em `PRIVATE`, os componentes que não devem ser expostos diretamente; em `ISOLATED`, o que não tem rota externa — caso dos pagamentos, tratado como se estivesse sob PCI DSS.
 
-Essas zonas aparecem na topologia alvo. A configuração delas vem na Live 1.
+Essas zonas aparecem na topologia alvo. A configuração delas começa na [Live 1 — Networking](/networking/visao-geral) e é registrada no [ADR-0021](/adr/0021).
 
 </details>
 

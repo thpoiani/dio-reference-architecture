@@ -1,6 +1,7 @@
 ---
 title: Glossário da linguagem ubíqua
 slug: /
+hide_table_of_contents: true
 ---
 
 # Glossário da linguagem ubíqua

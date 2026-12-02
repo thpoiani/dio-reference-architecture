@@ -18,6 +18,10 @@ const workflow = await verifier.read(
 );
 const workflows = {
   site: workflow,
+  rede: await verifier.read(
+    path.join(root, '.github', 'workflows', 'rede.yml'),
+    root,
+  ),
   catalogo: await verifier.read(
     path.join(root, '.github', 'workflows', 'catalogo.yml'),
     root,
@@ -44,6 +48,7 @@ const expectations = [
   ['workflow dispara em mudanças da documentação do site', 'docs/product/**'],
   ['workflow dispara em mudanças da documentação do site', 'docs/glossary/**'],
   ['workflow dispara em mudanças da documentação do site', 'GLOSSARY.md'],
+  ['workflow dispara em mudanças do conteúdo do curso', '.scratch/plataforma/**'],
   ['workflow usa o mesmo comando local', 'npm ci'],
   ['workflow usa o mesmo comando local', 'npm run build'],
   ['workflow usa o mesmo comando local', 'npm test'],
@@ -57,6 +62,10 @@ for (const [label, needle] of expectations) {
   verifier.expect(workflow, label, needle);
 }
 
+const rede = workflows.rede;
+verifier.expect(rede, 'workflow de rede dispara em mudanças de Compose', 'compose.yaml');
+verifier.expect(rede, 'workflow de rede usa o comando local', 'npm run verify:rede');
+
 for (const script of ['start', 'serve']) {
   verifier.check(
     sitePackage.scripts[script]?.includes('--port 3001'),
@@ -69,6 +78,7 @@ for (const caminho of [
   'docs/product/**',
   'docs/glossary/**',
   'GLOSSARY.md',
+  '.scratch/plataforma/**',
 ]) {
   const ocorrencias = workflow.split(caminho).length - 1;
   verifier.check(

@@ -2,6 +2,7 @@
 title: ADR-0020 — Projeção de Produtos em pedidos e validação local
 slug: /0020
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0019](/adr/0019) manteve a validação gRPC unária `pedidos → catálogo` e adiou para um ADR próprio a projeção de Produtos em pedidos. Este ADR aceita essa mudança: pedidos passa a decidir a validação do Produto a partir de uma cópia local, alimentada pelos fatos do catálogo no Kafka. O objetivo didático é mostrar uma leitura local síncrona sobre estado propagado de forma assíncrona — e pagar explicitamente o preço da consistência eventual, em vez de esconder a dependência atrás de uma chamada remota.

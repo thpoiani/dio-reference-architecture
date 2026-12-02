@@ -1,6 +1,9 @@
 ---
 title: Jornada simulada
 description: Um simulador one-shot cria Produto, aguarda a projeção, cria Pedido, abre SSE, pede autorização e correlaciona os três fatos no Kafka sem transformar o laboratório em promessa de conformidade PCI.
+slug: /arquitetura-inicial/jornada-simulada
+sidebar_position: 5
+hide_table_of_contents: true
 ---
 
 # C4 Container — jornada simulada
@@ -9,7 +12,7 @@ description: Um simulador one-shot cria Produto, aguarda a projeção, cria Pedi
 
 ## Em 30 segundos
 
-O simulador dirige a jornada pelas bordas públicas: cria um Produto no catálogo, aguarda o fato no tópico e a propagação para a projeção de pedidos, cria um Pedido (`202` com `Location`), abre o stream SSE e só então pede a validação. A validação lê a projeção local; em seguida pedidos envia um Comando de autorização a pagamentos, que chama o provedor simulado, registra o Pagamento e publica o fato. O cliente vê o Pedido passar de `Criado` para `Validado` e terminar em `Concluído` (ou `Cancelado` quando o token começa com `recusar-`), sem polling. Os três tópicos do Kafka continuam sendo lidos para correlacionar `produto-criado`, `pedido-criado` e `pagamento-aprovado`. Nenhum dado de cartão aparece no comando, no evento, no log ou no SSE: o laboratório demonstra a fronteira PCI, não conformidade certificada. Compare com [C4 Container — catálogo implementado](/catalogo-implementado), [C4 Container — pedidos implementado](/pedidos-implementados) e [C4 Container — pagamentos implementado](/pagamentos-implementados).
+O simulador dirige a jornada pelas bordas públicas: cria um Produto no catálogo, aguarda o fato no tópico e a propagação para a projeção de pedidos, cria um Pedido (`202` com `Location`), abre o stream SSE e só então pede a validação. A validação lê a projeção local; em seguida pedidos envia um Comando de autorização a pagamentos, que chama o provedor simulado, registra o Pagamento e publica o fato. O cliente vê o Pedido passar de `Criado` para `Validado` e terminar em `Concluído` (ou `Cancelado` quando o token começa com `recusar-`), sem polling. Os três tópicos do Kafka continuam sendo lidos para correlacionar `produto-criado`, `pedido-criado` e `pagamento-aprovado`. Nenhum dado de cartão aparece no comando, no evento, no log ou no SSE: o laboratório demonstra a fronteira PCI, não conformidade certificada. Compare com [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos) e [Pagamentos](/arquitetura-inicial/pagamentos).
 
 [Voltar à abertura](/)
 
@@ -81,42 +84,30 @@ Não. Ele é infraestrutura de verificação, fora dos três contextos delimitad
 
 </details>
 
-<details className="fundamento">
-<summary>Por que a repetição não depende de volumes limpos?</summary>
-
-Cada execução gera um novo `produtoId` e novos grupos de consumo no Kafka; Pedido e Pagamento recebem identificadores dos próprios serviços. A idempotência por `pedidoId` é exercitada pelo verificador de pedidos ao repetir a validação do mesmo Pedido, sem segunda cobrança. Assim, duas jornadas seguidas produzem fatos distintos sem apagar Neo4j, MySQL ou Postgres.
-
-</details>
-
 ## Como observar no laboratório
 
 ```bash
-docker compose --profile simulacao up --build -d
-docker compose --profile simulacao wait simulador
-docker compose --profile simulacao logs simulador
+docker compose --profile simulacao up --build -d --wait
+docker compose --profile simulacao run --rm --build simulador
 ```
 
 O profile `simulacao` sobe o simulador e, por dependência, o catálogo, a instância de pedidos que publica no Kafka, a instância de pagamentos que publica no Kafka, o `provedor-stub` e o broker. O verificador de pagamentos usa o mesmo provedor simulado: um `token` com prefixo `recusar-` produz `pagamento-falhado` e o Pedido termina em `Cancelado`. Para ver os demais caminhos, use os profiles `verificacao` e `mensageria` com os verificadores one-shot. A saída da jornada traz os identificadores e a confirmação dos três fatos correlacionados.
 
 ## O que ainda não existe
 
-- **A projeção não tem garantia de entrega ou ordenação.** O backfill one-shot cobre os produtos do seed; eventos repetidos ou antigos não revertem a projeção, e não há fallback gRPC nem dead-letter.
-- **Pagamentos não consome `pedido-criado`, e pedidos não consome fatos de pagamento.** O comando é o gatilho da cobrança; os eventos servem apenas para verificação e extensibilidade.
-- **Não há CDC executado.** O Postgres continua preparado, mas não há Debezium, Kafka Connect, slot de replicação ou tópico de mudanças.
-- **Não há mTLS real, certificado, PAN, CVV ou provedor de pagamento.** O `token` é fictício e o laboratório não declara conformidade com PCI DSS.
+- **Não há provedor externo real, PAN, CVV, certificado, mTLS ou conformidade PCI.** O `token` é fictício e o laboratório não declara conformidade com PCI DSS.
 - **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA prontos.** Esses temas aparecem na topologia alvo, não nesta etapa.
 - **Não há remote, tag de versão, mudança de visibilidade, GitHub Pages nem publicação de imagem.** A publicação continua sob decisão humana explícita.
 
 ## Origem das decisões
 
-A jornada aplica o papel dos componentes do [ADR-0001](/adr/0001), a projeção local do [ADR-0020](/adr/0020), os contratos de eventos dos [ADRs 0006](/adr/0006), [0013](/adr/0013) e [0018](/adr/0018) e, sobretudo, a autorização por comando e a fronteira PCI do [ADR-0019](/adr/0019), que contradiz o isolamento descrito no [ADR-0004](/adr/0004) e o webhook do [ADR-0016](/adr/0016). Os significados de Produto, Pedido, Ciclo de vida do pedido, Resultado do provedor e Comando vêm do [glossário](/glossario). A ordem das fatias está registrada em `.scratch/plataforma/08-autorizacao-de-pagamento/`.
+A jornada usa as fronteiras e contratos dos [ADRs 0001](/adr/0001), [0002](/adr/0002), [0003](/adr/0003), [0004](/adr/0004), [0006](/adr/0006), [0013](/adr/0013), [0018](/adr/0018), [0019](/adr/0019) e [0020](/adr/0020). O roteiro desta evolução está em `.scratch/plataforma/07-simulador/`, `.scratch/plataforma/08-autorizacao-de-pagamento/` e `.scratch/plataforma/09-projecao-de-produtos/`; os significados de Produto, Pedido, Pagamento, Evento e Comando vêm do [glossário](/glossario).
 
 ## Aprofundamento
 
-- [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope lido dos três tópicos.
-- [Node.js](https://nodejs.org/) — runtime do simulador one-shot e do provedor-stub.
-- [gRPC](https://grpc.io/) — chamada unária usada para autorização.
-- [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) — stream HTTP unidirecional usado para o desfecho do Pedido.
-- [PCI Security Standards Council](https://www.pcisecuritystandards.org/) — referência para o escopo que o laboratório não certifica.
-- [Domain-Driven Design](https://martinfowler.com/tags/domain%20driven%20design.html) — linguagem ubíqua e fronteiras entre contextos.
+- [CloudEvents 1.0](https://cloudevents.io/) — especificação do envelope usado nos eventos.
+- [Server-Sent Events](https://developer.mozilla.org/pt-BR/docs/Web/API/Server-sent_events/Using_server-sent_events) — mecanismo usado para observar o desfecho.
+- [gRPC](https://grpc.io/docs/what-is-grpc/introduction/) — chamada unária usada entre pedidos e pagamentos.
+- [Docker Compose](https://docs.docker.com/compose/) — orquestração local dos perfis e verificadores one-shot.
+- [Martin Fowler](https://martinfowler.com/) — artigos sobre arquitetura evolutiva e fronteiras.
 - [DIO](https://www.dio.me/) — onde a série acontece.

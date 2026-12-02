@@ -10,7 +10,7 @@ O estado atual e a ordem dos esforços ficam no [mapa da plataforma](.scratch/pl
 
 ## Estado atual
 
-Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado, uma retrospectiva final. O mapa da plataforma é a fonte única da ordem das fatias e do que já pode ser observado em cada serviço; as páginas do site descrevem o estado implementado de catálogo, pedidos e pagamentos.
+Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado, uma retrospectiva final. O mapa da plataforma é a fonte única da ordem das fatias e do que já pode ser observado em cada serviço; as páginas do site descrevem o estado implementado de catálogo, pedidos e pagamentos. A Live 1 abre a discussão de networking: o [ADR-0021](/adr/0021) registra a segmentação em 3 zonas e 5 redes internas, CDE isolada, bancos por dono, break-glass sem porta publicada e egress por princípio. A borda de entrada é definida pelo [ADR-0022](/adr/0022): Caddy + Coraza/CRS + Kong, com apenas a borda publicando portas.
 
 ## Encontros
 
@@ -33,7 +33,7 @@ npm start
 
 O site usa a porta `3001`, para não disputar a porta `3000` com o catálogo do laboratório. O mesmo vale para `npm run serve`.
 
-Use Node.js 26, a mesma versão fixada no workflow de CI e no runtime distroless das imagens.
+Use Node.js 26, Java 21 e Python 3.14, as mesmas versões fixadas nos workflows de CI e nos runtimes distroless das imagens (ADR-0007).
 
 Para verificar o build exatamente como será conferido depois:
 
@@ -57,31 +57,41 @@ Há cinco workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamento
 - `npm test` usa `python3.14`. Em máquinas com mais de uma versão de Python, coloque o ambiente de pagamentos primeiro no `PATH`: `PATH=services/pagamentos/.venv/bin:$PATH npm test`.
 - Evite `--force-recreate` na pilha inteira: em uma execução o Kafka saiu com status `137`. Use `up --build -d` sem essa opção.
 
-## Rodando o laboratório do catálogo
+## Rodando o laboratório
 
-Requer Docker Compose 2.20.3 ou superior.
+Requer Docker Compose 2.20.3+ (ou `podman compose`).
 
 ```bash
 docker compose up --build -d
+docker compose ps
 ```
 
-Para incluir a verificação e a instância usada no cenário de dependência falha, use o profile `verificacao`:
+Com ADR-0021/0022, **apenas a borda Caddy publica portas** (`8080`, `127.0.0.1:8081`). Kong fica interno; workloads, bancos, broker e provedor não publicam portas no host.
 
 ```bash
-docker compose --profile verificacao up --build -d
-docker compose --profile verificacao wait verificacao
-docker compose --profile verificacao logs verificacao
+curl -i http://localhost:8080/healthz
+curl -i http://localhost:8080/produtos
+curl -i http://localhost:8080/pedidos
 ```
 
-O Compose sobe o Neo4j com a extensão do Liquibase instalada, aplica a migração e o seed como serviços one-shot executados duas vezes e inicia o serviço de catálogo com bordas REST e gRPC. Com o profile ativo, um cliente one-shot verifica as duas bordas: o Produto semeado, o Produto relacionado, a repetição da migração e do seed sem duplicação e os quatro resultados da validação — Produto disponível, Produto ausente, Produto indisponível e dependência falha em uma instância do catálogo cujo Neo4j está inalcançável.
-
-Para consultar manualmente:
+Acesso a dados é break-glass, via `docker compose exec`, nunca porta publicada:
 
 ```bash
-curl http://localhost:3000/produtos/prod-01
+docker compose exec postgres psql -U pagamentos -d pagamentos
+docker compose exec mysql mysql -u pedidos -ppedidos-lab pedidos
+docker compose exec neo4j cypher-shell -u neo4j -p neo4j-lab
 ```
 
-A borda gRPC unária escuta na porta `50051`; o contrato está em `services/catalogo/proto/validacao.proto`. A verificação usa um cliente one-shot dentro do Compose, sem exigir ferramenta local.
+Verificação estática de rede/borda e smoke runtime (com a stack ativa):
+
+```bash
+npm run verify:rede
+npm run verify:rede:runtime  # requer stack ativa; sondas positivas/negativas de isolamento
+npm run verify:borda
+npm run verify:borda:rate  # inclui 429 + Retry-After
+```
+
+A imagem do Kong está fixada em `3.9.5`. O Caddy é buildado localmente com `coraza-caddy/v2` e OWASP CRS `4.10.0` porque `ghcr.io/corazawaf/coraza-caddy` respondeu `403 Forbidden` neste ambiente; WAF inicia em `DetectionOnly`.
 
 ## Eventos de produto no Kafka
 
@@ -117,17 +127,19 @@ docker compose --profile simulacao wait simulador
 docker compose --profile simulacao logs simulador
 ```
 
-O profile `simulacao` também habilita as instâncias de pedidos e pagamentos que publicam fatos e o broker, para que um único comando baste. As demais instâncias de verificação continuam atrás dos profiles `verificacao` e `mensageria`. Para repetir a jornada, rode o primeiro comando outra vez; novos identificadores evitam dependência de volumes limpos. A jornada está descrita em `website/src/pages/jornada-simulada/index.mdx` e o rastro SDD em `.scratch/plataforma/07-simulador/`.
+O profile `simulacao` também habilita as instâncias de pedidos e pagamentos que publicam fatos e o broker, para que um único comando baste. As demais instâncias de verificação continuam atrás dos profiles `verificacao` e `mensageria`. Para repetir a jornada, rode o primeiro comando outra vez; novos identificadores evitam dependência de volumes limpos. A jornada está descrita em `website/docs/curso/arquitetura-inicial/jornada-simulada.mdx` e o rastro SDD em `.scratch/plataforma/07-simulador/`.
 
 ## Estrutura
 
-- `website/` — site Docusaurus com a abertura, a agenda e o caminho reservado dos slides.
+- `website/` — site Docusaurus com docs, ADRs, especificações, glossário e slides.
+- `website/docs/curso/` — conteúdo narrativo do curso: plataforma, fundamentos, arquitetura inicial e networking.
 - `compose.yaml` — ponto de entrada do laboratório; inclui as composições de plataforma e de serviço.
 - `platform/` — Neo4j, migração, seed e verificação one-shot.
 - `platform/mensageria/` — Kafka, operação didática de escrita e verificação dos eventos.
 - `platform/simulador/` — simulador one-shot da jornada dos três serviços.
 - `services/catalogo/` — serviço NestJS, domínio, borda REST, validação gRPC e eventos de produto do catálogo.
 - `.scratch/plataforma/` — especificações e tickets da evolução, em ordem numérica.
+- `docs/adr/` — decisões de arquitetura.
 - `docs/agents/` — convenções de trabalho do repositório.
 
 ## Idioma

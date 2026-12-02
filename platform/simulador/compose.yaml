@@ -10,6 +10,7 @@ services:
       CATALOGO_URL: http://catalogo:3000
       PEDIDOS_URL: http://pedidos-mensageria:8080
       KAFKA_BROKER: kafka:19092
+    networks: [interna]
     depends_on:
       catalogo:
         condition: service_healthy

@@ -1,0 +1,66 @@
+---
+title: Visão geral
+description: Síntese da arquitetura inicial — componentes, decisões, comunicação e expectativas ponta a ponta.
+slug: /arquitetura-inicial/visao-geral
+sidebar_position: 1
+hide_table_of_contents: true
+---
+
+# Arquitetura inicial
+
+<p className="dio-kicker">Síntese · três componentes · decisões registradas · comportamento observável</p>
+
+## Em 30 segundos
+
+A arquitetura inicial tem três contextos delimitados: **catálogo**, **pedidos** e **pagamentos**. Cada um tem seu dono de dado, seu runtime e sua fronteira. Eles colaboram por REST, gRPC, Kafka e SSE, mas nenhum compartilha banco nem conhece o modelo interno do outro. Esta página reúne o que já existe, por que foi decidido assim e o que esperar da comunicação ponta a ponta.
+
+## Os três componentes
+
+| Componente | Linguagem / runtime | Framework | Persistência | Borda observável | Papel |
+| --- | --- | --- | --- | --- | --- |
+| Catálogo | Node.js 26 | NestJS | Neo4j + Liquibase | REST `:3000`, gRPC `:50051`, Kafka produtor | Expõe e mantém conhecimento de produtos. |
+| Pedidos | Java 21 | Spring Boot | MySQL 8.4 + Liquibase | REST `:8081`/profiles, SSE, Kafka produtor/consumidor | Coordena o ciclo de vida do pedido. |
+| Pagamentos | Python 3.14 | FastAPI + gRPC | Postgres 17 + Liquibase | gRPC `:50052`, REST consulta, Kafka produtor | Autoriza cobrança e registra resultado. |
+
+## Decisões que criaram essa forma
+
+| Decisão | O que fixou | Efeito na arquitetura |
+| --- | --- | --- |
+| [ADR-0001](/adr/0001) | Papéis e fronteiras dos três contextos. | Catálogo conhece produto; pedidos coordena intenção; pagamentos reconhece resultado. |
+| [ADR-0002](/adr/0002) | Catálogo em Node/NestJS + Neo4j; REST, gRPC, Kafka. | Produto e relacionamento viram grafo; validação síncrona e fatos assíncronos coexistem. |
+| [ADR-0003](/adr/0003) | Pedidos em Java 21/Spring + MySQL; REST e Kafka. | Ciclo de vida persistido com estados explícitos e migração controlada. |
+| [ADR-0004](/adr/0004) | Pagamentos em Python/FastAPI + Postgres; isolado. | Resultado de cobrança separado de catálogo/pedidos; preparação para CDC. |
+| [ADR-0019](/adr/0019) | Comando de autorização gRPC, provedor simulado, SSE, fronteira PCI. | Pagamento deixa de entrar por webhook; cliente acompanha desfecho sem polling. |
+| [ADR-0020](/adr/0020) | Projeção local de Produto em pedidos. | Validação deixa de chamar catálogo por gRPC; passa a ler cópia local alimentada por evento. |
+
+## Comunicação entre componentes
+
+| Origem | Destino | Forma | Contrato / tópico | Síncrono? | O que acontece se falhar |
+| --- | --- | --- | --- | --- | --- |
+| Cliente | Catálogo | REST | `GET /produtos*`, escritas didáticas | Sim | Erro HTTP; catálogo não altera estado alheio. |
+| Cliente | Pedidos | REST + SSE | `POST /pedidos`, `GET /pedidos/{id}`, `GET /pedidos/{id}/eventos`, `POST /pedidos/{id}/validacao` | Sim / stream | `202` cria pedido; falhas de validação/autorização seguem contrato explícito. |
+| Catálogo | Kafka | Evento | `dio.catalogo.produto.v1` CloudEvents JSON | Não | Fato não publicado; consumidor não vê mudança. Sem entrega exatamente uma vez. |
+| Pedidos-projeção | Kafka | Consumo | `dio.catalogo.produto.v1` | Não | Projeção fica desatualizada/ausente; validação pode devolver `MISSING_REFERENCE` ou `DEPENDENCY_UNAVAILABLE`. |
+| Pedidos | Projeção local | Leitura JDBC | `produto_projetado` no MySQL de pedidos | Sim | Falha de leitura vira `503 validacao-indisponivel`, sem mudar estado do pedido. |
+| Pedidos | Pagamentos | gRPC unário | `AutorizarPagamento`, prazo 3s | Sim | `UNAVAILABLE`/`DEADLINE_EXCEEDED` viram `503 pagamento-indisponivel`; pedido não muda. |
+| Pagamentos | Provedor-stub | HTTP interno | requisição direta simulada | Sim | Não vira aprovação; comando falha com indisponibilidade. |
+| Pagamentos | Kafka | Evento | `dio.pagamentos.v1` CloudEvents JSON | Não | Compensação remove registro antes de `503`; repetição pode republicar. |
+| Pedidos | Cliente | SSE | estados `Criado`, `Validado`, `Concluído`/`Cancelado` | Stream | Cliente reconecta e recebe estado atual; sem histórico reconstruído. |
+
+## Expectativas ponta a ponta
+
+Este é o contrato comportamental do laboratório, não um SLO de produção.
+
+- **Criação é aceita antes do desfecho.** `POST /pedidos` devolve `202` com `Location`; o pedido nasce `Criado`.
+- **Validação é síncrona sobre dado assíncrono.** A decisão lê a projeção local no MySQL de pedidos; a projeção é alimentada por eventos do catálogo. Consistência eventual é esperada.
+- **Autorização é comando dirigido.** Pedidos chama pagamentos por gRPC com `pedidoId`, valor, moeda e `token` opaco. O `token` não é PAN/CVV.
+- **Desfecho é terminal e observável.** Aprovação leva a `Concluído`; recusa leva a `Cancelado`; indisponibilidade do provedor não inventa aprovação.
+- **Eventos são fatos, não RPC.** `produto-criado`, `pedido-criado`, `pagamento-aprovado/falhado` informam; não há entrega exatamente uma vez, nem ordenação global garantida.
+- **Fronteira PCI é estreita.** Nenhum dado de cartão entra em proto, evento, log ou SSE. O laboratório não é certificado PCI.
+
+## O que observar a seguir
+
+- [Catálogo](/arquitetura-inicial/catalogo) — grafo, REST/gRPC e fatos de produto.
+- [Pedidos](/arquitetura-inicial/pedidos) — ciclo de vida, projeção, autorização e SSE.
+- [Pagamentos](/arquitetura-inicial/pagamentos) — comando gRPC, provedor simulado e fronteira PCI.
+- [Jornada simulada](/arquitetura-inicial/jornada-simulada) — a sequência ponta a ponta no laboratório.

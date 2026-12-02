@@ -43,6 +43,7 @@ services:
       - max_replication_slots=10
       - -c
       - max_wal_senders=10
+    networks: [cde]
     volumes:
       - pagamentos-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -58,6 +59,7 @@ services:
     build:
       context: ../../platform/provedor-stub
     image: dio-provedor-stub:local
+    networks: [cde]
     healthcheck:
       test:
         - CMD
@@ -74,6 +76,7 @@ services:
     environment:
       <<: *liquibase-env
     command: [update]
+    networks: [cde]
     depends_on:
       postgres:
         condition: service_healthy
@@ -83,6 +86,7 @@ services:
     environment:
       <<: *liquibase-env
     command: [update]
+    networks: [cde]
     depends_on:
       migracao-pagamentos:
         condition: service_completed_successfully
@@ -91,8 +95,7 @@ services:
     <<: *pagamentos
     environment:
       <<: *pagamentos-env
-    ports:
-      - "${PAGAMENTOS_PORT:-8090}:8000"
+    networks: [ponte-pagamentos, cde]
     depends_on:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
@@ -107,6 +110,7 @@ services:
     environment:
       <<: *pagamentos-env
       PROVEDOR_URL: http://provedor-inexistente:8080
+    networks: [ponte-pagamentos, cde]
     depends_on:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
@@ -120,6 +124,7 @@ services:
     environment:
       PAGAMENTOS_GRPC_TARGET: pagamentos:50052
       PAGAMENTOS_SEM_PROVEDOR_GRPC_TARGET: pagamentos-provedor-indisponivel:50052
+    networks: [ponte-pagamentos]
     depends_on:
       pagamentos:
         condition: service_healthy
@@ -134,8 +139,7 @@ services:
     environment:
       <<: *pagamentos-env
       KAFKA_BROKER: kafka:19092
-    ports:
-      - "${PAGAMENTOS_MENSAGERIA_PORT:-8091}:8000"
+    networks: [ponte-pagamentos, cde]
     depends_on:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
@@ -152,8 +156,7 @@ services:
     environment:
       <<: *pagamentos-env
       KAFKA_BROKER: kafka-indisponivel:19092
-    ports:
-      - "${PAGAMENTOS_KAFKA_INDISPONIVEL_PORT:-8092}:8000"
+    networks: [ponte-pagamentos, cde]
     depends_on:
       migracao-pagamentos-repeticao:
         condition: service_completed_successfully
@@ -165,6 +168,7 @@ services:
     build:
       context: ./verify-cdc
     image: dio-verificacao-cdc-pagamentos:local
+    networks: [cde]
     volumes:
       - ./compose.yaml:/compose.yaml:ro
       - ./liquibase/changelog.yaml:/changelog.yaml:ro
@@ -181,11 +185,11 @@ services:
       dockerfile: verify-eventos/Dockerfile
     image: dio-verificacao-eventos-pagamentos:local
     environment:
-      PAGAMENTOS_URL: http://pagamentos-mensageria:8000
       PAGAMENTOS_GRPC_TARGET: pagamentos-mensageria:50052
       PAGAMENTOS_SEM_KAFKA_GRPC_TARGET: pagamentos-kafka-indisponivel:50052
       KAFKA_BROKER: kafka:19092
       KAFKA_TOPICO_PAGAMENTOS: dio.pagamentos.v1
+    networks: [ponte-pagamentos]
     depends_on:
       pagamentos-mensageria:
         condition: service_healthy

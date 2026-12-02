@@ -2,6 +2,7 @@
 title: ADR-0010 — Contrato REST e ciclo de vida de pedidos
 slug: /0010
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0003](/adr/0003) exigiu criação e consulta de pedido por REST e registrou os estados Criado, Validado, Concluído e Cancelado. Decidimos as rotas, a representação JSON e as transições que o laboratório exercita, mantendo nomes de código em inglês e os estados do glossário na borda.

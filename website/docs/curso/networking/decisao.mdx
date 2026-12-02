@@ -1,0 +1,39 @@
+---
+title: Decisão
+description: Decisões aceitas para segmentação e borda de entrada.
+slug: /networking/decisao
+sidebar_position: 6
+hide_table_of_contents: true
+---
+
+# Decisão
+
+<p className="dio-kicker">ADR-0021 · ADR-0022 · accepted</p>
+
+## Em 30 segundos
+
+A base de rede tem duas decisões aceitas: **ADR-0021** segmenta a plataforma em 3 zonas e 6 redes, com CDE isolada, bancos por dono, break-glass e egress por princípio. **ADR-0022** define a borda: DNS + Caddy (TLS/ACME, reverse proxy, Coraza/OWASP CRS) + Kong (rotas, auth, rate limit, IP restriction, upstream LB/health checks).
+
+## O que foi decidido
+
+- 3 zonas: `PUBLIC`, `PRIVATE`, `ISOLATED`.
+- 6 redes + `publica` para borda: `publica`, `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`.
+- Só Caddy publica portas: `8080` público e `127.0.0.1:8081` operação.
+- Kong não é público; admin local/restrito.
+- Rotas públicas explícitas; deny by default; `pagamentos`/CDE sem rota pública.
+- WAF com Coraza/CRS no Caddy; detecção antes de bloqueio.
+- Rate limit/IP restriction no Kong; geo blocking opcional e cauteloso.
+- Logs/auditoria com correlação; encaminhamento para SIEM em produção.
+
+## Limites assumidos
+
+- Borda única no lab é SPOF.
+- WAF não substitui validação segura no código.
+- Rate limit local não é distribuído.
+- Geo/IP têm falso positivo/contorno.
+- Sem DDoS volumétrico gerenciado no lab.
+
+## Leia as decisões completas
+
+- [ADR-0021 — Segmentação de rede e zonas de confiança](/adr/0021)
+- [ADR-0022 — Borda de entrada, DNS, TLS e controles de segurança](/adr/0022)

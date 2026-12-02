@@ -2,6 +2,7 @@
 title: ADR-0017 — Postgres, migração e preparação para CDC em pagamentos
 slug: /0017
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0004](/adr/0004) deu a pagamentos um repositório próprio e manteve regras financeiras complexas fora de escopo, mas não escolheu persistência. Escolhemos PostgreSQL 17 com migração Liquibase one-shot e configuração de replicação lógica preparada, sem conector CDC neste degrau.

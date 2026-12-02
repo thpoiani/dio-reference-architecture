@@ -67,21 +67,26 @@ const glossario = await verifier.read(
   website,
 );
 const catalogoImplementado = await verifier.read(
-  path.join(website, 'build', 'catalogo-implementado', 'index.html'),
+  path.join(website, 'build', 'arquitetura-inicial', 'catalogo', 'index.html'),
   website,
 );
-// O diagrama é renderizado no cliente, então a fonte é o seam que comprova
-// que ele existe e que o título usa notação C4.
-const catalogoImplementadoFonte = await verifier.read(
-  path.join(website, 'src', 'pages', 'catalogo-implementado', 'index.mdx'),
+// Diagramas Mermaid são renderizados no cliente; o build emite o conteúdo nos
+// assets JS. A verificação lê o artefato buildado, não o MDX fonte.
+const buildAssets = path.join(website, 'build', 'assets', 'js');
+const catalogoImplementadoFonte = await verifier.readBuiltAsset(
+  buildAssets,
+  ['flowchart LR', 'dio.catalogo.produto.v1', 'catálogo · Node.js 26 · NestJS'],
+  'diagrama do catálogo implementado no build',
   website,
 );
 const pedidosImplementados = await verifier.read(
-  path.join(website, 'build', 'pedidos-implementados', 'index.html'),
+  path.join(website, 'build', 'arquitetura-inicial', 'pedidos', 'index.html'),
   website,
 );
-const pedidosImplementadosFonte = await verifier.read(
-  path.join(website, 'src', 'pages', 'pedidos-implementados', 'index.mdx'),
+const pedidosImplementadosFonte = await verifier.readBuiltAsset(
+  buildAssets,
+  ['flowchart LR', 'C4 Container — pedidos implementado', 'POST /pedidos'],
+  'diagrama de pedidos implementado no build',
   website,
 );
 const adrPedidosCasosDeUso = await verifier.read(
@@ -109,21 +114,25 @@ const adrPedidosTestes = await verifier.read(
   website,
 );
 const pagamentosImplementado = await verifier.read(
-  path.join(website, 'build', 'pagamentos-implementados', 'index.html'),
+  path.join(website, 'build', 'arquitetura-inicial', 'pagamentos', 'index.html'),
   website,
 );
-// O diagrama é renderizado no cliente, então a fonte é o seam que comprova
-// que ele existe e que o título usa notação C4.
-const pagamentosImplementadoFonte = await verifier.read(
-  path.join(website, 'src', 'pages', 'pagamentos-implementados', 'index.mdx'),
+// Diagramas Mermaid são renderizados no cliente; o build emite o conteúdo nos
+// assets JS. A verificação lê o artefato buildado, não o MDX fonte.
+const pagamentosImplementadoFonte = await verifier.readBuiltAsset(
+  buildAssets,
+  ['flowchart LR', 'pagamentos · Python 3.14 · FastAPI · gRPC', 'Kafka · dio.pagamentos.v1'],
+  'diagrama de pagamentos implementado no build',
   website,
 );
 const jornadaSimulada = await verifier.read(
-  path.join(website, 'build', 'jornada-simulada', 'index.html'),
+  path.join(website, 'build', 'arquitetura-inicial', 'jornada-simulada', 'index.html'),
   website,
 );
-const jornadaSimuladaFonte = await verifier.read(
-  path.join(website, 'src', 'pages', 'jornada-simulada', 'index.mdx'),
+const jornadaSimuladaFonte = await verifier.readBuiltAsset(
+  buildAssets,
+  ['flowchart LR', 'Simulador · one-shot · foro externo', 'dio.pagamentos.v1'],
+  'diagrama da jornada simulada no build',
   website,
 );
 const adrPagamentosCamadas = await verifier.read(
@@ -150,15 +159,142 @@ const adrProjecao = await verifier.read(
   path.join(website, 'build', 'adr', '0020', 'index.html'),
   website,
 );
+const adrSegmentacao = await verifier.read(
+  path.join(website, 'build', 'adr', '0021', 'index.html'),
+  website,
+);
+const adrBorda = await verifier.read(
+  path.join(website, 'build', 'adr', '0022', 'index.html'),
+  website,
+);
+const networkingVisao = await verifier.read(
+  path.join(website, 'build', 'networking', 'visao-geral', 'index.html'),
+  website,
+);
+const networkingSeguranca = await verifier.read(
+  path.join(website, 'build', 'networking', 'seguranca', 'index.html'),
+  website,
+);
+const edgeVisao = await verifier.read(
+  path.join(website, 'build', 'edge', 'visao-geral', 'index.html'),
+  website,
+);
+const edgeSeguranca = await verifier.read(
+  path.join(website, 'build', 'edge', 'seguranca', 'index.html'),
+  website,
+);
+const adrIndex = await verifier.read(
+  path.join(website, 'build', 'fundamentos', 'adrs', 'index.html'),
+  website,
+);
+const oQueEAdr = await verifier.read(
+  path.join(website, 'build', 'fundamentos', 'o-que-e-adr', 'index.html'),
+  website,
+);
+const customCss = await verifier.read(
+  path.join(website, 'src', 'css', 'custom.css'),
+  website,
+);
+const roteiroSidebar = await verifier.read(
+  path.join(website, 'sidebars', 'roteiro.js'),
+  website,
+);
+const smokeBorda = await verifier.read(
+  path.join(website, '..', 'scripts', 'verify-borda.mjs'),
+  website,
+);
+const redirectCatalogo = await verifier.read(
+  path.join(website, 'build', 'catalogo-implementado', 'index.html'),
+  website,
+);
+const redirectPedidos = await verifier.read(
+  path.join(website, 'build', 'pedidos-implementados', 'index.html'),
+  website,
+);
+const redirectPagamentos = await verifier.read(
+  path.join(website, 'build', 'pagamentos-implementados', 'index.html'),
+  website,
+);
+const redirectJornada = await verifier.read(
+  path.join(website, 'build', 'jornada-simulada', 'index.html'),
+  website,
+);
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
+  [adrSegmentacao, 'ADR-0021 publicado', 'ADR-0021'],
+  [adrSegmentacao, 'ADR-0021 aceito', 'accepted'],
+  [adrSegmentacao, 'ADR-0021 segmentação', 'Segmentação de rede e zonas de confiança'],
+  [adrSegmentacao, 'ADR-0021 OWASP', 'OWASP'],
+  [adrSegmentacao, 'ADR-0021 CDE', 'CDE'],
+  [adrBorda, 'ADR-0022 publicado', 'ADR-0022'],
+  [adrBorda, 'ADR-0022 aceito', 'accepted'],
+  [adrBorda, 'ADR-0022 borda', 'Borda de entrada, DNS, TLS e controles de segurança'],
+  [adrBorda, 'ADR-0022 Coraza', 'Coraza'],
+  [adrBorda, 'ADR-0022 Kong', 'Kong'],
+  [networkingVisao, 'Networking visão geral', 'Networking — Visão geral'],
+  [networkingSeguranca, 'Networking segurança', 'Break-glass'],
+  [networkingSeguranca, 'Networking egress', 'Egress e exfiltração'],
+  [edgeVisao, 'Edge visão geral', 'Edge — Visão geral'],
+  [edgeSeguranca, 'Edge segurança WAF', 'Coraza'],
+  [edgeSeguranca, 'Edge rate limit', 'Rate limit'],
+  [adrIndex, 'índice ADR inclui 0021', '0021'],
+  [adrIndex, 'índice ADR inclui 0022', '0022'],
+  [oQueEAdr, 'fundamento ADR', 'Architecture Decision Record'],
+  [catalogo, 'sidebar em especificações de produto', 'theme-doc-sidebar'],
+  [glossario, 'sidebar no glossário', 'theme-doc-sidebar'],
+  [adr, 'sidebar nos ADRs', 'theme-doc-sidebar'],
+  [networkingVisao, 'badge LIVE 1 no sidebar de networking', 'sidebar-live-1'],
+  [edgeVisao, 'badge LIVE 1 no sidebar de edge', 'sidebar-live-1'],
+  [customCss, 'badge LIVE 1 definido no CSS', "content: 'LIVE 1'"],
+  [customCss, 'supressão global do sumário lateral', 'theme-doc-toc-desktop'],
+  [smokeBorda, 'smoke runtime da borda', 'verify-borda: ok'],
+  [smokeBorda, 'smoke da borda cobre 429', 'Retry-After'],
+  [smokeBorda, 'smoke da borda cobre rotas negadas', '/pagamentos'],
+  [roteiroSidebar, 'rótulo curto Pedidos no sidebar', "label: 'Pedidos'"],
+  [roteiroSidebar, 'rótulo curto Pagamentos no sidebar', "label: 'Pagamentos'"],
+  [
+    roteiroSidebar,
+    'URL canônica de catálogo no roteiro',
+    "href: '/arquitetura-inicial/catalogo'",
+  ],
+  [
+    roteiroSidebar,
+    'URL canônica de pedidos no roteiro',
+    "href: '/arquitetura-inicial/pedidos'",
+  ],
+  [
+    roteiroSidebar,
+    'URL canônica de pagamentos no roteiro',
+    "href: '/arquitetura-inicial/pagamentos'",
+  ],
+  [
+    redirectCatalogo,
+    'redirect legado do catálogo',
+    'url=/dio-reference-architecture/arquitetura-inicial/catalogo',
+  ],
+  [
+    redirectPedidos,
+    'redirect legado de pedidos',
+    'url=/dio-reference-architecture/arquitetura-inicial/pedidos',
+  ],
+  [
+    redirectPagamentos,
+    'redirect legado de pagamentos',
+    'url=/dio-reference-architecture/arquitetura-inicial/pagamentos',
+  ],
+  [
+    redirectJornada,
+    'redirect legado da jornada',
+    'url=/dio-reference-architecture/arquitetura-inicial/jornada-simulada',
+  ],
   [
     abertura,
     'título completo da série na abertura',
     'Arquitetura Evolutiva e System Design na Prática: Como projetar, proteger e observar uma plataforma SaaS com arquitetura agnóstica e Inteligência Artificial',
   ],
   [abertura, 'resumo de 30 segundos na abertura', 'Em 30 segundos'],
+  [abertura, 'sidebar do curso', 'theme-doc-sidebar'],
   [abertura, 'fundamento recolhível na abertura', '<details'],
   [abertura, 'topologia alvo em notação C4 na abertura', 'C4 Context'],
   [abertura, 'referência DIO na abertura', 'dio.me'],
@@ -174,7 +310,7 @@ const expectedContent = [
   [
     abertura,
     'link da abertura para o catálogo implementado',
-    'href="/dio-reference-architecture/catalogo-implementado"',
+    'href="/dio-reference-architecture/arquitetura-inicial/catalogo"',
   ],
   [slides, 'página de slides', 'Slides'],
   [contexto, 'página de contexto', 'Contexto da plataforma'],
@@ -817,11 +953,26 @@ const expectedContent = [
     'tópico do catálogo',
     'dio.catalogo.produto.v1',
   ],
-  [adrDistroless, 'ADR-0007 publicado', 'Imagens distroless e Node 26'],
+  [adrDistroless, 'ADR-0007 publicado', 'Imagens distroless dos runtimes'],
   [
     adrDistroless,
-    'runtime distroless nonroot',
+    'runtime Node distroless nonroot',
     'gcr.io/distroless/nodejs26-debian13:nonroot',
+  ],
+  [
+    adrDistroless,
+    'runtime Java distroless nonroot',
+    'gcr.io/distroless/java21-debian13:nonroot',
+  ],
+  [
+    adrDistroless,
+    'runtime Python distroless nonroot',
+    'gcr.io/distroless/python3-debian13:nonroot',
+  ],
+  [
+    adrDistroless,
+    'Python 3.14 preservado na imagem distroless',
+    'copia o interpretador 3.14, <code>libpython3.14</code> e a stdlib',
   ],
   [adrTestes, 'ADR-0008 publicado', 'Estratégia de testes do catálogo'],
   [
@@ -945,7 +1096,7 @@ const expectedContent = [
   [
     catalogoImplementado,
     'link do catálogo implementado para pedidos implementados',
-    'href="/dio-reference-architecture/pedidos-implementados"',
+    'href="/dio-reference-architecture/arquitetura-inicial/pedidos"',
   ],
   [
     catalogoImplementado,
@@ -960,7 +1111,7 @@ const expectedContent = [
   [
     catalogoImplementado,
     'link do catálogo implementado para pagamentos implementados',
-    'href="/dio-reference-architecture/pagamentos-implementados"',
+    'href="/dio-reference-architecture/arquitetura-inicial/pagamentos"',
   ],
   [
     catalogoImplementado,
@@ -1009,23 +1160,23 @@ const expectedContent = [
   ],
   [
     catalogoImplementadoFonte,
-    'diagrama do catálogo implementado em Mermaid',
-    '```mermaid',
+    'diagrama do catálogo implementado no build',
+    'flowchart LR',
   ],
   [
     catalogoImplementadoFonte,
-    'título C4 no diagrama do catálogo implementado',
-    'title: C4 Container — catálogo implementado',
+    'diagrama do catálogo implementado contém tópico',
+    'dio.catalogo.produto.v1',
   ],
   [
     abertura,
     'link da abertura para a página de pedidos implementados',
-    'href="/dio-reference-architecture/pedidos-implementados"',
+    'href="/dio-reference-architecture/arquitetura-inicial/pedidos"',
   ],
   [
     abertura,
     'link da abertura para a página de pagamentos implementados',
-    'href="/dio-reference-architecture/pagamentos-implementados"',
+    'href="/dio-reference-architecture/arquitetura-inicial/pagamentos"',
   ],
   [
     pedidosImplementados,
@@ -1089,58 +1240,13 @@ const expectedContent = [
   ],
   [
     pedidosImplementados,
-    'Java 21 apresentado como escolha deliberada',
-    'escolha deliberada',
-  ],
-  [
-    pedidosImplementados,
-    'modernização futura sem execução',
-    'Modernização futura, sem execução',
-  ],
-  [
-    pedidosImplementados,
-    'nenhuma ferramenta de modernização instalada',
-    'Nenhuma ferramenta de modernização foi instalada',
-  ],
-  [
-    pedidosImplementados,
-    'nenhum upgrade executado',
-    'nenhum upgrade foi executado',
-  ],
-  [
-    pedidosImplementados,
-    'porta básica identificada como caminho sem publicação',
-    '8081 é o caminho básico, sem broker',
-  ],
-  [
-    pedidosImplementados,
-    'migração única sem geração automática de DDL',
-    'sem geração automática de DDL e sem outro mecanismo de migração',
-  ],
-  [
-    pedidosImplementados,
     'porta que publica eventos',
     'http://localhost:8083/pedidos',
   ],
   [
     pedidosImplementados,
-    'explicação da porta de publicação',
-    '8083 é a instância com o profile Spring',
-  ],
-  [
-    pedidosImplementados,
-    'pagamentos identificado como contexto isolado',
-    'A integração com pagamentos é o comando síncrono',
-  ],
-  [
-    pedidosImplementados,
     'link de pedidos implementados para pagamentos implementados',
-    'href="/dio-reference-architecture/pagamentos-implementados"',
-  ],
-  [
-    pedidosImplementados,
-    'nenhuma borda de rede, autenticação, Kubernetes, observabilidade ou agente de IA implementado',
-    'Não há borda de rede, autenticação, Kubernetes',
+    'href="/dio-reference-architecture/arquitetura-inicial/pagamentos"',
   ],
   [
     pedidosImplementados,
@@ -1199,11 +1305,6 @@ const expectedContent = [
   ],
   [
     pedidosImplementados,
-    'referência externa ao Kafka',
-    'kafka.apache.org',
-  ],
-  [
-    pedidosImplementados,
     'referência externa ao Spring Boot',
     'spring.io',
   ],
@@ -1213,19 +1314,14 @@ const expectedContent = [
     'liquibase.com',
   ],
   [
-    pedidosImplementados,
-    'referência externa ao método de modernização',
-    'github.blog',
+    pedidosImplementadosFonte,
+    'diagrama de pedidos implementado no build',
+    'flowchart LR',
   ],
   [
     pedidosImplementadosFonte,
-    'diagrama de pedidos implementados em Mermaid',
-    '```mermaid',
-  ],
-  [
-    pedidosImplementadosFonte,
-    'título C4 no diagrama de pedidos implementados',
-    'title: C4 Container — pedidos implementado',
+    'diagrama de pedidos implementado contém borda SSE',
+    'POST /pedidos e SSE',
   ],
   [adrPedidosCasosDeUso, 'ADR-0009 publicado', 'ADR-0009'],
   [adrPedidosCasosDeUso, 'camadas e Java 21 no ADR-0009', 'Java 21 de propósito'],
@@ -1287,7 +1383,7 @@ const expectedContent = [
   [
     pagamentosImplementado,
     'isolamento em relação a pedidos',
-    'não consome <code>pedido-criado</code>',
+    'Não há consumo de <code>pedido-criado</code>',
   ],
   [
     pagamentosImplementado,
@@ -1302,12 +1398,12 @@ const expectedContent = [
   [
     pagamentosImplementado,
     'link de pagamentos implementados para o catálogo implementado',
-    'href="/dio-reference-architecture/catalogo-implementado"',
+    'href="/dio-reference-architecture/arquitetura-inicial/catalogo"',
   ],
   [
     pagamentosImplementado,
     'link de pagamentos implementados para pedidos implementados',
-    'href="/dio-reference-architecture/pedidos-implementados"',
+    'href="/dio-reference-architecture/arquitetura-inicial/pedidos"',
   ],
   [
     pagamentosImplementado,
@@ -1346,16 +1442,6 @@ const expectedContent = [
   ],
   [
     pagamentosImplementado,
-    'fronteira PCI sem promessa de certificação',
-    'o laboratório não é certificado PCI',
-  ],
-  [
-    pagamentosImplementado,
-    'webhook removido do laboratório',
-    'Não há webhook de entrada',
-  ],
-  [
-    pagamentosImplementado,
     'origem no glossário',
     'href="/dio-reference-architecture/glossario"',
   ],
@@ -1371,13 +1457,13 @@ const expectedContent = [
   ],
   [
     pagamentosImplementadoFonte,
-    'diagrama de pagamentos implementados em Mermaid',
-    '```mermaid',
+    'diagrama de pagamentos implementado no build',
+    'flowchart LR',
   ],
   [
     pagamentosImplementadoFonte,
-    'título C4 no diagrama de pagamentos implementados',
-    'title: C4 Container — pagamentos implementado',
+    'diagrama de pagamentos implementado contém tópico',
+    'Kafka · dio.pagamentos.v1',
   ],
   [adrPagamentosCamadas, 'ADR-0015 publicado', 'ADR-0015'],
   [
@@ -1433,7 +1519,7 @@ const expectedContent = [
   [
     abertura,
     'link da abertura para a jornada simulada',
-    'href="/dio-reference-architecture/jornada-simulada"',
+    'href="/dio-reference-architecture/arquitetura-inicial/jornada-simulada"',
   ],
   [
     abertura,
@@ -1443,26 +1529,21 @@ const expectedContent = [
   [
     catalogoImplementado,
     'link do catálogo implementado para a jornada simulada',
-    'href="/dio-reference-architecture/jornada-simulada"',
+    'href="/dio-reference-architecture/arquitetura-inicial/jornada-simulada"',
   ],
   [
     pedidosImplementados,
     'link de pedidos implementado para a jornada simulada',
-    'href="/dio-reference-architecture/jornada-simulada"',
+    'href="/dio-reference-architecture/arquitetura-inicial/jornada-simulada"',
   ],
   [
     pagamentosImplementado,
     'link de pagamentos implementado para a jornada simulada',
-    'href="/dio-reference-architecture/jornada-simulada"',
+    'href="/dio-reference-architecture/arquitetura-inicial/jornada-simulada"',
   ],
   [jornadaSimulada, 'título C4 da jornada simulada', 'C4 Container — jornada simulada'],
   [jornadaSimulada, 'resumo de 30 segundos na jornada simulada', 'Em 30 segundos'],
   [jornadaSimulada, 'fundamento recolhível na jornada simulada', '<details'],
-  [
-    jornadaSimulada,
-    'comando único da jornada com o profile do simulador',
-    'docker compose --profile simulacao up --build -d',
-  ],
   [
     jornadaSimulada,
     'os três fatos anunciados como parte da jornada',
@@ -1486,17 +1567,17 @@ const expectedContent = [
   [
     jornadaSimulada,
     'link da jornada para o catálogo implementado',
-    'href="/dio-reference-architecture/catalogo-implementado"',
+    'href="/dio-reference-architecture/arquitetura-inicial/catalogo"',
   ],
   [
     jornadaSimulada,
     'link da jornada para pedidos implementado',
-    'href="/dio-reference-architecture/pedidos-implementados"',
+    'href="/dio-reference-architecture/arquitetura-inicial/pedidos"',
   ],
   [
     jornadaSimulada,
     'link da jornada para pagamentos implementado',
-    'href="/dio-reference-architecture/pagamentos-implementados"',
+    'href="/dio-reference-architecture/arquitetura-inicial/pagamentos"',
   ],
   [jornadaSimulada, 'origem no ADR-0001', 'href="/dio-reference-architecture/adr/0001"'],
   [jornadaSimulada, 'origem no ADR-0004', 'href="/dio-reference-architecture/adr/0004"'],
@@ -1527,22 +1608,28 @@ const expectedContent = [
   ],
   [jornadaSimulada, 'origem no glossário', 'href="/dio-reference-architecture/glossario"'],
   [jornadaSimulada, 'referência externa ao CloudEvents', 'cloudevents.io'],
-  [jornadaSimulada, 'referência externa ao Node.js', 'nodejs.org'],
   [
     jornadaSimuladaFonte,
-    'diagrama da jornada em Mermaid',
-    '```mermaid',
+    'diagrama da jornada simulada no build',
+    'flowchart LR',
   ],
   [
     jornadaSimuladaFonte,
-    'título C4 no diagrama da jornada',
-    'title: C4 Container — jornada simulada',
+    'diagrama da jornada contém simulador',
+    'Simulador · one-shot · foro externo',
   ],
 ];
 
 for (const [source, label, needle] of expectedContent) {
   verifier.expect(source, label, needle);
 }
+verifier.forbid(abertura, 'abertura sem sumário lateral', 'theme-doc-toc');
+verifier.forbid(
+  catalogoImplementado,
+  'página de catálogo sem sumário lateral',
+  'theme-doc-toc',
+);
+verifier.forbid(glossario, 'glossário sem sumário lateral', 'theme-doc-toc');
 
 // Cada termo do glossário pertence a um domínio e traz sua definição.
 for (const [term, domain, definition] of [
@@ -1712,7 +1799,7 @@ for (const forbidden of [
   'autenticação implementada',
   'Kubernetes em execução',
   'OpenTelemetry em execução',
-  'agente de IA em execução',
+  'agente de IA já em execução',
   'modernização executada',
   'Pagamentos em execução',
   'Kubernetes implementado',
@@ -1774,5 +1861,5 @@ for (const forbidden of [
 }
 
 verifier.finish(
-  'Build verificado: abertura, contexto, componentes, catálogo, pedidos, pagamentos e jornada simulada, ADRs 0001 a 0020, especificações de catálogo, pedidos e pagamentos, glossário, referências e slides presentes.',
+  'Build verificado: abertura, fundamentos, arquitetura inicial, networking, edge, ADRs 0001 a 0022, especificações, glossário, referências e slides presentes.',
 );

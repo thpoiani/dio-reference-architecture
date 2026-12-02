@@ -2,6 +2,7 @@
 title: ADR-0016 — Contrato do webhook e resultado de pagamentos
 slug: /0016
 status: accepted
+hide_table_of_contents: true
 ---
 
 A [especificação de produto de pagamentos](/especificacoes/pagamentos) exige receber o resultado do provedor por webhook e publicar aprovação ou falha, sem consulta síncrona obrigatória. O [ADR-0004](/adr/0004) fixou Python com FastAPI e webhook simulado. Decidimos o formato do webhook, a resposta da borda, a regra de repetição e os fatos publicados.

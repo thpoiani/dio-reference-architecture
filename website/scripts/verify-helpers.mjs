@@ -16,14 +16,42 @@ export function createVerifier() {
       }
     },
 
+    async readBuiltAsset(dir, needles, label, root = process.cwd()) {
+      const { readdir } = await import('node:fs/promises');
+      const forms = (needle) => {
+        const uEsc = needle.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+        const xEsc = needle.replace(/[\u0080-\u00ff]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
+        return [...new Set([needle, uEsc, xEsc])];
+      };
+      try {
+        const files = (await readdir(dir)).filter((file) => file.endsWith('.js'));
+        for (const file of files) {
+          const content = await readFile(path.join(dir, file), 'utf8');
+          if (needles.every((needle) => forms(needle).some((form) => content.includes(form)))) return content;
+        }
+        failures.push(`${label}: artefato buildado sem ${needles.join(', ')}`);
+      } catch {
+        failures.push(`${label}: diretório ausente ${path.relative(root, dir)}`);
+      }
+      return '';
+    },
+
     expect(source, label, needle) {
-      if (!source.includes(needle)) {
+      const uEsc = needle.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+      const xEsc = needle.replace(/[\u0080-\u00ff]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
+      if (![needle, uEsc, xEsc].some((form) => source.includes(form))) {
         failures.push(`${label}: ausente ${needle}`);
       }
     },
 
+    // As proibições avaliam o conteúdo da página, não navegação/sidebar:
+    // títulos de ADRs no menu não são decisão tomada pelo documento atual.
     forbid(source, label, needle) {
-      if (source.includes(needle)) {
+      const start = source.indexOf('<article');
+      const end = source.indexOf('</article>');
+      const scoped =
+        start >= 0 && end > start ? source.slice(start, end + '</article>'.length) : source;
+      if (scoped.includes(needle)) {
         failures.push(`${label}: presente ${needle}`);
       }
     },

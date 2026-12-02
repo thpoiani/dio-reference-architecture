@@ -1,0 +1,48 @@
+---
+title: Comunicação entre serviços
+description: Síncrono, assíncrono, comandos, eventos e contratos no laboratório.
+slug: /fundamentos/comunicacao-entre-servicos
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# Comunicação entre serviços
+
+<p className="dio-kicker">Fundamento · contrato · tempo · falha</p>
+
+## Em 30 segundos
+
+Serviços se comunicam de formas diferentes porque têm perguntas diferentes. **Síncrono** é bom quando o chamador precisa de resposta agora. **Assíncrono** é bom quando o fato pode ser propagado depois. O erro comum é usar um só estilo para tudo.
+
+## Mapa usado no laboratório
+
+| Necessidade | Forma | Exemplo | Por quê |
+| --- | --- | --- | --- |
+| Consultar oferta | REST síncrono | Cliente → Catálogo | Leitura simples, resposta imediata. |
+| Autorizar cobrança | gRPC unário síncrono | Pedidos → Pagamentos | Comando dirigido com prazo e resposta clara. |
+| Propagar fato | Evento Kafka | Catálogo/Pedidos/Pagamentos → Kafka | Outros interessados podem reagir sem acoplamento. |
+| Acompanhar desfecho | SSE | Cliente ← Pedidos | Estado muda ao longo do tempo; polling seria pior. |
+
+## Comando x evento
+
+| | Comando | Evento |
+| --- | --- | --- |
+| Intenção | “faça isso” | “isso aconteceu” |
+| Destinatário | conhecido | pode ter vários ou nenhum |
+| Resposta | esperada | não esperada diretamente |
+| Exemplo | `AutorizarPagamento` | `pedido-criado` |
+
+## Expectativas reais
+
+- **Prazo:** chamada síncrona precisa de timeout; sem ele, falha vira fila invisível.
+- **Idempotência:** repetição acontece; o receptor precisa reconhecer.
+- **Consistência eventual:** projeção e evento podem atrasar.
+- **Sem entrega exatamente uma vez:** o laboratório não promete isso.
+- **Contrato:** payload, erro e semântica precisam ser explícitos.
+
+## Referências
+
+- [CloudEvents](https://cloudevents.io/)
+- [gRPC Introduction](https://grpc.io/docs/what-is-grpc/introduction/)
+- [MDN — Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
+- [Martin Fowler — What do you mean by “Event-Driven”?](https://martinfowler.com/articles/201701-event-driven.html)

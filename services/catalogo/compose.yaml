@@ -9,9 +9,7 @@ services:
       NEO4J_PASSWORD: neo4j-lab
       KAFKA_BROKER: kafka:19092
       PORT: "3000"
-    ports:
-      - "3000:3000"
-      - "50051:50051"
+    networks: [interna, dados-catalogo]
     depends_on:
       neo4j:
         condition: service_healthy
@@ -38,6 +36,7 @@ services:
       NEO4J_USER: neo4j
       NEO4J_PASSWORD: neo4j-lab
       PORT: "3001"
+    networks: [interna, dados-catalogo]
     depends_on:
       catalogo:
         condition: service_healthy

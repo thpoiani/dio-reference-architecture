@@ -1,6 +1,9 @@
 ---
-title: Catálogo implementado
+title: Catálogo
 description: O que passou a existir no catálogo depois das fatias de consulta, validação e eventos, ligado aos ADRs 0002 e 0020.
+slug: /arquitetura-inicial/catalogo
+sidebar_position: 2
+hide_table_of_contents: true
 ---
 
 # C4 Container — catálogo implementado
@@ -9,7 +12,7 @@ description: O que passou a existir no catálogo depois das fatias de consulta, 
 
 ## Em 30 segundos
 
-O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, expõe a operação gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O [ADR-0020](/adr/0020) encerrou o consumo do contrato gRPC por pedidos: a validação agora lê a projeção local em [C4 Container — pedidos implementado](/pedidos-implementados), enquanto o catálogo continua dono do Produto. Pagamentos roda isolado, em [C4 Container — pagamentos implementado](/pagamentos-implementados). A [C4 Container — jornada simulada](/jornada-simulada) exercita os três em sequência sem alterar essas fronteiras.
+O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, expõe a operação gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O [ADR-0020](/adr/0020) encerrou o consumo do contrato gRPC por pedidos: a validação agora lê a projeção local em [Pedidos](/arquitetura-inicial/pedidos), enquanto o catálogo continua dono do Produto. Pagamentos roda isolado, em [Pagamentos](/arquitetura-inicial/pagamentos). A [Jornada simulada](/arquitetura-inicial/jornada-simulada) exercita os três em sequência sem alterar essas fronteiras.
 
 [Voltar à abertura](/)
 

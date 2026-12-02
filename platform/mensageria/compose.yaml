@@ -22,8 +22,7 @@ services:
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
       KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
-    ports:
-      - "9092:9092"
+    networks: [interna, ponte-pagamentos]
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list > /dev/null"]
       interval: 5s
@@ -42,6 +41,7 @@ services:
       CATALOGO_URL: http://catalogo:3000
       KAFKA_BROKER: kafka:19092
       KAFKA_TOPICO_PRODUTOS: dio.catalogo.produto.v1
+    networks: [interna]
     depends_on:
       catalogo:
         condition: service_healthy
@@ -55,6 +55,7 @@ services:
     image: dio-verificacao-eventos:local
     environment:
       KAFKA_BROKER: kafka:19092
+    networks: [interna]
     depends_on:
       catalogo:
         condition: service_healthy

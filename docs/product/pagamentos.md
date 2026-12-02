@@ -2,6 +2,7 @@
 title: Especificação de produto — pagamentos
 slug: /pagamentos
 domain: Pagamentos
+hide_table_of_contents: true
 ---
 
 ## Em 30 segundos

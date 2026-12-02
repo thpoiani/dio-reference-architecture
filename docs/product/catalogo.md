@@ -2,6 +2,7 @@
 title: Especificação de produto — catálogo
 slug: /catalogo
 domain: Catálogo
+hide_table_of_contents: true
 ---
 
 ## Em 30 segundos

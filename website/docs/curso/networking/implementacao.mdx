@@ -1,0 +1,85 @@
+---
+title: Implementação
+description: O que foi implementado para cumprir ADR-0021 e ADR-0022 e como verificar.
+slug: /networking/implementacao
+sidebar_position: 7
+hide_table_of_contents: true
+---
+
+# Implementação
+
+<p className="dio-kicker">Compose · borda · verificação</p>
+
+## Em 30 segundos
+
+A implementação combina segmentação interna e borda de entrada. Workloads e dados permanecem sem portas publicadas; Caddy é o único ponto com portas no host; Kong fica na rede interna roteando para serviços permitidos.
+
+## Checklist
+
+- [x] Criar 6 redes com `internal: true` e rede `publica`.
+- [x] Remover `ports:` de catálogo, pedidos, pagamentos, Kafka, Neo4j, MySQL e Postgres.
+- [x] Adicionar borda Caddy + Kong; só Caddy publica `8080` e `127.0.0.1:8081`.
+- [x] Colocar bancos apenas nas redes do dono.
+- [x] Colocar pagamentos em `ponte-pagamentos` e `cde`; Postgres/provedor-stub só em `cde`.
+- [x] Conectar Kafka em `interna` e `ponte-pagamentos`.
+- [x] Ajustar verificadores/simulador para redes permitidas internas.
+- [x] Adicionar verificação estática do modelo Compose (`node scripts/verify-rede.mjs`).
+- [x] Adicionar verificação runtime com sondas positivas/negativas pela borda (`node scripts/verify-borda.mjs`).
+- [x] Adicionar smoke de apresentação (`curl`, `429`/`Retry-After`, 404 e WAF em detecção).
+- [x] Fixar `kong:3.9.5` e registrar o build local do Caddy com `coraza-caddy/v2` + CRS `4.10.0`.
+
+## Evidência verificada
+
+Com a stack ativa, a verificação estática e o smoke runtime passaram:
+
+```bash
+node scripts/verify-rede.mjs
+# verify-rede: ok (39 serviços, 6 redes)
+
+node scripts/verify-borda.mjs
+# verify-borda: ok (14 verificações)
+
+node scripts/verify-borda.mjs --rate-limit
+# inclui a sonda que esgota a janela e exige 429 + Retry-After
+```
+
+| Sonda | Resultado observado |
+| --- | --- |
+| `GET /healthz` | `200 ok` |
+| `GET 127.0.0.1:8081/healthz` | `200 ok` |
+| `GET /produtos` | `200`, `Via: 1.1 Caddy, 1.1 kong/3.9.5` |
+| `GET /produtos/prod-01` | `200` — o Kong trata `/produtos` como prefixo |
+| `GET /pedidos` | `405` com `Ratelimit-Limit: 60` |
+| `POST /pedidos` | `202` com `Location: /pedidos/{id}` |
+| `POST /pedidos/{id}/validacao` | `200` com `estado: Concluído` |
+| `GET /pedidos/{id}/eventos` | `200 text/event-stream` |
+| Após 60 requisições em `/pedidos` | `429` com `Retry-After` |
+| `/nao-existe`, `/pagamentos`, `/pagamentos/webhook`, `/cde`, `/admin`, `/metrics`, `/kong` | `404` |
+
+Comandos manuais úteis:
+
+```bash
+curl -i http://localhost:8080/healthz
+curl -i http://localhost:8080/produtos/prod-01
+curl -i http://localhost:8080/pedidos
+curl -sS -N http://localhost:8080/pedidos/{id}/eventos
+
+# break-glass (sem porta publicada)
+docker compose exec postgres psql -U pagamentos -d pagamentos
+```
+
+## Notas de implementação
+
+- O build do Caddy é local porque `ghcr.io/corazawaf/coraza-caddy` respondeu `403 Forbidden` neste ambiente. O `Dockerfile` compila `coraza-caddy/v2` e versiona o CRS `4.10.0` em `platform/borda/crs`.
+- A imagem do Kong está fixada em `docker.io/library/kong:3.9.5`, em modo DB-less; Admin API fica em `127.0.0.1:8001`.
+- A restrição da porta operacional é feita no host (`127.0.0.1:8081:8081`). Dentro do container o Caddy escuta em todas as interfaces para o port-forward funcionar.
+- WAF roda com `SecRuleEngine DetectionOnly`; os logs JSON do Caddy registram as decisões. Não há bloqueio automático nesta fase.
+- O healthcheck do Neo4j usa `start_period: 90s` e `timeout: 30s` porque a inicialização do grafo demora mais que o padrão no Podman; sem isso, a cadeia `migracao -> seed -> catalogo` pode parar antes do Bolt aceitar conexões.
+
+## Limites a manter visíveis
+
+- Compose não impõe política fina de porta/direção.
+- Caddy+Kong únicos são SPOF no lab.
+- Coraza/CRS inicia em detecção; bloqueio após tuning.
+- Rate limit local em Kong não é distribuído.
+- Egress gateway detalhado continua fora de escopo.

@@ -2,6 +2,7 @@
 title: ADR-0001 — Papel dos componentes no SaaS
 slug: /0001
 status: accepted
+hide_table_of_contents: true
 ---
 
 A [necessidade de produto dos três componentes](/componentes) justifica catálogo, pedidos e pagamentos como capacidades comuns de SaaS. Decidimos que cada capacidade é um contexto com responsabilidade própria: catálogo expõe e mantém conhecimento de produtos, pedidos coordena o ciclo de vida do pedido e pagamentos reconcilia o resultado do provedor.

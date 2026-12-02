@@ -2,6 +2,7 @@
 title: ADR-0012 — Camada anti-corrupção para validação gRPC
 slug: /0012
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0003](/adr/0003) decidiu que pedidos valida a intenção por gRPC unário no catálogo, com prazo de 2 segundos e os códigos `OK`, `NOT_FOUND`, `FAILED_PRECONDITION` e `UNAVAILABLE`. Decidimos onde a tradução vive e como o outro Contexto delimitado deixa de contaminar o modelo de pedidos.

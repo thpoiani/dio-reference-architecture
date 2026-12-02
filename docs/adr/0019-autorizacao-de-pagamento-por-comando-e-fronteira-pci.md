@@ -2,6 +2,7 @@
 title: ADR-0019 — Autorização de pagamento por comando e fronteira PCI
 slug: /0019
 status: accepted
+hide_table_of_contents: true
 ---
 
 A [especificação de produto de pagamentos](/especificacoes/pagamentos) exigia um webhook como ponto de entrada do Resultado do provedor, e o [ADR-0004](/adr/0004) manteve pagamentos isolado dos outros contextos. A jornada one-shot do esforço 07 exercitou esse desenho sem alterar fronteiras. Este ADR registra a mudança de regra de negócio pedida para a evolução da série: o Pedido passa a **solicitar** a cobrança, pagamentos passa a **chamar** um provedor externo simulado e o cliente passa a saber do desfecho por SSE. O cenário de estudo é um componente de pagamentos que precisa respeitar o escopo PCI: a decisão prioriza uma fronteira estreita, com dado de pagamento trafegando apenas por canal autenticado e ponta a ponta.

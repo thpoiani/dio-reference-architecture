@@ -83,3 +83,28 @@ h3 {
   cursor: pointer;
   font-weight: 600;
 }
+
+/* Sumário lateral desligado no projeto inteiro (também no frontmatter). */
+.theme-doc-toc-desktop,
+.theme-doc-toc-mobile {
+  display: none !important;
+}
+
+/* Badge das seções ao vivo no sidebar, no estilo LAB do EKS Workshop.
+   O ::after do link continua sendo a seta; o badge vai no span do rótulo. */
+.sidebar-live-1 > .menu__list-item-collapsible > .menu__link > span {
+  align-items: center;
+  display: inline-flex;
+}
+
+.sidebar-live-1 > .menu__list-item-collapsible > .menu__link > span::after {
+  background: #6c757d;
+  border-radius: 4px;
+  color: #fff;
+  content: 'LIVE 1';
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  margin-left: 5px;
+  padding: 3px 5px;
+}

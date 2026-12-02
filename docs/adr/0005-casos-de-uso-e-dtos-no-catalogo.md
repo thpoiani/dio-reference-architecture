@@ -2,6 +2,7 @@
 title: ADR-0005 — Casos de uso e DTOs no catálogo
 slug: /0005
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0002](/adr/0002) fixou NestJS para o catálogo, mas não separou o que é caso de uso do que é adaptação HTTP. A implementação inicial deixou controllers na camada `api` e decorators do NestJS no domínio. Decidimos que `api` conterá somente casos de uso e DTOs de entrada e saída imutáveis, sem tipo de framework, banco ou mensageria; controllers, validação de request e DTOs de request/response ficam em `infra/http`, e a composição é feita por factories explícitas no módulo do NestJS.

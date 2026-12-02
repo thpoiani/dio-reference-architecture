@@ -8,6 +8,7 @@ on:
       - 'docs/product/**'
       - 'docs/glossary/**'
       - 'GLOSSARY.md'
+      - '.scratch/plataforma/**'
       - '.github/workflows/site.yml'
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - 'docs/product/**'
       - 'docs/glossary/**'
       - 'GLOSSARY.md'
+      - '.scratch/plataforma/**'
       - '.github/workflows/site.yml'
 
 permissions:

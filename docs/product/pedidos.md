@@ -2,6 +2,7 @@
 title: Especificação de produto — pedidos
 slug: /pedidos
 domain: Pedidos
+hide_table_of_contents: true
 ---
 
 ## Em 30 segundos

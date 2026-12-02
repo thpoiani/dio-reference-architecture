@@ -2,6 +2,7 @@
 title: ADR-0013 — CloudEvents e tópico de pedidos
 slug: /0013
 status: accepted
+hide_table_of_contents: true
 ---
 
 O [ADR-0003](/adr/0003) exigiu que o registro da intenção seja anunciado no Kafka em JSON. Decidimos o envelope, o tópico e o momento da publicação, seguindo o padrão já registrado no [ADR-0006](/adr/0006) para o catálogo.

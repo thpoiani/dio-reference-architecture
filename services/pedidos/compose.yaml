@@ -29,12 +29,19 @@ x-pedidos: &pedidos
   build:
     context: .
   image: dio-pedidos:local
+  # Runtime distroless (ADR-0007): healthcheck pela classe Java, sem shell.
   healthcheck:
-    test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health"]
+    test:
+      - CMD
+      - java
+      - -cp
+      - /app/healthcheck
+      - io.dio.pedidos.infra.healthcheck.Healthcheck
     interval: 3s
-    timeout: 3s
+    # A JVM leva alguns segundos para responder sob carga; 3s dava timeout falso.
+    timeout: 10s
     retries: 30
-    start_period: 20s
+    start_period: 30s
 
 services:
   mysql:
@@ -44,6 +51,7 @@ services:
       MYSQL_DATABASE: pedidos
       MYSQL_USER: pedidos
       MYSQL_PASSWORD: pedidos-lab
+    networks: [dados-pedidos]
     volumes:
       - pedidos-mysql-data:/var/lib/mysql
     healthcheck:
@@ -58,6 +66,7 @@ services:
     environment:
       <<: *liquibase-env
     command: [update]
+    networks: [dados-pedidos]
     depends_on:
       mysql:
         condition: service_healthy
@@ -67,6 +76,7 @@ services:
     environment:
       <<: *liquibase-env
     command: [update]
+    networks: [dados-pedidos]
     depends_on:
       migracao-pedidos:
         condition: service_completed_successfully
@@ -76,8 +86,7 @@ services:
     environment:
       <<: *pedidos-env
       PAGAMENTOS_GRPC_TARGET: pagamentos:50052
-    ports:
-      - "${PEDIDOS_PORT:-8081}:8080"
+    networks: [interna, dados-pedidos, ponte-pagamentos]
     depends_on:
       <<: *pedidos-deps
       pagamentos:
@@ -91,8 +100,7 @@ services:
     environment:
       <<: *pedidos-env
       PAGAMENTOS_GRPC_TARGET: pagamentos-provedor-indisponivel:50052
-    ports:
-      - "${PEDIDOS_SEM_PROVEDOR_PORT:-8085}:8080"
+    networks: [interna, dados-pedidos, ponte-pagamentos]
     depends_on:
       <<: *pedidos-deps
       pagamentos-provedor-indisponivel:
@@ -110,6 +118,7 @@ services:
         "CREATE DATABASE IF NOT EXISTS pedidos_sem_projecao;
         GRANT ALL PRIVILEGES ON pedidos_sem_projecao.* TO 'pedidos'@'%';
         FLUSH PRIVILEGES;"
+    networks: [dados-pedidos]
     depends_on:
       mysql:
         condition: service_healthy
@@ -123,6 +132,7 @@ services:
       LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
       LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog-sem-projecao.yaml
     command: [update]
+    networks: [dados-pedidos]
     depends_on:
       pedidos-sem-projecao-schema:
         condition: service_completed_successfully
@@ -134,6 +144,7 @@ services:
       <<: *pedidos-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos_sem_projecao?useSSL=false&allowPublicKeyRetrieval=true
       PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    networks: [interna, dados-pedidos, ponte-pagamentos]
     depends_on:
       pedidos-sem-projecao-schema:
         condition: service_completed_successfully
@@ -152,6 +163,7 @@ services:
       SPRING_PROFILES_ACTIVE: projecao
       KAFKA_BROKER: kafka:19092
       PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    networks: [interna, dados-pedidos, ponte-pagamentos]
     depends_on:
       <<: *pedidos-deps
       pagamentos:
@@ -171,8 +183,7 @@ services:
       SPRING_PROFILES_ACTIVE: mensageria
       KAFKA_BROKER: kafka:19092
       PAGAMENTOS_GRPC_TARGET: pagamentos-mensageria:50052
-    ports:
-      - "${PEDIDOS_MENSAGERIA_PORT:-8083}:8080"
+    networks: [interna, dados-pedidos, ponte-pagamentos]
     depends_on:
       <<: *pedidos-deps
       pagamentos-mensageria:
@@ -190,8 +201,7 @@ services:
       SPRING_PROFILES_ACTIVE: mensageria
       KAFKA_BROKER: kafka-indisponivel:19092
       PAGAMENTOS_GRPC_TARGET: pagamentos-kafka-indisponivel:50052
-    ports:
-      - "${PEDIDOS_KAFKA_INDISPONIVEL_PORT:-8084}:8080"
+    networks: [interna, dados-pedidos, ponte-pagamentos]
     depends_on:
       <<: *pedidos-deps
       pagamentos-kafka-indisponivel:
@@ -206,6 +216,7 @@ services:
       PEDIDOS_URL: http://pedidos:8080
       PEDIDOS_SEM_PROVEDOR_URL: http://pedidos-provedor-indisponivel:8080
       PEDIDOS_SEM_PROJECAO_URL: http://pedidos-sem-projecao:8080
+    networks: [interna]
     depends_on:
       pedidos:
         condition: service_healthy
@@ -226,6 +237,7 @@ services:
     environment:
       PEDIDOS_URL: http://pedidos:8080
       CATALOGO_URL: http://catalogo:3000
+    networks: [interna]
     depends_on:
       pedidos:
         condition: service_healthy
@@ -244,6 +256,7 @@ services:
       PEDIDOS_SEM_KAFKA_URL: http://pedidos-kafka-indisponivel:8080
       KAFKA_BROKER: kafka:19092
       KAFKA_TOPICO_PEDIDOS: dio.pedidos.v1
+    networks: [interna]
     depends_on:
       pedidos-mensageria:
         condition: service_healthy
