@@ -1,0 +1,57 @@
+# Borda L7 (ADR-0022): TLS/reverse proxy + WAF (Coraza/CRS).
+# No laboratório, expomos HTTP em :8080 para didática; produção deve usar HTTPS/ACME.
+{
+	admin off
+	auto_https off
+	order coraza_waf first
+	log {
+		output stdout
+		format json
+	}
+}
+
+:8080 {
+	log
+
+	# WAF - Coraza + OWASP CRS (modo detecção inicial; ajustar para bloqueio após tuning).
+	coraza_waf {
+		directives `
+			Include /etc/coraza/coraza.conf-recommended
+			Include /etc/coraza/crs/crs-setup.conf.example
+			Include /etc/coraza/crs/rules/*.conf
+			SecRuleEngine DetectionOnly
+		`
+	}
+
+	# Deny explícito na borda para superfícies sensíveis/internas.
+	@sensiveis path /pagamentos /pagamentos/* /cde /cde/* /admin /admin/* /metrics /metrics/* /kong /kong/*
+	handle @sensiveis {
+		respond "not found" 404
+	}
+
+	# Rotas públicas explícitas (deny by default pelo gateway/upstreams).
+	@produtos path /produtos /produtos/*
+	handle @produtos {
+		reverse_proxy kong:8000
+	}
+
+	@pedidos path /pedidos /pedidos/*
+	handle @pedidos {
+		reverse_proxy kong:8000
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle {
+		respond "not found" 404
+	}
+}
+
+:8081 {
+	# A exposição restrita é feita pelo host (127.0.0.1:8081:8081); dentro do
+	# container precisamos ouvir em todas as interfaces para o port-forward chegar.
+	respond /healthz "ok" 200
+	respond "not found" 404
+}

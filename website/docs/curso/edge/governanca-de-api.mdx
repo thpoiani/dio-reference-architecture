@@ -1,0 +1,115 @@
+---
+title: Governança de API
+description: OpenAPI, padrões de contrato, lint com Spectral e documentação de APIs na borda.
+slug: /edge/governanca-de-api
+sidebar_position: 5
+hide_table_of_contents: true
+---
+
+# Governança de API
+
+<p className="dio-kicker">OpenAPI · API Standards · Spectral · documentação</p>
+
+## Em 30 segundos
+
+A borda controla *quem entra* e *como entra*. Governança de API controla *como a API é descrita, validada e descoberta*. Sem contrato, cada consumidor integra por tentativa e erro; sem padrão, cada serviço expõe um estilo diferente; sem documentação confiável, a borda vira uma caixa-preta.
+
+## OpenAPI Specification
+
+A [OpenAPI Specification](https://www.openapis.org/) (OAS) descreve a API em formato legível por máquina: rotas, métodos, parâmetros, corpos, respostas, autenticação e exemplos. Em OpenAPI 3.x, o documento pode ser YAML ou JSON.
+
+```yaml
+openapi: 3.1.0
+info:
+  title: Catálogo
+  version: 1.0.0
+paths:
+  /produtos:
+    get:
+      summary: Lista produtos
+      responses:
+        '200':
+          description: Lista de produtos
+```
+
+O contrato serve como fonte única para revisão, geração de documentação, validação em CI e, quando desejado, geração de configuração de gateway.
+
+## Padrões de API e Spectral
+
+**API Standards** são regras que a equipe adota: nomes de recursos, paginação, erros, versionamento, segurança, descrições obrigatórias, uso de HTTPS, formatos de ID e convenções de resposta. O padrão precisa ser verificável, não só escrito em wiki.
+
+[Spectral](https://stoplight.io/open-source/spectral) é um linter para OpenAPI/AsyncAPI/JSON Schema. Ele aplica regras sobre o documento e aponta violações com severidade (`error`, `warn`, `info`, `hint`). Um ruleset pode estender regras padrão e adicionar regras da equipe:
+
+```yaml
+extends: ["spectral:oas"]
+rules:
+  operation-description:
+    description: Operações devem ter descrição.
+    given: $.paths[*][get,post,put,patch,delete]
+    then:
+      field: description
+      function: truthy
+```
+
+```bash
+# lint local ou em CI
+npx @stoplight/spectral-cli lint openapi.yaml --ruleset .spectral.yaml
+```
+
+### Spectral e Kong
+
+A integração é natural no pipeline, não como plugin de runtime no data plane:
+
+| Ponto de integração | Como funciona | Observação |
+| --- | --- | --- |
+| **CI/CD** | Spectral valida a spec antes de gerar/aplicar config | Falha o pipeline quando a regra é violada |
+| **`deck file lint`** | O [decK](https://developer.konghq.com/deck/) lint usa regras no formato Spectral/vacuum para arquivos declarativos | Útil para validar o YAML do Kong, não só o OpenAPI |
+| **`deck file openapi2kong`** | Converte OpenAPI em configuração declarativa do Kong | A spec validada vira rota/serviço/plugin no gateway |
+| **Konnect** | O catálogo de APIs do Konnect valida specs com Spectral | Experiência de catálogo/pesquisa pode degradar com spec inválida |
+
+Fluxo típico:
+
+```bash
+spectral lint openapi.yaml --ruleset .spectral.yaml
+deck file openapi2kong --spec openapi.yaml --output-file kong.yaml
+deck gateway diff kong.yaml
+deck gateway sync kong.yaml
+```
+
+No laboratório atual, o Kong recebe configuração declarativa (`kong.yml`) e não há pipeline de catálogo; o ponto didático é: **o contrato deve ser validado antes de virar configuração de borda**.
+
+## Documentação de API
+
+Documentação boa é gerada ou sincronizada a partir do contrato, com contexto humano por perto. Ferramentas comuns:
+
+| Ferramenta | Perfil | Quando usar |
+| --- | --- | --- |
+| **Swagger UI** | Console interativo, “try it” familiar | Debug/exploração rápida |
+| **Redoc** | Referência longa, leitura confortável | Documentação pública grande |
+| **Stoplight Elements** | Componentes Web/React embutíveis | Portal próprio com docs embutidas |
+| **RapiDoc/Scalar** | Alternativas leves/modernas | Casos específicos de UX/self-host |
+
+### Stoplight Elements e Kong
+
+[Stoplight Elements](https://stoplight.io/open-source/elements) não é um plugin nativo do Kong. A integração prática é:
+
+- **Hospedar como serviço estático** atrás do Kong/Caddy, apontando `apiDescriptionUrl` para a spec publicada.
+- **Embutir em um portal existente** como Web Component ou componente React.
+- **Controlar acesso** pela própria borda: se a doc é interna, a rota da documentação passa por autenticação/rede restrita.
+
+```html
+<elements-api
+  apiDescriptionUrl="/openapi/catalogo.yaml"
+  router="hash"
+  layout="sidebar"
+/>
+```
+
+### Kong tem documentação de API?
+
+Depende da distribuição:
+
+- **Kong Gateway (OSS/Enterprise self-managed)**: não tem um portal de desenvolvedor completo embutido como produto principal; a documentação costuma ser servida por ferramenta externa, portal próprio ou serviço estático roteado pelo gateway.
+- **Kong Konnect Dev Portal**: produto gerenciado com catálogo, publicação de OpenAPI/AsyncAPI, páginas Markdown, customização, controle de acesso e configurações do renderer (Try it, Insomnia, schemas, servidores etc.).
+
+Para o laboratório, a decisão é manter a documentação no Docusaurus e tratar o contrato OpenAPI como artefato de governança; um Dev Portal completo seria outro componente com custo operacional e de produto.

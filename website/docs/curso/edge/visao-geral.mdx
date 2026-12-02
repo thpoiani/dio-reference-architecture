@@ -1,0 +1,34 @@
+---
+title: Visão geral
+description: Ponto de entrada externo com DNS, TLS, WAF e gateway de API.
+slug: /edge/visao-geral
+sidebar_position: 1
+hide_table_of_contents: true
+---
+
+# Edge — Visão geral
+
+<p className="dio-kicker">ADR-0022 · DNS · TLS · WAF · API Gateway</p>
+
+## Em 30 segundos
+
+Depois da segmentação interna, o sistema precisa de uma entrada controlada. A borda recebe tráfego externo, termina TLS, aplica WAF/rate limit e roteia apenas o que é público. `pagamentos` e dados permanecem fora da superfície pública.
+
+## Cadeia de entrada
+
+```mermaid
+flowchart LR
+  C[Cliente] --> DNS[DNS]
+  DNS --> CADDY[Caddy\nTLS + Coraza/CRS]
+  CADDY --> KONG[Kong\nrotas + auth + rate limit]
+  KONG --> CAT[catalogo]
+  KONG --> PED[pedidos]
+  KONG -. sem rota .-> PAG[pagamentos/CDE]
+```
+
+## Decisões centrais
+
+- **Caddy**: edge L7, TLS/ACME, reverse proxy, WAF Coraza/CRS.
+- **Kong**: API gateway, rotas, políticas, upstream LB/health checks.
+- **Deny by default**: só `/produtos*` e `/pedidos*` públicos.
+- **Sem exposição de CDE/admin**: admin local/restrito.

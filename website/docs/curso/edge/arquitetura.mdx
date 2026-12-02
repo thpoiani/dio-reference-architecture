@@ -1,0 +1,31 @@
+---
+title: Arquitetura
+description: DNS, L4/L7, reverse proxy, load balancer e gateway de API.
+slug: /edge/arquitetura
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# Arquitetura de borda
+
+## Componentes
+
+| Componente | Camada | Função | No lab |
+| --- | --- | --- | --- |
+| DNS | nome | resolve entrypoint | `localhost` / hosts |
+| Caddy | L7 | TLS, reverse proxy, headers, Coraza/CRS | `caddy:8080`, op `127.0.0.1:8081` |
+| Kong | L7 | gateway, rotas, plugins, upstream LB | `kong:8000` interno |
+| Serviços | L7 | regras de negócio | catálogo/pedidos em redes privadas |
+
+## L4 vs L7
+
+- **L4** balanceia conexão/fluxo (IP/porta/protocolo). Bom para desempenho e TCP/UDP genérico.
+- **L7** entende HTTP (host/path/header/body). Necessário para WAF, roteamento por rota, auth e rate limit fino.
+
+## Load balancer, reverse proxy, API gateway
+
+- **Load balancer:** distribui entre targets saudáveis; health checks; algoritmos.
+- **Reverse proxy:** termina conexões e encaminha para backend; oculta topologia.
+- **API gateway:** reverse proxy especializado em API; auth, quotas, rate limit, transformação, observabilidade.
+
+Kong faz load balancing L7 entre targets de upstream; não remove a necessidade de redundância da própria borda em produção.

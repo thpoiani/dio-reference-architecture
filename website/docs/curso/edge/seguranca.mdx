@@ -1,0 +1,34 @@
+---
+title: Segurança
+description: WAF, rate limit, IP/geo, auth e limites de defesa em profundidade.
+slug: /edge/seguranca
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# Segurança na borda
+
+## Controles
+
+| Risco | Primário | Borda | Nota |
+| --- | --- | --- | --- |
+| SQLi/XSS/RCE | código seguro | Coraza + OWASP CRS | WAF não corrige código. |
+| DDoS/abuso L7 | app eficiente, cache | rate limit, WAF, challenge | L3/L4 volumétrico precisa provedor. |
+| Brute force | MFA/auth forte | rate limit, IP reputation | IP não é identidade. |
+| Exposição indevida | AuthZ no serviço | deny by default, rotas explícitas | CDE sem rota pública. |
+
+## Coraza / ModSecurity / CRS
+
+- **ModSecurity/libmodsecurity:** engine WAF clássico, SecLang.
+- **Coraza:** engine WAF em Go, compatível com SecLang e CRS, integração moderna.
+- **OWASP CRS:** regras gerenciadas para ataques comuns (SQLi, XSS, LFI/RCE, scanners etc.). Começar em detecção, tunar e depois bloquear.
+
+## Rate limit, IP e geo
+
+- **Rate limit:** por rota/consumidor/IP; `429` e `Retry-After`; estado distribuído em produção.
+- **IP allow/deny:** listas explícitas; confiar em origem real só com proxy confiável.
+- **Geo blocking:** observação antes de bloqueio; falso positivo e contorno por VPN.
+
+## Auth no gateway
+
+Gateway como PEP: JWT/OIDC, forward auth, API key/mTLS, OPA. IdP possíveis: Keycloak, Authentik, Zitadel, Auth0. Autorização fina permanece no domínio.

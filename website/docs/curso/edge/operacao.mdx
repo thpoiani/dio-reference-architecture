@@ -1,0 +1,45 @@
+---
+title: Operação
+description: Observabilidade, SIEM, escalabilidade e checklist de verificação.
+slug: /edge/operacao
+sidebar_position: 4
+hide_table_of_contents: true
+---
+
+# Operação da borda
+
+## Observabilidade e SIEM
+
+- Logs estruturados: request id, rota, status, latência, IP confiável, ação WAF/rate-limit.
+- Não logar segredos/tokens/dados sensíveis.
+- Encaminhar para SIEM em produção: Splunk, Elastic Security, Microsoft Sentinel, Wazuh, OpenSearch Security Analytics.
+- Alarmes: 5xx/4xx anômalo, pico 429, bloqueios WAF, falha health check, expiração de cert.
+
+AWS API Gateway best practices mapeiam para: least privilege, logging, alarms, audit trail, config/compliance, Security Hub/postura. No ambiente agnóstico, aplicar equivalentes.
+
+## Escalabilidade e elasticidade
+
+- **Escalabilidade:** capacidade de crescer (vertical/horizontal).
+- **Elasticidade:** ajustar automaticamente conforme demanda.
+- Borda única no lab = SPOF aceitável; produção precisa múltiplas instâncias + LB + autoscaling.
+- Kong upstreams balanceiam backends; rate limit distribuído requer storage compartilhado.
+
+## Verificação
+
+```bash
+node scripts/verify-rede.mjs
+node scripts/verify-borda.mjs
+node scripts/verify-borda.mjs --rate-limit
+```
+
+O smoke confirma: saúde em `8080` e no loopback `8081`; `/produtos` e `/produtos/{id}` chegam ao catálogo via `Caddy -> Kong`; `GET /pedidos` responde `405` no serviço; limite do Kong é anunciado em `Ratelimit-Limit`; a janela esgotada devolve `429` com `Retry-After`; `/pagamentos`, `/cde`, `/admin` e rotas desconhecidas devolvem `404`. Logs JSON do Caddy mostram Coraza/CRS em `DetectionOnly`.
+
+```bash
+# sondas manuais
+curl -i http://localhost:8080/healthz
+curl -i http://127.0.0.1:8081/healthz
+curl -i http://localhost:8080/produtos
+curl -i http://localhost:8080/nao-existe
+```
+
+Checklist verificado: só Caddy publica portas; Kong/CDE sem rota pública; admin não exposto; WAF em detecção; `429` com `Retry-After`; logs com correlação.
