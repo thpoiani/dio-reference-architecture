@@ -59,6 +59,8 @@ falha se o arquivo passar de N linhas", não "melhorar testes".
 
 ## Caso 1 — Cloudflare, 18/11/2025
 
+**Postmortem oficial:** [Cloudflare outage on November 18, 2025](https://blog.cloudflare.com/18-november-2025-outage/)
+
 **O que aconteceu:** uma mudança de permissões no ClickHouse fez uma consulta
 usada pelo Bot Management retornar linhas duplicadas. O arquivo de features
 mais que dobrou de tamanho e passou do limite de 200 features do proxy. O FL2
@@ -79,6 +81,8 @@ propagação global foi o multiplicador.
 
 ## Caso 2 — Cloudflare, 05/12/2025
 
+**Postmortem oficial:** [Cloudflare outage on December 5, 2025](https://blog.cloudflare.com/5-december-2025-outage/)
+
 **O que aconteceu:** ao aumentar o buffer de body do WAF de 128 KB para 1 MB
 para mitigar a CVE-2025-55182 (React Server Components), a ferramenta interna
 de teste não suportou o novo tamanho. Desligar a ferramenta via configuração
@@ -97,6 +101,8 @@ segurança quando a alternativa é derrubar todo o tráfego. A coincidência com
 incidente de novembro não é causal, mas mostra o mesmo padrão de deploy.
 
 ## Caso 3 — Vercel/AWS, 20/10/2025
+
+**Postmortem oficial:** [Update regarding Vercel service disruption on October 20, 2025](https://vercel.com/blog/update-regarding-vercel-service-disruption-on-october-20-2025)
 
 **O que aconteceu:** a indisponibilidade do `us-east-1` da AWS gerou dois
 incidentes na Vercel. O primeiro atingiu o tráfego de produção: o Regional Cache
@@ -135,3 +141,17 @@ raciocínio:
 
 O postmortem do laboratório não precisa ser longo; precisa ser honesto e gerar
 uma ação verificável.
+
+## Fontes
+
+Os três casos são analisados a partir dos postmortems publicados pelos próprios
+fornecedores. Leia o documento original antes de citar números ou horários:
+
+| Data | Organização | Postmortem |
+| --- | --- | --- |
+| 18/11/2025 | Cloudflare | [Cloudflare outage on November 18, 2025](https://blog.cloudflare.com/18-november-2025-outage/) |
+| 05/12/2025 | Cloudflare | [Cloudflare outage on December 5, 2025](https://blog.cloudflare.com/5-december-2025-outage/) |
+| 20/10/2025 | Vercel/AWS | [Update regarding Vercel service disruption on October 20, 2025](https://vercel.com/blog/update-regarding-vercel-service-disruption-on-october-20-2025) |
+
+A análise desta página é um recorte didático: o documento original tem a
+linha do tempo completa, as decisões internas e as ações de follow-up.
