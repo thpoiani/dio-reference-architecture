@@ -1,6 +1,15 @@
 _format_version: "3.0"
 _transform: true
 
+# Live 03: trace distribuído no gateway. O plugin usa OTLP/HTTP para o
+# collector; a instrumentação do Kong precisa de tracing_instrumentations=all.
+plugins:
+  - name: opentelemetry
+    config:
+      traces_endpoint: http://otel-collector:4318/v1/traces
+      queue:
+        max_batch_size: 200
+
 services:
   - name: catalogo
     url: http://catalogo:3000

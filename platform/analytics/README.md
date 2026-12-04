@@ -4,6 +4,10 @@ Este diretório concentra a Live 02: CDC do MySQL, eventos do Kafka, snapshot
 opcional do Neo4j, lakehouse Iceberg/RustFS/Polaris, Trino, dbt, Airflow,
 Great Expectations e Superset.
 
+## Runtime
+
+O runtime principal é **Docker**. O Podman continua aceito como fallback, mas o caminho de log da Live 03 usa o driver `fluentd` do Docker. Se o CLI do Docker não estiver no `PATH`, adicione `~/.docker/bin` ou use `CONTAINER_CMD`.
+
 ## Profiles
 
 | Profile | O que sobe | Quando usar |
@@ -20,8 +24,8 @@ Nenhum serviço de dados publica porta no host.
 ## Subir o caminho principal
 
 ```sh
-podman compose --profile core up -d
-podman compose --profile core run --rm --no-deps dbt
+docker compose --profile core up -d
+docker compose --profile core run --rm --no-deps dbt
 npm run verify:analytics
 ```
 
@@ -32,7 +36,7 @@ funil e frescor.
 ### Demo narrada (API → MySQL → Kafka → CDC → lake)
 
 ```sh
-podman compose --profile core --profile mensageria up -d
+docker compose --profile core --profile mensageria up -d
 npm run demo:dados
 ```
 
@@ -56,13 +60,13 @@ A execução de referência mediu **12s** do POST até o bronze e **4s** desde o
 ## Airflow e qualidade
 
 ```sh
-podman compose --profile core --profile orchestration up -d airflow
+docker compose --profile core --profile orchestration up -d airflow
 ```
 
 - UI: `http://127.0.0.1:8089` (`admin` / `admin-lab`, apenas local).
 - DAG: `dados_analytics_pipeline`, agenda horária e execução manual.
 - A DAG nasce pausada. Para habilitar o agendamento:
-  `podman exec <container-airflow> airflow dags unpause dados_analytics_pipeline`.
+  `docker exec <container-airflow> airflow dags unpause dados_analytics_pipeline`.
 - Tasks: `dbt_build` → `gx_checkpoint` → `publish_data_docs`.
 
 O `gx_checkpoint` executa quatro suites no Trino:
@@ -80,7 +84,7 @@ Os Data Docs são gravados em `s3://lakehouse/_quality/data_docs/` e servidos
 em `http://127.0.0.1:8090` pelo profile `quality`.
 
 ```sh
-podman compose --profile core --profile quality up -d data-docs
+docker compose --profile core --profile quality up -d data-docs
 ```
 
 O GX usa um venv isolado (`/home/airflow/.gx-venv`) dentro da imagem do
@@ -90,7 +94,7 @@ Airflow; o dbt continua no ambiente principal. Os arquivos gerados ficam em
 ## Superset
 
 ```sh
-podman compose --profile core --profile bi up -d superset
+docker compose --profile core --profile bi up -d superset
 ```
 
 - UI: `http://127.0.0.1:8088` (`admin` / `admin-lab`, apenas local).

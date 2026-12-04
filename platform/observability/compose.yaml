@@ -1,0 +1,76 @@
+services:
+  openobserve:
+    profiles: [observability]
+    image: public.ecr.aws/zinclabs/openobserve:v1.1.2
+    environment:
+      ZO_DATA_DIR: /data
+      ZO_ROOT_USER_EMAIL: admin@example.local
+      ZO_ROOT_USER_PASSWORD: Observe-lab1!
+      ZO_TELEMETRY: "false"
+      ZO_MMDB_DISABLE_DOWNLOAD: "true"
+      ZO_COMPACT_DATA_RETENTION_DAYS: "3"
+    volumes:
+      - openobserve-data:/data
+    ports:
+      - "127.0.0.1:8091:5080"
+    networks: [admin, interna]
+    mem_limit: 1g
+    cpus: 1
+    restart: unless-stopped
+
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    environment:
+      OPENOBSERVE_AUTH: ${OPENOBSERVE_AUTH:-YWRtaW5AZXhhbXBsZS5sb2NhbDpPYnNlcnZlLWxhYjEh}
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    networks: [interna, ponte-pagamentos]
+    depends_on:
+      - openobserve
+    mem_limit: 512m
+    cpus: 1
+    restart: unless-stopped
+
+  # Provisiona dashboards, destino e alertas de forma idempotente. Roda uma vez
+  # após o OpenObserve ficar disponível; `npm run up:observability` o inclui.
+  openobserve-init:
+    profiles: [observability]
+    image: docker.io/library/node:26-alpine
+    environment:
+      OPENOBSERVE_URL: http://openobserve:5080
+      OPENOBSERVE_USER: admin@example.local
+      OPENOBSERVE_PASSWORD: Observe-lab1!
+      OPENOBSERVE_ORG: default
+      OPENOBSERVE_DESTINATION: lab-webhook
+      OPENOBSERVE_DESTINATION_URL: https://httpbin.org/post
+    volumes:
+      - ./openobserve-init.mjs:/init.mjs:ro
+    command: ["node", "/init.mjs"]
+    # OpenObserve também está em `interna`; o init não precisa do plano admin.
+    networks: [interna]
+    depends_on:
+      - openobserve
+    restart: "no"
+
+  fluent-bit:
+    profiles: [observability]
+    image: docker.io/fluent/fluent-bit:5.2.1
+    volumes:
+      - ./fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - ./fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
+      - ./fluent-bit/enrich.lua:/fluent-bit/etc/enrich.lua:ro
+    ports:
+      - "127.0.0.1:24224:24224"
+    # `admin` primeiro: o daemon do Docker Desktop alcança o port-forward
+    # via host.docker.internal; `interna` é a rede de trabalho.
+    networks: [admin, interna]
+    depends_on:
+      - otel-collector
+    mem_limit: 256m
+    cpus: 0.5
+    restart: unless-stopped
+
+volumes:
+  openobserve-data:

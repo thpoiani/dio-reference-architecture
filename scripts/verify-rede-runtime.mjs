@@ -2,22 +2,20 @@
 // Verificação runtime da ADR-0021: sondas positivas e negativas de isolamento.
 // Requer a stack ativa. Uso: node scripts/verify-rede-runtime.mjs
 import { execFileSync } from 'node:child_process';
-
-const candidates = process.env.COMPOSE_CMD
-  ? [[process.env.COMPOSE_CMD, []]]
-  : [['docker', ['compose']], ['podman', ['compose']]];
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 
 function run(cmd, args, opts = {}) {
   return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000, ...opts }).trim();
 }
 
 function detectEngine() {
-  for (const [cmd] of candidates) {
-    const engine = cmd === 'docker' ? 'docker' : 'podman';
+  const homeDocker = path.join(process.env.HOME ?? '', '.docker/bin/docker');
+  const candidates = [process.env.CONTAINER_CMD, 'docker', homeDocker, 'podman']
+    .filter((candidate) => candidate && (candidate === 'docker' || candidate === 'podman' || existsSync(candidate)));
+  for (const engine of candidates) {
     try { run(engine, ['version', '--format', '{{.Client.Version}}']); return engine; } catch {}
   }
-  // fallback
-  try { run('podman', ['version', '--format', '{{.Client.Version}}']); return 'podman'; } catch {}
   return 'docker';
 }
 

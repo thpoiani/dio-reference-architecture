@@ -59,7 +59,7 @@ Há seis workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos
 
 ## Rodando o laboratório
 
-Requer Docker Compose 2.20.3+ (ou `podman compose`).
+Docker é o runtime principal do laboratório (Docker Desktop + Docker Compose 2.20.3+). Podman continua como fallback para ambientes antigos.
 
 ```bash
 docker compose up --build -d
@@ -98,14 +98,14 @@ A imagem do Kong está fixada em `3.9.5`. O Caddy é buildado localmente com `co
 O caminho analítico usa os mesmos Kafka e MySQL, mas grava em um lakehouse Iceberg no RustFS e consulta pelo Trino. Nenhum serviço de dados publica porta no host; as UIs administrativas ficam em loopback.
 
 ```bash
-podman compose --profile core up -d
-podman compose --profile core run --rm --no-deps dbt
+docker compose --profile core up -d
+docker compose --profile core run --rm --no-deps dbt
 npm run verify:analytics
 
 # opcional: orquestração, qualidade e BI
-podman compose --profile core --profile orchestration up -d airflow   # 127.0.0.1:8089
-podman compose --profile core --profile quality up -d data-docs       # 127.0.0.1:8090
-podman compose --profile core --profile bi up -d superset             # 127.0.0.1:8088
+docker compose --profile core --profile orchestration up -d airflow   # 127.0.0.1:8089
+docker compose --profile core --profile quality up -d data-docs       # 127.0.0.1:8090
+docker compose --profile core --profile bi up -d superset             # 127.0.0.1:8088
 ```
 
 O dbt constrói `silver` e `gold`; o GX valida 5 suites; o Superset mostra funil e reconciliação. Os detalhes operacionais, credenciais locais e limites de memória estão em [`platform/analytics/README.md`](platform/analytics/README.md).
@@ -113,7 +113,7 @@ O dbt constrói `silver` e `gold`; o GX valida 5 suites; o Superset mostra funil
 Para a demo de sala, com evidência passo a passo:
 
 ```bash
-podman compose --profile core --profile mensageria up -d
+docker compose --profile core --profile mensageria up -d
 npm run demo:dados
 ```
 
@@ -126,6 +126,26 @@ npm run prova:frescor
 ```
 
 A referência mediu 12s do POST até o bronze e 4s desde o último commit.
+
+## Observabilidade (Live 03)
+
+O runtime principal é Docker. O caminho de observabilidade sobe apps/borda com
+o log driver `fluentd`, Fluent Bit, OTel Collector e OpenObserve:
+
+```bash
+npm run up:observability
+npm run verify:observability
+```
+
+O OpenObserve fica em `http://127.0.0.1:8091`; o detalhamento, portas,
+credenciais, instrumentação, dashboards e alertas estão em
+[`platform/observability/README.md`](platform/observability/README.md).
+
+O caminho completo de um checkout atravessa Caddy → Kong → pedidos →
+pagamentos → PostgreSQL → provedor no mesmo trace. Para a jornada com projeção
+de produtos, suba `backfill-produtos` e `pedidos-projecao` com o profile
+`mensageria` antes de validar. A seção SRE do site fica em
+`website/docs/curso/sre/`.
 
 ## Eventos de produto no Kafka
 
@@ -172,6 +192,7 @@ O profile `simulacao` também habilita as instâncias de pedidos e pagamentos qu
 - `platform/mensageria/` — Kafka, operação didática de escrita e verificação dos eventos.
 - `platform/simulador/` — simulador one-shot da jornada dos três serviços.
 - `platform/analytics/` — CDC, Kafka Connect, Iceberg/RustFS, Polaris, Trino, dbt, Airflow, Great Expectations, Superset e consultas de verificação.
+- `platform/observability/` — OpenObserve, OTel Collector, Fluent Bit e o log driver Docker da Live 03.
 - `services/catalogo/` — serviço NestJS, domínio, borda REST, validação gRPC e eventos de produto do catálogo.
 - `.scratch/plataforma/` — especificações e tickets da evolução, em ordem numérica.
 - `docs/adr/` — decisões de arquitetura.

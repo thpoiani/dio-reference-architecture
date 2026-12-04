@@ -81,6 +81,42 @@ if (existsSync(workflow)) {
   );
 }
 
+// Live 03: o zero-code precisa carregar antes do Nest e o logger precisa
+// continuar sendo o nativo em JSON, com correlação OTel.
+const pacoteCatalogo = JSON.parse(
+  readFileSync(path.join(raiz, 'services/catalogo/package.json'), 'utf8'),
+);
+for (const dependencia of [
+  '@opentelemetry/api',
+  '@opentelemetry/auto-instrumentations-node',
+  '@opentelemetry/instrumentation',
+]) {
+  check(
+    Boolean(pacoteCatalogo.dependencies?.[dependencia]),
+    `catálogo deve fixar a dependência ${dependencia}`,
+  );
+}
+const dockerfileCatalogo = readFileSync(
+  path.join(raiz, 'services/catalogo/Dockerfile'),
+  'utf8',
+);
+check(
+  dockerfileCatalogo.includes('--experimental-loader=@opentelemetry/instrumentation/hook.mjs') &&
+    dockerfileCatalogo.includes('--import') &&
+    dockerfileCatalogo.includes('@opentelemetry/auto-instrumentations-node/register'),
+  'catálogo deve carregar o zero-code OTel antes do Nest',
+);
+const mainCatalogo = readFileSync(
+  path.join(raiz, 'services/catalogo/src/main.ts'),
+  'utf8',
+);
+check(
+  mainCatalogo.includes('TraceConsoleLogger') &&
+    mainCatalogo.includes('json: true') &&
+    mainCatalogo.includes('flattenParams: true'),
+  'catálogo deve usar o logger JSON com correlação OTel',
+);
+
 if (falhas.length > 0) {
   for (const falha of falhas) {
     console.error(`- ${falha}`);

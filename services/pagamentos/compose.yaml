@@ -16,6 +16,9 @@ x-pagamentos-env: &pagamentos-env
   DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
   PROVEDOR_URL: http://provedor-stub:8080
   GRPC_PORT: "50052"
+  # Live 03: o launcher OTel está no CMD, mas a exportação só liga no
+  # compose.observability.yaml.
+  OTEL_SDK_DISABLED: "true"
 
 x-pagamentos: &pagamentos
   build:

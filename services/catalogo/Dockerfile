@@ -28,4 +28,4 @@ EXPOSE 3000
 # O distroless define ENTRYPOINT ["node"]; zerá-lo permite que o healthcheck
 # do Compose use CMD ["node", ...] sem duplicar o interpretador.
 ENTRYPOINT []
-CMD ["node", "dist/main.js"]
+CMD ["node", "--experimental-loader=@opentelemetry/instrumentation/hook.mjs", "--import", "@opentelemetry/auto-instrumentations-node/register", "dist/main.js"]

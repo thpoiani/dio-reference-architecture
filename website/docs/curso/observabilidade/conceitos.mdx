@@ -1,0 +1,140 @@
+---
+title: Observabilidade — Conceitos
+description: Sinais, spans, contexto, propagação, Golden Signals, amostragem e o Collector.
+keywords:
+  - conceitos
+  - trace
+  - span
+  - métricas
+  - logs
+  - RED
+  - Golden Signals
+  - sampling
+  - OpenTelemetry
+  - DIO
+slug: /observabilidade/conceitos
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# Observabilidade — Conceitos
+
+<p className="dio-kicker">Sinais · spans · contexto · sampling</p>
+
+## Três sinais, três perguntas
+
+| Sinal | Responde | Custo | Exemplo no laboratório |
+| --- | --- | --- | --- |
+| **Log** | o que aconteceu neste evento? | alto volume, alto detalhe | `{"message":"...","trace_id":"1f23..."}` |
+| **Métrica** | quanto e com que frequência? | baixo volume, agregação | requisições/min, p95, taxa de erro |
+| **Trace** | onde o tempo foi gasto? | amostrável, contexto por requisição | Caddy → Kong → pedidos → pagamentos |
+
+Os três não competem. O trace mostra o caminho; a métrica mostra a tendência; o
+log explica o evento específico. A correlação é o que transforma três caixas em
+uma investigação.
+
+## Trace, span e contexto
+
+Um **trace** é a árvore de operações de uma requisição. Cada nó é um **span**,
+com `trace_id`, `span_id`, `parent_span_id`, início, duração, atributos e
+status. O `trace_id` é o mesmo em todos os serviços; o `span_id` identifica o nó.
+
+```text
+trace 1f238c...
+└─ caddy http.request                 2.105 s
+   └─ kong kong                       2.096 s
+      └─ pedidos POST /validacao      2.085 s
+         ├─ SELECT produto_projetado  2 ms
+         ├─ gRPC Autorizar            1.635 s
+         │  └─ pagamentos gRPC         321 ms
+         │     ├─ SELECT               26 ms
+         │     ├─ POST provedor        47 ms
+         │     └─ INSERT               14 ms
+         └─ INSERT pedido             10 ms
+```
+
+O contexto viaja no cabeçalho W3C `traceparent`. Caddy inicia ou propaga; Kong
+propaga; os serviços continuam. Sem propagação, cada serviço cria um trace
+diferente e a árvore se quebra.
+
+## Log estruturado e correlação
+
+Log estruturado é JSON com campos estáveis, não uma frase concatenada:
+
+```json
+{
+  "message": "pedido concluído",
+  "level": "INFO",
+  "service_name": "pedidos",
+  "trace_id": "1f238c874868a3e0765950c9919231b7",
+  "span_id": "0507bbf983f7848f"
+}
+```
+
+O `trace_id` no log permite pular do evento para a árvore. O caminho inverso
+também funciona: o trace mostra o span e o deep link leva aos logs do mesmo
+intervalo. O laboratório normaliza `service_name` e `severity_text` no Fluent
+Bit para que cada stack mantenha seu formato nativo.
+
+## Golden Signals e RED
+
+Os **Golden Signals** de um serviço são latência, tráfego, erros e saturação.
+Para APIs, a versão **RED** é mais direta:
+
+- **Rate**: requisições por segundo;
+- **Errors**: proporção de respostas com erro;
+- **Duration**: distribuição de latência, não só a média.
+
+O dashboard Golden Signals usa spans e logs para mostrar taxa, latência e erros.
+Saturação de CPU/memória não é coletada nesta versão; o limite é explícito.
+
+## Amostragem
+
+Amostragem reduz custo. As opções mais comuns:
+
+| Estratégia | Como funciona | Risco |
+| --- | --- | --- |
+| Head sampling | decide no início, por probabilidade | pode perder o erro raro |
+| Tail sampling | decide no collector, olhando o trace completo | exige collector com buffer |
+| Always-on | 100% no laboratório | custo alto em produção |
+
+O laboratório usa **100%** para que a aula sempre encontre o trace. Em produção,
+a recomendação é começar com uma fração e usar tail sampling para manter erros
+e latência alta. A decisão não é só técnica: entra no FinOps.
+
+## Collector: receiver, processor, exporter
+
+O OpenTelemetry Collector é um pipeline:
+
+```text
+receiver → processor → exporter
+```
+
+No laboratório:
+
+- **receivers**: OTLP HTTP/gRPC e `fluent_forward`;
+- **processors**: `memory_limiter` e `batch`;
+- **exporter**: OTLP HTTP para o OpenObserve.
+
+O padrão **gateway** concentra a saída e simplifica credenciais. O padrão
+**agent** coloca um collector por nó/host e reduz tráfego entre zonas. A Live 3
+usa gateway; a evolução é documentada no [avançado](/observabilidade/avancado).
+
+## Log router não é SDK de logs
+
+Há duas rotas possíveis para logs:
+
+1. **stdout → driver → Fluent Bit → Collector** (escolhida);
+2. aplicação → SDK de logs OTel → Collector.
+
+A primeira mantém o log nativo do framework, funciona com containers que não
+sabem OTel e permite trocar o backend sem tocar no código. A segunda dá
+semântica OTel, mas acopla a aplicação ao SDK e aumenta o risco de perda. O
+laboratório usa a primeira e reserva o exporter de logs para evolução.
+
+## O que é observabilidade de verdade
+
+Ter dashboard não é ter observabilidade. Observabilidade é conseguir responder
+perguntas novas com os dados disponíveis, sem deploy. No laboratório, a
+pergunta nova é: **"por que este checkout demorou 2 segundos?"** A resposta
+existe porque há trace, log correlacionado e span de dependência.

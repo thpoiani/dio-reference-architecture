@@ -1,0 +1,123 @@
+---
+title: Observabilidade — Avançado
+description: Agent pattern, sampling, retenção, RBAC, alternativas de mercado, FinOps e AIOps.
+keywords:
+  - avançado
+  - agent pattern
+  - tail sampling
+  - retenção
+  - Datadog
+  - SigNoz
+  - Grafana
+  - FinOps
+  - AIOps
+  - DIO
+slug: /observabilidade/avancado
+sidebar_position: 8
+hide_table_of_contents: true
+---
+
+# Observabilidade — Avançado
+
+<p className="dio-kicker">Agent · sampling · custo · mercado</p>
+
+## Gateway vs agent
+
+O laboratório usa um collector **gateway**: todos os serviços exportam para um
+ponto único. A vantagem é simples: uma credencial, um pipeline, menos mudanças
+no Compose.
+
+O padrão **agent** coloca um collector em cada nó/host e envia apenas o
+resultado para o gateway. Ele reduz tráfego entre zonas, aplica sampling e
+enriquecimento perto da origem e sobrevive à indisponibilidade do gateway.
+
+```text
+gateway:  app ───────────────→ collector ─→ backend
+agent:    app → agent local ─→ collector ─→ backend
+```
+
+A evolução natural é um agent por zona (`interna`, `ponte-pagamentos`, `cde`)
+com o gateway recebendo apenas OTLP. O ADR-0026 registra o gateway como decisão
+da Live 3 e o agent como evolução.
+
+## Sampling
+
+Com 100% dos traces, o laboratório sempre tem evidência. Em produção, o custo
+cresce com o volume. Duas estratégias:
+
+- **head sampling**: decide no início, com probabilidade fixa. Barato e simples,
+  mas pode descartar o erro raro.
+- **tail sampling**: o collector espera o trace completo e decide por regra
+  (manter erros, manter latência > p95, amostrar o resto). Melhor custo/valor,
+  mas exige buffer e política.
+
+O ponto de SRE é alinhar sampling com SLO: se o alerta depende de 100% dos
+erros, o sampling não pode descartá-los.
+
+## Retenção e custo
+
+O laboratório guarda 3 dias em volume local. Em produção:
+
+| Camada | Retenção típica | Custo |
+| --- | --- | --- |
+| Hot (busca interativa) | 7–30 dias | alto |
+| Warm (consulta eventual) | 30–90 dias | médio |
+| Cold (S3/object storage) | 1 ano+ | baixo, latência maior |
+
+OpenObserve suporta object storage; o laboratório não configura S3. A decisão
+de retenção é de negócio e de compliance, não só de infraestrutura.
+
+## RBAC, multi-tenant e segurança
+
+O laboratório tem um usuário administrador e uma organização. Produção exige:
+
+- RBAC por time/tenant;
+- credenciais de ingestão separadas das de consulta;
+- TLS em todas as pontas;
+- auditoria de acesso a logs com PII;
+- mascaramento na ingestão, não só na consulta.
+
+O collector pode mascarar atributos com `transform`/`attributes`, mas a
+política precisa existir antes da ferramenta.
+
+## Alternativas de mercado
+
+| Plataforma | Força | Custo/limite |
+| --- | --- | --- |
+| **OpenObserve** | OSS, OTLP, logs/métricas/traces, baixo custo | ecossistema menor que os gigantes |
+| Datadog | produto integrado, APM maduro | preço por host/volume |
+| New Relic | APM e instrumentação | modelo de consumo |
+| Grafana Cloud/LGTM | ecossistema aberto | operação de múltiplos componentes |
+| SigNoz | OSS, OTel-native | maturidade e operação |
+| Elastic | busca e SIEM | custo e complexidade de cluster |
+
+O laboratório escolhe OpenObserve por ser uma peça única, OSS e compatível com
+OTLP. A decisão é didática; não é uma afirmação de que seja a melhor para todo
+caso.
+
+## AIOps e agentes
+
+O MCP do OpenObserve permite que um agente:
+
+1. liste streams e traces recentes;
+2. busque logs por `trace_id`;
+3. compare latência antes/depois;
+4. sugira causa provável;
+5. abra um ticket ou rascunhe um postmortem.
+
+O limite é claro: o agente não substitui o incident commander. Ele acelera a
+coleta e a correlação; a decisão de rollback, comunicação e priorização
+continua humana. A skill do projeto formaliza esse contrato.
+
+## FinOps de observabilidade
+
+Perguntas que o time deve responder:
+
+- Quanto custa 1% de sampling?
+- Quais logs têm valor de investigação e quais são ruído?
+- Qual retenção é exigida por contrato?
+- Quem paga pelo volume: plataforma ou produto?
+- Métricas de alta cardinalidade estão sendo usadas sem necessidade?
+
+O laboratório não mede custo, mas deixa o caminho pronto: métricas por serviço,
+retenção configurável e sampling como variável de decisão.

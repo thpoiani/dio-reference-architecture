@@ -216,6 +216,88 @@ const roteiro = [
       },
     ],
   },
+  {
+    label: '7. Observabilidade',
+    className: 'sidebar-live-3',
+    items: [
+      {
+        docId: 'observabilidade/visao-geral',
+        label: 'Visão geral',
+        href: '/observabilidade/visao-geral',
+      },
+      {
+        docId: 'observabilidade/estado-atual',
+        label: 'Estado atual',
+        href: '/observabilidade/estado-atual',
+      },
+      {
+        docId: 'observabilidade/conceitos',
+        label: 'Conceitos',
+        href: '/observabilidade/conceitos',
+      },
+      {
+        docId: 'observabilidade/arquitetura',
+        label: 'Arquitetura',
+        href: '/observabilidade/arquitetura',
+      },
+      {
+        docId: 'observabilidade/instrumentacao',
+        label: 'Instrumentação',
+        href: '/observabilidade/instrumentacao',
+      },
+      {
+        docId: 'observabilidade/borda-e-dependencias',
+        label: 'Borda e dependências',
+        href: '/observabilidade/borda-e-dependencias',
+      },
+      {
+        docId: 'observabilidade/operacao',
+        label: 'Operação',
+        href: '/observabilidade/operacao',
+      },
+      {
+        docId: 'observabilidade/avancado',
+        label: 'Avançado',
+        href: '/observabilidade/avancado',
+      },
+    ],
+  },
+  {
+    label: '8. SRE',
+    className: 'sidebar-live-3',
+    items: [
+      {
+        docId: 'sre/visao-geral',
+        label: 'Visão geral',
+        href: '/sre/visao-geral',
+      },
+      {
+        docId: 'sre/slo-sli',
+        label: 'SLO, SLI e error budget',
+        href: '/sre/slo-sli',
+      },
+      {
+        docId: 'sre/incidentes-e-oncall',
+        label: 'Incidentes e on-call',
+        href: '/sre/incidentes-e-oncall',
+      },
+      {
+        docId: 'sre/rca-e-postmortem',
+        label: 'RCA e postmortem',
+        href: '/sre/rca-e-postmortem',
+      },
+      {
+        docId: 'sre/dora-e-operacao',
+        label: 'DORA e operação',
+        href: '/sre/dora-e-operacao',
+      },
+      {
+        docId: 'sre/itsm-e-agentes',
+        label: 'ITSM e agentes',
+        href: '/sre/itsm-e-agentes',
+      },
+    ],
+  },
 ];
 
 module.exports = { roteiro };

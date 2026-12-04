@@ -8,6 +8,7 @@ include:
   - path: platform/mensageria/compose.yaml
   - path: platform/simulador/compose.yaml
   - path: platform/analytics/compose.yaml
+  - path: platform/observability/compose.yaml
   - path: services/catalogo/compose.yaml
   - path: services/pedidos/compose.yaml
   - path: services/pagamentos/compose.yaml

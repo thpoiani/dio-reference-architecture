@@ -98,7 +98,8 @@ h3 {
 }
 
 .sidebar-live-1 > .menu__list-item-collapsible > .menu__link > span::after,
-.sidebar-live-2 > .menu__list-item-collapsible > .menu__link > span::after {
+.sidebar-live-2 > .menu__list-item-collapsible > .menu__link > span::after,
+.sidebar-live-3 > .menu__list-item-collapsible > .menu__link > span::after {
   background: #6c757d;
   border-radius: 4px;
   color: #fff;
@@ -121,4 +122,14 @@ h3 {
 .sidebar-live-2 > .menu__list-item-collapsible > .menu__link > span::after {
   background: #0d6efd;
   content: 'LIVE 2';
+}
+
+.sidebar-live-3 > .menu__list-item-collapsible > .menu__link > span {
+  align-items: center;
+  display: inline-flex;
+}
+
+.sidebar-live-3 > .menu__list-item-collapsible > .menu__link > span::after {
+  background: #198754;
+  content: 'LIVE 3';
 }

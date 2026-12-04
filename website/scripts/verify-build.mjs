@@ -314,6 +314,70 @@ const analyticsAvancado = await verifier.read(
   path.join(website, 'build', 'analytics', 'avancado', 'index.html'),
   website,
 );
+const observabilidadeVisao = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'visao-geral', 'index.html'),
+  website,
+);
+const observabilidadeEstado = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'estado-atual', 'index.html'),
+  website,
+);
+const observabilidadeConceitos = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'conceitos', 'index.html'),
+  website,
+);
+const observabilidadeArquitetura = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'arquitetura', 'index.html'),
+  website,
+);
+const observabilidadeInstrumentacao = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'instrumentacao', 'index.html'),
+  website,
+);
+const observabilidadeBorda = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'borda-e-dependencias', 'index.html'),
+  website,
+);
+const observabilidadeOperacao = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'operacao', 'index.html'),
+  website,
+);
+const observabilidadeAvancado = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'avancado', 'index.html'),
+  website,
+);
+const sreVisao = await verifier.read(
+  path.join(website, 'build', 'sre', 'visao-geral', 'index.html'),
+  website,
+);
+const sreSlo = await verifier.read(
+  path.join(website, 'build', 'sre', 'slo-sli', 'index.html'),
+  website,
+);
+const sreIncidentes = await verifier.read(
+  path.join(website, 'build', 'sre', 'incidentes-e-oncall', 'index.html'),
+  website,
+);
+const srePostmortem = await verifier.read(
+  path.join(website, 'build', 'sre', 'rca-e-postmortem', 'index.html'),
+  website,
+);
+const sreDora = await verifier.read(
+  path.join(website, 'build', 'sre', 'dora-e-operacao', 'index.html'),
+  website,
+);
+const sreItsm = await verifier.read(
+  path.join(website, 'build', 'sre', 'itsm-e-agentes', 'index.html'),
+  website,
+);
+const adrObservabilidade = await verifier.read(
+  path.join(website, 'build', 'adr', '0026', 'index.html'),
+  website,
+);
+const adrSre = await verifier.read(
+  path.join(website, 'build', 'adr', '0027', 'index.html'),
+  website,
+);
 const demoDadosSvg = await verifier.read(
   path.join(website, 'build', 'img', 'analytics', 'demo-dados.svg'),
   website,
@@ -475,11 +539,50 @@ const expectedContent = [
   [analyticsAvancado, 'Analytics avançado Flink', 'Flink'],
   [analyticsAvancado, 'Analytics avançado FinOps', 'FinOps'],
   [analyticsAvancado, 'Analytics avançado Kubeflow', 'Kubeflow'],
+  [observabilidadeVisao, 'Observabilidade visão geral', 'Observabilidade — Visão geral'],
+  [observabilidadeVisao, 'Observabilidade trace distribuído', 'trace distribuído'],
+  [observabilidadeVisao, 'Observabilidade OpenObserve', 'OpenObserve'],
+  [observabilidadeVisao, 'Observabilidade imagem Golden Signals', 'Dashboard Golden Signals do OpenObserve'],
+  [observabilidadeEstado, 'Observabilidade estado atual', 'Observabilidade — Estado atual'],
+  [observabilidadeConceitos, 'Observabilidade spans', 'span'],
+  [observabilidadeConceitos, 'Observabilidade sampling', 'Amostragem'],
+  [observabilidadeArquitetura, 'Observabilidade arquitetura collector', 'otel-collector'],
+  [observabilidadeArquitetura, 'Observabilidade arquitetura Fluent Bit', 'Fluent Bit'],
+  [observabilidadeInstrumentacao, 'Observabilidade NestJS', 'NestJS 12'],
+  [observabilidadeInstrumentacao, 'Observabilidade Java agent', 'opentelemetry-javaagent'],
+  [observabilidadeInstrumentacao, 'Observabilidade FastAPI', 'opentelemetry-instrument'],
+  [observabilidadeBorda, 'Observabilidade Caddy', 'tracing'],
+  [observabilidadeBorda, 'Observabilidade Kong', 'opentelemetry'],
+  [observabilidadeBorda, 'Observabilidade provedor', 'provedor'],
+  [observabilidadeOperacao, 'Observabilidade operação', 'verify:observability'],
+  [observabilidadeOperacao, 'Observabilidade dashboards', 'Golden Signals'],
+  [observabilidadeOperacao, 'Observabilidade imagem Trace Explorer', 'Dashboard Trace Explorer do OpenObserve'],
+  [observabilidadeOperacao, 'Observabilidade imagem Edge', 'Dashboard Edge e Provedor do OpenObserve'],
+  [observabilidadeAvancado, 'Observabilidade avançado sampling', 'tail sampling'],
+  [observabilidadeAvancado, 'Observabilidade avançado FinOps', 'FinOps'],
+  [sreVisao, 'SRE visão geral', 'SRE — Visão geral'],
+  [sreSlo, 'SRE SLO', 'error budget'],
+  [sreIncidentes, 'SRE incidentes', 'Incident Commander'],
+  [srePostmortem, 'SRE postmortem', 'sem culpa'],
+  [srePostmortem, 'SRE Cloudflare novembro', '18/11/2025'],
+  [srePostmortem, 'SRE Cloudflare dezembro', '05/12/2025'],
+  [srePostmortem, 'SRE Vercel AWS', '20/10/2025'],
+  [sreDora, 'SRE DORA', 'Deployment frequency'],
+  [sreItsm, 'SRE ITSM', 'ITSM'],
+  [sreItsm, 'SRE MCP', 'MCP'],
+  [adrObservabilidade, 'ADR-0026 publicado', 'ADR-0026'],
+  [adrObservabilidade, 'ADR-0026 aceito', 'accepted'],
+  [adrObservabilidade, 'ADR-0026 OpenTelemetry', 'OpenTelemetry'],
+  [adrSre, 'ADR-0027 publicado', 'ADR-0027'],
+  [adrSre, 'ADR-0027 aceito', 'accepted'],
+  [adrSre, 'ADR-0027 SLO', 'SLO'],
   [adrIndex, 'índice ADR inclui 0021', '0021'],
   [adrIndex, 'índice ADR inclui 0022', '0022'],
   [adrIndex, 'índice ADR inclui 0023', '0023'],
   [adrIndex, 'índice ADR inclui 0024', '0024'],
   [adrIndex, 'índice ADR inclui 0025', '0025'],
+  [adrIndex, 'índice ADR inclui 0026', '0026'],
+  [adrIndex, 'índice ADR inclui 0027', '0027'],
   [oQueEAdr, 'fundamento ADR', 'Architecture Decision Record'],
   [catalogo, 'sidebar em especificações de produto', 'theme-doc-sidebar'],
   [glossario, 'sidebar no glossário', 'theme-doc-sidebar'],
@@ -487,8 +590,11 @@ const expectedContent = [
   [networkingVisao, 'badge LIVE 1 no sidebar de networking', 'sidebar-live-1'],
   [edgeVisao, 'badge LIVE 1 no sidebar de edge', 'sidebar-live-1'],
   [analyticsVisao, 'badge LIVE 2 no sidebar de analytics', 'sidebar-live-2'],
+  [observabilidadeVisao, 'badge LIVE 3 no sidebar de observabilidade', 'sidebar-live-3'],
+  [sreVisao, 'badge LIVE 3 no sidebar de SRE', 'sidebar-live-3'],
   [customCss, 'badge LIVE 1 definido no CSS', "content: 'LIVE 1'"],
   [customCss, 'badge LIVE 2 definido no CSS', "content: 'LIVE 2'"],
+  [customCss, 'badge LIVE 3 definido no CSS', "content: 'LIVE 3'"],
   [customCss, 'supressão global do sumário lateral', 'theme-doc-toc-desktop'],
   [smokeBorda, 'smoke runtime da borda', 'verify-borda: ok'],
   [smokeBorda, 'smoke da borda cobre 429', 'Retry-After'],
@@ -534,6 +640,21 @@ const expectedContent = [
     roteiroSidebar,
     'categoria LIVE 2 no roteiro',
     "className: 'sidebar-live-2'",
+  ],
+  [
+    roteiroSidebar,
+    'URL da visão geral de observabilidade no roteiro',
+    "href: '/observabilidade/visao-geral'",
+  ],
+  [
+    roteiroSidebar,
+    'URL da visão geral de SRE no roteiro',
+    "href: '/sre/visao-geral'",
+  ],
+  [
+    roteiroSidebar,
+    'categoria LIVE 3 no roteiro',
+    "className: 'sidebar-live-3'",
   ],
   [
     redirectCatalogo,
@@ -2600,5 +2721,5 @@ for (const [page, label] of [
 }
 
 verifier.finish(
-  'Build verificado: abertura, fundamentos, arquitetura inicial, networking, edge, analytics, ADRs 0001 a 0025, especificações, glossário, referências e slides presentes.',
+  'Build verificado: abertura, fundamentos, arquitetura inicial, networking, edge, analytics, observabilidade, SRE, ADRs 0001 a 0027, especificações, glossário, referências e slides presentes.',
 );

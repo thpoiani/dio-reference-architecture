@@ -15,6 +15,7 @@ ENV PYTHONPATH=/deps:/app/src \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     LD_LIBRARY_PATH=/usr/local/lib \
+    PATH=/deps/bin:/usr/local/bin:/usr/bin:/bin \
     PORT=8000
 COPY --from=build /usr/local/bin/python /usr/local/bin/python
 COPY --from=build /usr/local/bin/python3 /usr/local/bin/python3
@@ -28,4 +29,6 @@ COPY healthcheck.py ./healthcheck.py
 USER 65532:65532
 EXPOSE 8000 50052
 ENTRYPOINT []
-CMD ["python", "-m", "pagamentos.main"]
+# Auto-instrumentação zero-code: o launcher injeta sitecustomize, carrega os
+# instrumentors (FastAPI, gRPC, psycopg, urllib) e reexecuta o app.
+CMD ["opentelemetry-instrument", "python", "-m", "pagamentos.main"]

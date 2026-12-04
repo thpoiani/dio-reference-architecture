@@ -2,8 +2,12 @@ import 'reflect-metadata';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { TraceConsoleLogger } from './observability/trace-console-logger';
 
 async function bootstrap(): Promise<void> {
+  Logger.overrideLogger(
+    new TraceConsoleLogger({ json: true, flattenParams: true }),
+  );
   const app = await NestFactory.create(AppModule);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.enableShutdownHooks();

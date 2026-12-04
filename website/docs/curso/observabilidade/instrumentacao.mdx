@@ -1,0 +1,141 @@
+---
+title: Observabilidade — Instrumentação
+description: Zero-code em NestJS, Spring e FastAPI, logs nativos, spans de DB e a lacuna do NestJS 12.
+keywords:
+  - instrumentação
+  - OpenTelemetry
+  - NestJS
+  - Spring Boot
+  - FastAPI
+  - Java agent
+  - SQLCommenter
+  - DIO
+slug: /observabilidade/instrumentacao
+sidebar_position: 5
+hide_table_of_contents: true
+---
+
+# Observabilidade — Instrumentação
+
+<p className="dio-kicker">Zero-code · logs nativos · spans manuais</p>
+
+## Regra do laboratório
+
+> Auto-instrumentação primeiro; span manual só onde o automatismo não chega.
+
+Isso reduz código de telemetria no domínio e mantém o comportamento observável
+igual ao de produção. Cada stack usa o mecanismo nativo:
+
+| Stack | Mecanismo | Cobre |
+| --- | --- | --- |
+| catálogo (Node/NestJS) | `auto-instrumentations-node` | HTTP, Express, DB, Kafka |
+| pedidos (Java/Spring) | Java agent 2.34.0 | HTTP, JDBC, gRPC, Kafka |
+| pagamentos (Python/FastAPI) | `opentelemetry-distro` | FastAPI, gRPC, psycopg, urllib |
+| Caddy | `tracing` nativo | requisição HTTP |
+| Kong | plugin `opentelemetry` | router, balancer, plugins |
+
+## NestJS 12
+
+O catálogo carrega o zero-code antes do Nest:
+
+```dockerfile
+CMD ["node", "--experimental-loader=@opentelemetry/instrumentation/hook.mjs", \
+     "--import", "@opentelemetry/auto-instrumentations-node/register", "dist/main.js"]
+```
+
+As dependências são fixadas:
+
+```json
+{
+  "@opentelemetry/api": "1.9.0",
+  "@opentelemetry/auto-instrumentations-node": "0.84.1",
+  "@opentelemetry/instrumentation": "0.302.0"
+}
+```
+
+O log continua sendo o nativo em JSON:
+
+```ts
+app.useLogger(
+  new ConsoleLogger({
+    json: true,
+    flattenParams: true,
+  }),
+);
+```
+
+Um wrapper `TraceConsoleLogger` adiciona `trace_id` e `span_id` do span ativo.
+O resultado é um log JSON com contexto, sem trocar o logger do framework.
+
+**Lacuna conhecida:** `@opentelemetry/instrumentation-nestjs-core` ainda não
+cobre NestJS 12. O zero-code gera spans de HTTP/Express/DB/Kafka, mas não de
+controller/provider. O plano é um interceptor pequeno, dono do span de caso de
+uso; não foi usado `@nestjs/observe` para manter o backend vendor-neutral.
+
+## Spring Boot / pedidos
+
+O Dockerfile baixa o Java agent com versão e checksum fixos e o anexa ao
+processo:
+
+```dockerfile
+CMD ["java", "-javaagent:/app/opentelemetry-javaagent.jar", "-jar", "app.jar"]
+```
+
+O Compose base mantém `OTEL_SDK_DISABLED=true` e logs ECS:
+
+```yaml
+LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+OTEL_SDK_DISABLED: "true"
+```
+
+O override de observabilidade liga a exportação e define o endpoint. O log ECS
+já inclui `trace_id`/`span_id`, então a correlação sai de graça.
+
+## FastAPI / pagamentos
+
+O pagamentos usa o launcher zero-code:
+
+```dockerfile
+CMD ["opentelemetry-instrument", "python", "-m", "pagamentos.main"]
+```
+
+O launcher carrega os instrumentors antes do app; o `uvicorn` roda com
+`log_config=None` para não substituir o handler JSON. O formatter
+`python-json-logger` inclui `service_name`, `level`, `trace_id` e `span_id`.
+
+**Pin necessário:** `opentelemetry-api==1.45.3`. O FastAPI 0.165 chama
+`get_logger()` com argumentos posicionais; a API 1.46 tornou
+`version`/`logger_provider` keyword-only. O pin é uma correção de
+compatibilidade, não uma preferência.
+
+## Banco de dados
+
+Os spans de DB vêm da auto-instrumentação:
+
+- Java agent: JDBC/MySQL;
+- Python: `opentelemetry-instrumentation-psycopg`;
+- Node: instrumentação de drivers instalados.
+
+O SQLCommenter é **documentado, não implementado**. Ele adiciona comentários
+com contexto ao SQL e ajuda a correlacionar plano/consulta, mas não é necessário
+para o trace do laboratório.
+
+## Spans manuais
+
+O laboratório evita spans de domínio artificiais. A exceção planejada é o
+interceptor de controller/provider do NestJS 12, porque a instrumentação
+existente não cobre a camada. Quando ele entrar, o span deve representar um caso
+de uso, não cada método.
+
+## Variáveis que importam
+
+| Variável | Papel |
+| --- | --- |
+| `OTEL_SDK_DISABLED` | liga/desliga a exportação sem remover o agente |
+| `OTEL_SERVICE_NAME` | nome do serviço no backend |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | endpoint do collector |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` no laboratório |
+| `OTEL_TRACES_EXPORTER` | `otlp` |
+| `OTEL_METRICS_EXPORTER` | `otlp` |
+| `OTEL_LOGS_EXPORTER` | `none` (logs vão pelo stdout) |
+| `OTEL_RESOURCE_ATTRIBUTES` | `deployment.environment=lab` e namespace |

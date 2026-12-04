@@ -1,0 +1,150 @@
+---
+title: Observabilidade — Borda e dependências
+description: Tracing no Caddy e Kong, span do provedor, spans de banco e a falha controlada de pagamentos.
+keywords:
+  - Caddy
+  - Kong
+  - provedor
+  - pagamentos
+  - trace distribuído
+  - falha controlada
+  - DIO
+slug: /observabilidade/borda-e-dependencias
+sidebar_position: 6
+hide_table_of_contents: true
+---
+
+# Observabilidade — Borda e dependências
+
+<p className="dio-kicker">Caddy · Kong · provedor · banco</p>
+
+## Por que começar pela borda
+
+A borda é o primeiro lugar onde uma requisição existe. Se o trace nasce no
+serviço, você perde a fila do gateway, o tempo de TLS e o roteamento. O
+laboratório faz o trace nascer no Caddy.
+
+## Caddy
+
+O Caddy 2.11 tem `tracing` nativo e exporta métricas por OTLP:
+
+```caddyfile
+{
+	metrics {
+		otlp
+	}
+}
+
+:8080 {
+	tracing {
+		span http.request
+	}
+	# WAF, rotas e reverse_proxy...
+}
+```
+
+O access log JSON ganha `traceID` e `spanID`; o Fluent Bit normaliza para
+`trace_id`/`span_id`. O `traceparent` segue para o Kong.
+
+## Kong
+
+O Kong 3.9.5 usa o plugin `opentelemetry` e a configuração global de tracing:
+
+```yaml
+KONG_TRACING_INSTRUMENTATIONS: all
+KONG_TRACING_SAMPLING_RATE: "1.0"
+```
+
+```yaml
+plugins:
+  - name: opentelemetry
+    config:
+      traces_endpoint: http://otel-collector:4318/v1/traces
+```
+
+O trace do Kong mostra `kong`, `kong.router`, `kong.balancer`,
+`kong.dns` e os plugins. O `balancer` é o que separa o tempo do gateway do tempo
+do upstream.
+
+## Provedor externo
+
+O pagamentos usa `urllib`, coberto pela auto-instrumentação. A chamada ao
+provedor aparece como span de cliente HTTP `POST` dentro do trace de checkout.
+Isso permite separar:
+
+- tempo do pagamento (gRPC + banco);
+- tempo do provedor (HTTP externo);
+- tempo de retorno.
+
+## A trilha completa
+
+Trace `1f238c874868a3e0765950c9919231b7`, gerado por um checkout real:
+
+| Serviço | Span | Duração |
+| --- | --- | --- |
+| Caddy | `http.request` | 2.105 s |
+| Kong | `kong` | 2.096 s |
+| Kong | `kong.balancer` | 2.087 s |
+| pedidos | `POST /pedidos/{id}/validacao` | 2.085 s |
+| pedidos | gRPC `Autorizar` | 1.635 s |
+| pagamentos | gRPC server | 321 ms |
+| pagamentos | `POST` provedor | 47 ms |
+| pagamentos | `SELECT` / `INSERT` | 26 ms / 14 ms |
+| pedidos | `SELECT produto_projetado` | 2 ms |
+
+Deep link:
+
+```text
+http://127.0.0.1:8091/web/traces/trace-details?trace_id=1f238c874868a3e0765950c9919231b7&stream=dio&org_identifier=default
+```
+
+## Como reproduzir
+
+O caminho rápido usa o catálogo, que não depende de projeção:
+
+```sh
+curl -sS http://localhost:8080/produtos/prod-01
+npm run verify:observability
+```
+
+Para o checkout completo, a projeção de produtos precisa estar populada:
+
+```sh
+docker compose --profile core --profile mensageria up -d backfill-produtos pedidos-projecao
+
+RESP=$(curl -sS -X POST http://localhost:8080/pedidos \
+  -H 'content-type: application/json' -d '{"produtoId":"prod-01"}')
+ID=$(echo "$RESP" | jq -r .id)
+curl -sS -X POST "http://localhost:8080/pedidos/$ID/validacao" \
+  -H 'content-type: application/json' -d '{"token":"tok-jornada"}'
+```
+
+A resposta esperada é `"estado":"Concluído"`. Sem a projeção, a validação
+devolve `Cancelado` e o pagamento nunca é chamado — o que também é uma lição de
+diagnóstico: o trace mostra que o salto para pagamentos não aconteceu.
+
+## Falha controlada
+
+O exercício de indisponibilidade não usa chaos engineering. Ele usa o que já
+existe:
+
+```sh
+docker compose stop pagamentos
+curl -sS -X POST "http://localhost:8080/pedidos/$ID/validacao" \
+  -H 'content-type: application/json' -d '{"token":"tok-jornada"}'
+# 503 pagamento-indisponivel
+
+docker compose start pagamentos
+```
+
+No trace, o span de pedidos termina com erro e o salto para pagamentos não
+existe. No log, o `trace_id` do pedido aponta para o evento. No dashboard, a
+taxa de erro sobe. A recuperação é o próximo checkout concluído.
+
+## O que a borda ensina sobre SRE
+
+- O sintoma na borda (`5xx`, latência) nem sempre nasce na borda.
+- O span do balancer ajuda a distinguir gateway de upstream.
+- A dependência externa precisa de span próprio; sem isso, "pagamentos lento"
+  esconde se o tempo foi banco, provedor ou fila.
+- Um trace sem o salto esperado é evidência, não ausência de evidência.

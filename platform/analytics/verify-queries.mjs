@@ -3,17 +3,19 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { containerEngine } from '../../scripts/runtime.mjs';
 
 // Executa as consultas de verificação contra o Trino do laboratório.
 // Requer o stack no profile core e o dbt já executado:
-//   podman compose --profile core up -d
-//   podman compose --profile core run --rm --no-deps dbt
+//   docker compose --profile core up -d
+//   docker compose --profile core run --rm --no-deps dbt
 //   npm run verify:analytics
 const here = path.dirname(fileURLToPath(import.meta.url));
 const queriesDir = path.join(here, 'queries');
 
+const engine = containerEngine();
 const containers = execFileSync(
-  'podman',
+  engine,
   ['ps', '--filter', 'name=trino', '--format', '{{.Names}}'],
   { encoding: 'utf8' },
 )
@@ -29,7 +31,7 @@ if (!container) {
 
 function runSql(sql) {
   const output = execFileSync(
-    'podman',
+    engine,
     ['exec', container, 'trino', '--output-format', 'JSON', '--execute', sql],
     { encoding: 'utf8' },
   ).trim();

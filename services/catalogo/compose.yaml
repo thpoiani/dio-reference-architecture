@@ -9,6 +9,7 @@ services:
       NEO4J_PASSWORD: neo4j-lab
       KAFKA_BROKER: kafka:19092
       PORT: "3000"
+      OTEL_SDK_DISABLED: "true"
     networks: [interna, dados-catalogo]
     depends_on:
       neo4j:

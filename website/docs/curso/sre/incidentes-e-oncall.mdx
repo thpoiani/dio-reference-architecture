@@ -1,0 +1,119 @@
+---
+title: SRE — Incidentes e on-call
+description: Severidade, papéis, escalonamento, comunicação e runbooks para responder sem improviso.
+keywords:
+  - incidente
+  - on-call
+  - severidade
+  - escalonamento
+  - runbook
+  - comunicação
+  - DIO
+slug: /sre/incidentes-e-oncall
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# SRE — Incidentes e on-call
+
+<p className="dio-kicker">Detectar · declarar · coordenar</p>
+
+## O que é um incidente
+
+Incidente é um evento que ameaça o SLO ou a experiência do cliente e exige
+resposta coordenada. Nem todo alerta é incidente; nem todo incidente começa com
+alerta.
+
+| Sinal | Pode ser incidente? |
+| --- | --- |
+| 5xx acima do normal | sim |
+| Latência acima do SLO | sim |
+| Um único erro isolado | não, normalmente |
+| Dashboard do fornecedor fora | depende do impacto |
+| Deploy falhou e reverteu sozinho | não, se não houve impacto |
+
+## Severidade
+
+| Nível | Critério | Resposta |
+| --- | --- | --- |
+| **SEV-1** | indisponibilidade ampla ou perda de dados | página imediata, IC, comunicação executiva |
+| **SEV-2** | degradação relevante, workaround existe | página, IC, atualização a cada 30 min |
+| **SEV-3** | impacto limitado ou interno | ticket e resposta no horário |
+| **SEV-4** | cosmético ou melhoria | backlog |
+
+A severidade pode mudar durante o incidente. O erro comum é começar SEV-1 e
+nunca rebaixar, ou começar SEV-3 e descobrir tarde que era amplo.
+
+## Papéis
+
+| Papel | Responsabilidade |
+| --- | --- |
+| **Incident Commander (IC)** | decide prioridade, coordena, não depura sozinho |
+| **Operations Lead** | conduz a investigação técnica e as mudanças |
+| **Communications Lead** | atualiza clientes, suporte e executivos |
+| **Scribe** | registra timeline, decisões e hipóteses |
+
+Em time pequeno, uma pessoa pode acumular papéis, mas a função precisa ser
+explícita. O IC não é o melhor debugger; é quem mantém o time focado.
+
+## Ciclo de resposta
+
+```text
+detect → triage → declare → mitigate → resolve → learn
+```
+
+1. **Detect**: alerta, cliente ou dashboard.
+2. **Triage**: impacto, escopo, severidade inicial.
+3. **Declare**: abrir canal, nomear IC, definir cadência.
+4. **Mitigate**: rollback, feature flag, failover, limitar tráfego.
+5. **Resolve**: confirmar recuperação com evidência.
+6. **Learn**: postmortem e ações.
+
+Mitigar não é corrigir. Rollback é uma mitigação legítima; a correção definitiva
+vem depois.
+
+## Comunicação
+
+Uma atualização útil responde:
+
+- o que o cliente sente;
+- desde quando;
+- o que já sabemos;
+- o que estamos fazendo;
+- quando será a próxima atualização.
+
+Evite "estamos investigando" sem escopo. Em SEV-1/2, a cadência de 30 minutos
+força progresso e reduz ansiedade.
+
+## Runbook
+
+Runbook é um procedimento para um sintoma, não um romance. Um bom runbook tem:
+
+1. sintoma e impacto;
+2. sinais de confirmação (trace, log, dashboard);
+3. mitigação imediata;
+4. rollback;
+5. validação;
+6. escalonamento;
+7. link para o postmortem anterior.
+
+Exemplo do laboratório:
+
+```text
+Sintoma: checkout retorna 503 pagamento-indisponivel
+Confirmar: trace sem span de pagamentos; log de pedidos com trace_id
+Mitigar: docker compose start pagamentos
+Validar: novo checkout concluído; erro no dashboard volta ao baseline
+Escalar: se o provedor estiver fora, acionar fornecedor
+```
+
+## On-call sem heroísmo
+
+- Plantão precisa de rotação e descanso.
+- Alerta precisa ser acionável; alerta ruidoso treina o time a ignorar.
+- O on-call deve ter acesso a runbook, rollback e dashboards.
+- Toda página deve gerar aprendizado: ou o alerta era falso, ou o sistema
+  precisa mudar.
+
+O laboratório não tem plantão real. A seção existe para que o time saiba o que
+seria necessário antes de prometer 24×7.

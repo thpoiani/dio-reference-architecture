@@ -5,8 +5,8 @@ Estas consultas rodam **somente no Trino/Iceberg**. Elas não consultam MySQL, N
 ## Pré-requisitos
 
 ```sh
-podman compose --profile core up -d
-podman compose --profile core run --rm --no-deps dbt
+docker compose --profile core up -d
+docker compose --profile core run --rm --no-deps dbt
 npm run verify:analytics
 ```
 
@@ -21,7 +21,7 @@ O `verify:analytics` executa todos os arquivos `.sql`, imprime o resultado e fal
 Para rodar uma consulta isolada:
 
 ```sh
-podman exec -i dio-reference-architecture-trino-1 \
+docker exec -i dio-reference-architecture-trino-1 \
   trino --output-format ALIGNED \
   --execute "$(cat platform/analytics/queries/03-funil-por-produto.sql)"
 ```

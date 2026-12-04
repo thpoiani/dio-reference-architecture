@@ -13,7 +13,7 @@ API → MySQL → evento Kafka → CDC Kafka → Iceberg bronze → dbt → silv
 Para a demo com eventos, a instância que publica no Kafka precisa estar ativa:
 
 ```sh
-podman compose --profile core --profile mensageria up -d
+docker compose --profile core --profile mensageria up -d
 ```
 
 O script usa `prod-01` por padrão. Ele aceita:

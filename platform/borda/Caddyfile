@@ -4,6 +4,10 @@
 	admin off
 	auto_https off
 	order coraza_waf first
+	# Live 03: métricas HTTP do Caddy via OTLP para o collector.
+	metrics {
+		otlp
+	}
 	log {
 		output stdout
 		format json
@@ -12,6 +16,12 @@
 
 :8080 {
 	log
+
+	# Live 03: span do Caddy antes do WAF/proxy. O traceparent segue para o Kong
+	# e para os serviços, e traceID/spanID aparecem no access log JSON.
+	tracing {
+		span http.request
+	}
 
 	# WAF - Coraza + OWASP CRS (modo detecção inicial; ajustar para bloqueio após tuning).
 	coraza_waf {

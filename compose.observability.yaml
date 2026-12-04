@@ -1,0 +1,67 @@
+# Override opcional da Live 03: envia stdout de apps/borda para o log router
+# e liga a exportação OpenTelemetry.
+# Uso:
+#   docker compose -f compose.yaml -f compose.observability.yaml \
+#     --profile core --profile observability up -d
+# Sem este arquivo, os serviços continuam usando o log driver padrão e o SDK
+# OTel fica desligado (OTEL_SDK_DISABLED=true no Compose base).
+x-fluentd-logging: &fluentd-logging
+  driver: fluentd
+  options:
+    fluentd-address: "host.docker.internal:24224"
+    fluentd-async: "true"
+    fluentd-sub-second-precision: "true"
+    tag: "dio"
+
+x-otel-env: &otel-env
+  OTEL_SDK_DISABLED: "false"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: none
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=lab,service.namespace=dio
+
+services:
+  catalogo:
+    logging: *fluentd-logging
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: catalogo
+      OTEL_NODE_DISABLED_INSTRUMENTATIONS: fs,net,dns
+  pedidos:
+    logging: *fluentd-logging
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: pedidos
+  pedidos-mensageria:
+    logging: *fluentd-logging
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: pedidos
+  pagamentos:
+    logging: *fluentd-logging
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: pagamentos
+  pagamentos-mensageria:
+    logging: *fluentd-logging
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: pagamentos
+  caddy:
+    logging: *fluentd-logging
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: caddy
+      # O módulo de tracing do Caddy usa variáveis próprias do runtime Go.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_TRACES_SAMPLER: parentbased_always_on
+  kong:
+    logging: *fluentd-logging
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: kong
+      # Kong lê tracing_instrumentations/tracing_sampling_rate do kong.conf.
+      KONG_TRACING_INSTRUMENTATIONS: all
+      KONG_TRACING_SAMPLING_RATE: "1.0"

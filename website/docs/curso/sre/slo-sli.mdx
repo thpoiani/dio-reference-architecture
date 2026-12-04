@@ -1,0 +1,113 @@
+---
+title: SRE — SLO, SLI e error budget
+description: Como transformar sinais em metas, calcular error budget e decidir quando parar de arriscar.
+keywords:
+  - SLO
+  - SLI
+  - SLA
+  - error budget
+  - burn rate
+  - disponibilidade
+  - latência
+  - DIO
+slug: /sre/slo-sli
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# SRE — SLO, SLI e error budget
+
+<p className="dio-kicker">Medir · prometer · arriscar</p>
+
+## Do sinal à meta
+
+Um SLI é uma proporção de eventos bons sobre eventos válidos:
+
+```text
+SLI = eventos bons / eventos válidos
+```
+
+Exemplos para o checkout do laboratório:
+
+| SLI | Eventos bons | Eventos válidos |
+| --- | --- | --- |
+| Disponibilidade | `POST /pedidos` e validação sem 5xx | todas as requisições |
+| Latência | checkout completo < 2 s | checkouts concluídos |
+| Correção | pedido com estado consistente | pedidos criados |
+| Frescor | evento no lake < 15 s | pedidos publicados |
+
+O SLO é a meta para o SLI em uma janela:
+
+```text
+SLO de disponibilidade = 99,9% em 30 dias
+SLO de latência       = 95% dos checkouts < 2 s em 7 dias
+```
+
+Um SLA é diferente: é o contrato com consequência comercial. O SLO é interno e
+serve para decidir risco; o SLA é externo e serve para responder ao cliente.
+
+## Error budget
+
+Se o SLO é 99,9% em 30 dias, o error budget é 0,1%:
+
+```text
+30 dias = 43.200 minutos
+0,1%    = 43,2 minutos de indisponibilidade permitida
+```
+
+O budget não é um troféu: é uma licença para arriscar. Se o time quer lançar
+mais rápido, gasta budget. Se o budget acabou, a conversa deixa de ser "podemos
+arriscar?" e passa a ser "o que estabilizamos primeiro?".
+
+| Consumo | Leitura |
+| --- | --- |
+| < 50% | margem confortável; pode acelerar |
+| 50–75% | atenção; revisar mudanças |
+| 75–100% | freio; priorizar confiabilidade |
+| > 100% | SLO violado; incidente e ação estrutural |
+
+## Burn rate
+
+Burn rate mede a velocidade de consumo do budget:
+
+```text
+burn rate = taxa de erro observada / taxa de erro permitida
+```
+
+Com SLO de 99,9%, a taxa permitida é 0,1%. Se a taxa observada é 1%, o burn
+rate é 10×. Um burn rate alto em janela curta justifica alerta; um burn rate
+baixo em janela longa pode esperar o horário comercial.
+
+Uma política comum:
+
+| Janela | Burn rate | Ação |
+| --- | --- | --- |
+| 1 h | 14,4× | página imediata |
+| 6 h | 6× | página |
+| 3 dias | 1× | ticket |
+
+## O que o laboratório faz e não faz
+
+**Faz:** coleta os sinais necessários (latência, erro, status, spans), mostra
+Golden Signals e tem alertas de sintoma. **Não faz:** declarar SLO, calcular
+budget automaticamente ou bloquear deploy por budget.
+
+O motivo é didático: sem histórico e sem contrato, um SLO seria um número
+inventado. A página existe para que o time saiba **qual seria** o próximo passo.
+
+## Como escolher o primeiro SLO
+
+1. Escolha a jornada que importa para o cliente (checkout, catálogo, consulta).
+2. Escolha um SLI que o cliente sente (disponibilidade, latência, correção).
+3. Meça por duas semanas antes de prometer.
+4. Defina a janela (7, 28 ou 30 dias).
+5. Escreva o que acontece quando o budget acaba.
+6. Revise depois de um incidente.
+
+Um SLO ruim é aquele que ninguém sabe explicar ou que nunca muda de decisão.
+
+## SLO não é desculpa para não investigar
+
+O SLO resume o serviço, mas não explica o incidente. A investigação continua no
+trace, no log e no postmortem. O SLO diz **se** o serviço está saudável; a
+observabilidade diz **por que** não está.

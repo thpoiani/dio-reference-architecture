@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 
 function loadConfig() {
+  const homeDocker = path.join(process.env.HOME ?? '', '.docker/bin/docker');
   const candidates = process.env.COMPOSE_CMD
     ? [[process.env.COMPOSE_CMD, []]]
-    : [['docker', ['compose']], ['podman', ['compose']]];
-  const profiles = ['--profile','mensageria','--profile','verificacao','--profile','simulacao','--profile','core','--profile','orchestration','--profile','bi','--profile','quality'];
+    : [['docker', ['compose']], [homeDocker, ['compose']], ['podman', ['compose']]];
+  const profiles = ['--profile','mensageria','--profile','verificacao','--profile','simulacao','--profile','core','--profile','orchestration','--profile','bi','--profile','quality','--profile','observability'];
   let last;
   for (const [cmd, base] of candidates) {
     try {
@@ -41,7 +43,7 @@ function hasPorts(name) {
 
 // A borda publica portas de entrada; as UIs administrativas da Live 02 só
 // podem publicar em loopback (VPN/túnel), nunca em 0.0.0.0.
-const loopbackAdmin = new Set(['airflow', 'data-docs', 'superset']);
+const loopbackAdmin = new Set(['airflow', 'data-docs', 'superset', 'openobserve', 'fluent-bit']);
 for (const [name] of Object.entries(services)) {
   const allowed = name === 'caddy' || loopbackAdmin.has(name);
   if (hasPorts(name) && !allowed) fail(`somente a borda Caddy pode publicar portas: ${name}`);
@@ -71,6 +73,7 @@ const mustBeOn = {
   dbt: ['dados-analytics'], airflow: ['admin','dados-analytics'], 'data-docs': ['admin','dados-analytics'],
   'superset-redis': ['dados-analytics'], 'superset-init': ['dados-analytics'], superset: ['admin','dados-analytics'],
   pagamentos: ['ponte-pagamentos','cde'], postgres: ['cde'], 'provedor-stub': ['cde'], kafka: ['interna','ponte-pagamentos'],
+  openobserve: ['admin','interna'], 'otel-collector': ['interna','ponte-pagamentos'], 'fluent-bit': ['admin','interna'],
 };
 for (const [name, expected] of Object.entries(mustBeOn)) {
   const actual = nets(name).sort(); const exp = [...expected].sort();
@@ -137,9 +140,24 @@ if (!services['kafka-connect']?.build) {
   fail('kafka-connect deve ter build próprio com o runtime do Iceberg');
 }
 
+// Live 03: o plano de observabilidade fica em profile próprio e sem rede nova.
+const observabilityServices = ['openobserve', 'otel-collector', 'fluent-bit'];
+for (const name of observabilityServices) {
+  if (!services[name]) {
+    fail(`serviço de observabilidade ausente: ${name}`);
+    continue;
+  }
+  if (!(services[name].profiles ?? []).includes('observability')) {
+    fail(`${name} deve estar no profile observability`);
+  }
+  if (!services[name].mem_limit) {
+    fail(`${name} deve declarar limite de memória`);
+  }
+}
+
 // A rede `admin` existe só para o port-forward loopback das UIs. Nenhum
 // serviço de dados ou de domínio pode entrar nela.
-const adminAllowed = new Set(['airflow', 'data-docs', 'superset']);
+const adminAllowed = new Set(['airflow', 'data-docs', 'superset', 'openobserve', 'fluent-bit']);
 for (const [name] of Object.entries(services)) {
   if (nets(name).includes('admin') && !adminAllowed.has(name)) {
     fail(`${name} não deve participar da rede admin`);
@@ -154,6 +172,8 @@ const adminProfiles = {
   superset: 'bi',
   'superset-init': 'bi',
   'superset-redis': 'bi',
+  openobserve: 'observability',
+  'fluent-bit': 'observability',
 };
 for (const [name, profile] of Object.entries(adminProfiles)) {
   if (!services[name]) {

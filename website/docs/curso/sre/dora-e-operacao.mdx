@@ -1,0 +1,133 @@
+---
+title: SRE — DORA e operação
+description: As quatro métricas DORA, toil, capacidade e como medir entrega sem transformar métrica em meta.
+keywords:
+  - DORA
+  - lead time
+  - deployment frequency
+  - change failure rate
+  - MTTR
+  - toil
+  - capacidade
+  - DIO
+slug: /sre/dora-e-operacao
+sidebar_position: 5
+hide_table_of_contents: true
+---
+
+# SRE — DORA e operação
+
+<p className="dio-kicker">Entrega · falha · recuperação</p>
+
+## As quatro métricas
+
+| Métrica | Pergunta | Sinal |
+| --- | --- | --- |
+| **Deployment frequency** | com que frequência entregamos? | fluxo |
+| **Lead time for changes** | quanto tempo do commit à produção? | fluxo |
+| **Change failure rate** | qual proporção de mudanças causa incidente? | estabilidade |
+| **Time to restore** | quanto tempo para recuperar? | estabilidade |
+
+As duas primeiras medem velocidade; as duas últimas medem estabilidade. A tese
+DORA é que times de alta performance melhoram as quatro juntas, não trocam uma
+pelas outras.
+
+## O que medir no laboratório
+
+O laboratório não tem pipeline de produção, mas tem os precursores:
+
+- tempo de `docker compose up` até saúde;
+- tempo de build da imagem;
+- tempo de detecção de um erro pelo `verify`;
+- tempo de recuperação após parar um serviço;
+- número de mudanças que quebraram um teste;
+- tempo de leitura de um trace até a causa.
+
+```sh
+time npm run up:observability
+time npm run verify:observability
+time npm test
+```
+
+O número absoluto importa menos que a tendência. Uma mudança que dobra o tempo
+de subida ou o tempo de verificação é um sinal de dívida operacional.
+
+## Lead time e deploy frequency
+
+Em um time real:
+
+```text
+lead time = tempo entre merge e produção
+deploy frequency = deploys por dia/semana
+```
+
+Práticas que melhoram sem sacrificar estabilidade:
+
+- mudanças pequenas e frequentes;
+- trunk-based development;
+- feature flags;
+- pipeline com testes rápidos e confiáveis;
+- rollback automatizado;
+- observabilidade no deploy (comparar antes/depois).
+
+## Change failure rate e MTTR
+
+Change failure rate é a proporção de mudanças que exige hotfix, rollback ou
+incidente. MTTR (ou time to restore) é o tempo até o serviço voltar ao normal.
+
+O laboratório pode simular:
+
+1. parar `pagamentos`;
+2. medir o tempo até o alerta e o diagnóstico;
+3. reiniciar;
+4. medir o tempo até o checkout voltar a concluir.
+
+O trace encurta o MTTR porque elimina a busca cega. O runbook encurta porque
+elimina a decisão improvisada.
+
+## Toil
+
+Toil é trabalho manual, repetitivo, sem valor duradouro e que cresce com a
+escala. Exemplos:
+
+- reiniciar serviço manualmente;
+- procurar log por container;
+- recriar dashboard após `down -v`;
+- validar rede por tentativa e erro.
+
+A resposta é automação com critério: script, alerta, provisionamento, runbook.
+O laboratório automatiza o que é seguro:
+
+- `observability-up.sh`;
+- `verify-observability.mjs`;
+- `openobserve-init.mjs` idempotente;
+- `verify-rede` e `verify-borda`.
+
+## Capacidade e saturação
+
+Confiabilidade não é só erro. Um serviço pode estar "verde" e saturado. O
+laboratório tem limites de memória e CPU no Compose, mas não coleta saturação
+no OpenObserve. Em produção, as perguntas seriam:
+
+- qual é o headroom de CPU/memória?
+- qual é o limite de conexões do banco?
+- qual é o custo por requisição?
+- quando o próximo pico sazonal acontece?
+
+## Métrica não é meta
+
+Goodhart: quando uma métrica vira meta, ela deixa de ser boa medida. Se o time é
+pago por "deploy frequency", pode fazer deploys vazios. Se é pago por "MTTR
+baixo", pode fechar incidente cedo. As métricas DORA são para conversa e
+melhoria, não para ranking individual.
+
+## O que o laboratório não mede
+
+- deploys reais em produção;
+- incidentes com clientes;
+- receita perdida;
+- plantão e fadiga;
+- custo de nuvem.
+
+Esses itens ficam como evolução. O valor da página é mostrar que observabilidade
+e SRE se conectam a decisões de entrega, não só a dashboards.

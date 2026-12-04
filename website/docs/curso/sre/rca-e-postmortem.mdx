@@ -1,0 +1,137 @@
+---
+title: SRE — RCA e postmortem
+description: Como analisar causa, separar sintoma de mecanismo e escrever um postmortem sem culpa com ações verificáveis.
+keywords:
+  - RCA
+  - postmortem
+  - causa raiz
+  - timeline
+  - ação
+  - Cloudflare
+  - Vercel
+  - DIO
+slug: /sre/rca-e-postmortem
+sidebar_position: 4
+hide_table_of_contents: true
+---
+
+# SRE — RCA e postmortem
+
+<p className="dio-kicker">Causa · mecanismo · prevenção</p>
+
+## RCA não é "quem fez"
+
+RCA procura o mecanismo que permitiu a falha, não o nome de quem apertou o
+botão. Em sistemas distribuídos, quase nunca há uma causa única: há uma
+**cadeia de condições** que se combinou.
+
+```text
+mudança → suposição quebrada → mecanismo de falha → impacto → detecção → resposta
+```
+
+Um bom RCA responde:
+
+1. O que mudou?
+2. Qual suposição deixou de valer?
+3. Por que o sistema não continha o dano?
+4. Por que a detecção levou o tempo que levou?
+5. O que reduz a probabilidade e o impacto da repetição?
+
+## Postmortem sem culpa
+
+Blameless não significa sem responsabilidade. Significa que a análise foca em
+sistema e processo, porque punir pessoas faz as pessoas esconderem informação.
+
+Estrutura mínima:
+
+| Seção | Conteúdo |
+| --- | --- |
+| Resumo | impacto, duração, severidade |
+| Linha do tempo | horários, decisões, hipóteses |
+| Causa e mecanismo | o que quebrou e por quê |
+| Detecção | alerta, cliente ou acaso |
+| Resposta | o que funcionou e o que atrasou |
+| Ações | dono, prazo, verificação |
+| Lições | o que muda no sistema |
+
+Ação sem dono e sem verificação é intenção. Uma ação boa é "adicionar teste que
+falha se o arquivo passar de N linhas", não "melhorar testes".
+
+## Caso 1 — Cloudflare, 18/11/2025
+
+**O que aconteceu:** uma mudança de permissões no ClickHouse fez uma consulta
+usada pelo Bot Management retornar linhas duplicadas. O arquivo de features
+mais que dobrou de tamanho e passou do limite de 200 features do proxy. O FL2
+entrou em pânico (`unwrap()` em `Err`) e devolveu 5xx.
+
+**Impacto:** falha de tráfego em escala global; impacto principal de 11:28 a
+14:30 UTC, com restauração completa às 17:06.
+
+**Mecanismo:** a consulta não filtrava o banco (`system.columns` sem
+`database`). A mudança de grants tornou visível a tabela equivalente em `r0`,
+duplicando as features. O FL1 não entrava em pânico, mas gerava score zero,
+bloqueando tráfego legítimo em regras de bot.
+
+**Lições:** validar configuração gerada como entrada não confiável; limite de
+tamanho com falha segura; kill switch global; rollout gradual também para
+configuração. O postmortem da própria Cloudflare reconhece que a velocidade de
+propagação global foi o multiplicador.
+
+## Caso 2 — Cloudflare, 05/12/2025
+
+**O que aconteceu:** ao aumentar o buffer de body do WAF de 128 KB para 1 MB
+para mitigar a CVE-2025-55182 (React Server Components), a ferramenta interna
+de teste não suportou o novo tamanho. Desligar a ferramenta via configuração
+global acionou um caminho de código no FL1 que assumia a existência de
+`rule_result.execute`; o objeto era `nil` e o Lua retornou erro, gerando 500.
+
+**Impacto:** cerca de 28% do tráfego HTTP por aproximadamente 25 minutos
+(08:47–09:12 UTC), revertido com a configuração anterior.
+
+**Mecanismo:** bug latente de tipo em Lua, exposto por uma mudança de
+configuração sem rollout gradual. O FL2, em Rust, não tinha o mesmo caminho.
+
+**Lições:** configuração é código; testar o caminho de desligamento; não usar
+propagação instantânea para mudanças de alto risco; fail-open em módulos de
+segurança quando a alternativa é derrubar todo o tráfego. A coincidência com o
+incidente de novembro não é causal, mas mostra o mesmo padrão de deploy.
+
+## Caso 3 — Vercel/AWS, 20/10/2025
+
+**O que aconteceu:** a indisponibilidade do `us-east-1` da AWS gerou dois
+incidentes na Vercel. O primeiro atingiu o tráfego de produção: o Regional Cache
+teve falha em cascata e cerca de 22% dos arquivos estáticos falharam; o tráfego
+foi redirecionado a partir de 07:15 e o serving foi restaurado às 08:18 UTC. O
+segundo atingiu o control plane à noite: o provedor de feature flags ficou
+instável, esgotou recursos no cluster Kubernetes e derrubou dashboard, API,
+builds e logs; a recuperação se estendeu até a madrugada.
+
+**Mecanismo:** dependência de região única para metadados de roteamento e de um
+fornecedor externo no control plane. A Vercel assumiu responsabilidade mesmo
+sendo um fornecedor a causa primária.
+
+**Lições:** ensaiar perda de região; separar control plane de data plane;
+medir o impacto no cliente, não só no componente; comunicar cedo. A frase do
+postmortem — "somos responsáveis perante o cliente, independentemente do
+fornecedor" — é uma decisão de operação, não de contrato.
+
+## O que os três casos têm em comum
+
+- Uma mudança pequena e rotineira propagou rápido demais.
+- Uma suposição não escrita deixou de valer.
+- O sistema não tinha contenção proporcional ao raio de impacto.
+- A detecção e a comunicação foram tão importantes quanto a correção.
+
+## Aplicando ao laboratório
+
+O exercício de falha controlada de pagamentos é pequeno, mas segue o mesmo
+raciocínio:
+
+1. **Mudança:** parar o serviço.
+2. **Mecanismo:** o salto gRPC deixa de existir; pedidos devolve 503.
+3. **Detecção:** trace sem span de pagamentos + alerta de erro.
+4. **Mitigação:** subir o serviço.
+5. **Prevenção:** runbook, alerta e teste de contrato.
+
+O postmortem do laboratório não precisa ser longo; precisa ser honesto e gerar
+uma ação verificável.

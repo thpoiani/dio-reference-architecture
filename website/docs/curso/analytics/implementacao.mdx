@@ -25,8 +25,8 @@ import provaFrescor from '@site/static/img/analytics/prova-frescor.svg';
 ## Subir o caminho principal
 
 ```sh
-podman compose --profile core up -d
-podman compose --profile core run --rm --no-deps dbt
+docker compose --profile core up -d
+docker compose --profile core run --rm --no-deps dbt
 npm run verify:analytics
 ```
 
@@ -38,7 +38,7 @@ O `dbt` é one-shot. O `verify:analytics` executa todas as consultas de
 Para provar o caminho em sala, rode a demo narrada:
 
 ```sh
-podman compose --profile core --profile mensageria up -d
+docker compose --profile core --profile mensageria up -d
 npm run demo:dados
 ```
 
@@ -218,7 +218,7 @@ FROM iceberg.gold.pedido_mascarado;
 ## Airflow e qualidade
 
 ```sh
-podman compose --profile core --profile orchestration up -d airflow
+docker compose --profile core --profile orchestration up -d airflow
 ```
 
 DAG `dados_analytics_pipeline`:
@@ -236,7 +236,7 @@ e publicou os HTMLs no object storage (58 objetos no último snapshot).
 ## Superset
 
 ```sh
-podman compose --profile core --profile bi up -d superset
+docker compose --profile core --profile bi up -d superset
 ```
 
 - Conexão: `Trino Lakehouse` (`trino://dbt@trino:8080/iceberg`).

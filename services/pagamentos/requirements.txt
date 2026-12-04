@@ -5,3 +5,18 @@ psycopg[binary]==3.3.9
 confluent-kafka==2.16.2
 grpcio==1.85.4
 protobuf==7.35.1
+
+# FastAPI 0.165 chama get_logger com argumentos posicionais; a API 1.46
+# tornou version/logger_provider keyword-only. Fixa a última compatível.
+# 1.45.3 é a versão exigida pelo SDK/exporter usados na Live 03.
+opentelemetry-api==1.45.3
+opentelemetry-sdk==1.45.3
+opentelemetry-distro==0.66b3
+opentelemetry-exporter-otlp-proto-http==1.45.3
+opentelemetry-instrumentation-fastapi==0.66b3
+opentelemetry-instrumentation-grpc==0.66b3
+opentelemetry-instrumentation-psycopg==0.66b3
+opentelemetry-instrumentation-urllib==0.66b3
+
+# Logs JSON nativos do processo; o OpenObserve normaliza os campos.
+python-json-logger==4.2.0

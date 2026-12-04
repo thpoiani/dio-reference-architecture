@@ -1,0 +1,147 @@
+---
+title: Observabilidade — Visão geral
+description: Do log solto por container ao trace distribuído com OpenTelemetry, OpenObserve e evidência reproduzível.
+keywords:
+  - observabilidade
+  - OpenTelemetry
+  - OpenObserve
+  - tracing
+  - logs
+  - métricas
+  - SRE
+  - DIO
+slug: /observabilidade/visao-geral
+sidebar_position: 1
+hide_table_of_contents: true
+---
+
+import goldenSignals from '@site/static/img/observability/golden-signals.png';
+
+# Observabilidade — Visão geral
+
+<p className="dio-kicker">Live 3 · OTel · OpenObserve · trace distribuído</p>
+
+<figure>
+  <img
+    src={goldenSignals}
+    alt="Dashboard Golden Signals do OpenObserve com requisições por minuto, latência média por serviço e spans com erro."
+    width="100%"
+  />
+  <figcaption>
+    <strong>Golden Signals · DIO</strong> no OpenObserve: tráfego, latência e
+    erros reais do laboratório. O painel usa spans e logs do stream `dio`.
+  </figcaption>
+</figure>
+
+## Em 30 segundos
+
+As Lives 1 e 2 deixaram a plataforma funcional: rede segmentada, borda com
+Caddy/Kong, três serviços de domínio e um caminho analítico. Mas quando um
+pedido falhava, a investigação começava e terminava em `docker logs`, container
+por container, sem um identificador comum.
+
+A Live 3 adiciona o caminho de investigação:
+
+```text
+stdout JSON → Docker fluentd driver → Fluent Bit → OTel Collector → OpenObserve
+app OTLP ─────────────────────────────→ OTel Collector → OpenObserve
+Caddy/Kong OTLP ──────────────────────→ OTel Collector → OpenObserve
+```
+
+O resultado é um `trace_id` que atravessa Caddy, Kong, pedidos, pagamentos, o
+banco e o provedor externo. O log também carrega esse id, então a pergunta deixa
+de ser "em qual container?" e passa a ser "o que aconteceu com esta requisição?".
+
+## O problema
+
+| Pergunta | Antes | Depois |
+| --- | --- | --- |
+| Onde a requisição ficou lenta? | tempo por serviço, olhando logs separados | span por serviço e duração no mesmo trace |
+| Qual log pertence a este erro? | busca por horário e texto | `trace_id` no JSON e no trace |
+| O banco ou o provedor falhou? | log do serviço e tentativa | span de DB e span HTTP do provedor |
+| A borda devolveu 5xx? | access log do Caddy | span do Caddy + status no trace |
+| O problema voltou? | memória de quem estava de plantão | dashboard e alerta versionados |
+
+## O caminho
+
+```mermaid
+flowchart LR
+  U[cliente] --> C[Caddy]
+  C --> K[Kong]
+  K --> P[pedidos]
+  P --> PAY[pagamentos]
+  PAY --> PG[(PostgreSQL)]
+  PAY --> PR[provedor]
+  P --> MY[(MySQL)]
+  K --> CAT[catálogo]
+  CAT --> NEO[(Neo4j)]
+
+  C -. OTLP .-> COL[OTel Collector]
+  K -. OTLP .-> COL
+  P -. OTLP .-> COL
+  PAY -. OTLP .-> COL
+  CAT -. OTLP .-> COL
+
+  P -. stdout JSON .-> FB[Fluent Bit]
+  PAY -. stdout JSON .-> FB
+  C -. stdout JSON .-> FB
+  K -. stdout JSON .-> FB
+  FB --> COL
+  COL --> OO[(OpenObserve)]
+```
+
+## Decisões centrais
+
+- **Docker é o runtime principal.** O log driver `fluentd` não existe no Podman;
+  a Live 3 usa Docker como caminho suportado e os scripts detectam o runtime.
+- **OpenObserve é a única plataforma implementada.** Datadog, New Relic,
+  Grafana e SigNoz aparecem como comparação, não como dependência do laboratório.
+- **Um collector gateway.** O padrão agent por nó é documentado como evolução;
+  nesta versão há um único `otel-collector` nas redes `interna` e
+  `ponte-pagamentos`.
+- **Auto-instrumentação como padrão.** Java agent, launcher Python e
+  auto-instrumentações Node cobrem HTTP, gRPC, DB e cliente HTTP. Spans manuais
+  ficam reservados para o que o automatismo não cobre.
+- **Logs no stdout, não pelo SDK de logs.** O caminho principal é JSON no
+  stdout → driver → Fluent Bit → Collector. O exporter de logs OTel fica
+  desligado (`OTEL_LOGS_EXPORTER=none`).
+- **Sem rede nova.** OpenObserve entra em `admin` + `interna`; collector em
+  `interna` + `ponte-pagamentos`; Fluent Bit em `admin` + `interna`.
+- **SLO é conversa, não promessa.** Os dashboards mostram Golden Signals; SLO,
+  error budget e burn rate ficam na seção SRE.
+
+## O que você consegue provar
+
+- Um trace de checkout com **19 spans** atravessando Caddy, Kong, pedidos,
+  pagamentos, PostgreSQL e o provedor.
+- O trace `1f238c874868a3e0765950c9919231b7`: Caddy 2,10 s → Kong 2,09 s →
+  pedidos 2,08 s → pagamentos 321 ms → provedor 47 ms.
+- Logs JSON de `catalogo`, `pedidos`, `pagamentos`, `caddy` e `kong` no stream
+  `dio`, com `trace_id` quando o framework propaga o contexto.
+- **3 dashboards** (Golden Signals, Trace Explorer, Edge/Provedor) e **3
+  alertas** provisionados por script.
+- `npm run verify:observability` valida log driver, trace e provisionamento.
+- `npm run verify:rede` continua fixando **65 serviços e 8 redes**.
+
+## Quer ver funcionando?
+
+```sh
+npm run up:observability
+npm run verify:observability
+```
+
+O comando imprime um trace real e o deep link:
+
+```text
+http://127.0.0.1:8091/web/traces/trace-details?trace_id=...&stream=dio&...
+```
+
+## Por onde seguir
+
+1. [Estado atual](/observabilidade/estado-atual)
+2. [Conceitos](/observabilidade/conceitos)
+3. [Arquitetura](/observabilidade/arquitetura)
+4. [Instrumentação](/observabilidade/instrumentacao)
+5. [Borda e dependências](/observabilidade/borda-e-dependencias)
+6. [Operação](/observabilidade/operacao)
+7. [Avançado](/observabilidade/avancado)

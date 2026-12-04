@@ -3,7 +3,7 @@
 # é publicada no host. As UIs administrativas entram em profile próprio nos
 # tickets de Superset/Airflow.
 #
-# Uso: podman compose --profile core up -d
+# Uso: docker compose --profile core up -d
 # (o profile `core` inclui o Kafka, necessário ao Connect).
 
 services:
@@ -256,12 +256,12 @@ services:
   connect-init:
     profiles: [core]
     image: quay.io/debezium/connect:3.7.1.Final
-    entrypoint: ["/bin/sh", "/connectors/init.sh"]
+    entrypoint: ["/bin/sh", "/init.sh"]
     environment:
       CONNECT_URL: http://kafka-connect:8083
     volumes:
       - ./connect/connectors:/connectors:ro
-      - ./connect/init.sh:/connectors/init.sh:ro
+      - ./connect/init.sh:/init.sh:ro
     networks: [dados-analytics]
     depends_on:
       kafka-connect:
@@ -279,12 +279,12 @@ services:
   iceberg-sink-init:
     profiles: [core]
     image: quay.io/debezium/connect:3.7.1.Final
-    entrypoint: ["/bin/sh", "/connectors/init-sink.sh"]
+    entrypoint: ["/bin/sh", "/init-sink.sh"]
     environment:
       CONNECT_URL: http://kafka-connect:8083
     volumes:
       - ./connect/connectors:/connectors:ro
-      - ./connect/init-sink.sh:/connectors/init-sink.sh:ro
+      - ./connect/init-sink.sh:/init-sink.sh:ro
     networks: [dados-analytics]
     depends_on:
       kafka-connect:

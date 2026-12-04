@@ -18,6 +18,10 @@ x-pedidos-env: &pedidos-env
   SPRING_DATASOURCE_PASSWORD: pedidos-lab
   # Token opaco definido fora de pedidos, pelo laboratório que dirige a jornada.
   PAGAMENTO_TOKEN: tok-jornada
+  # Live 03: logs ECS em JSON e agente OTel carregado, mas desligado por padrão.
+  # O compose.observability.yaml liga a exportação.
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  OTEL_SDK_DISABLED: "true"
 
 x-pedidos-deps: &pedidos-deps
   mysql:

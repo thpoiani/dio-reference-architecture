@@ -1,0 +1,93 @@
+---
+title: Observabilidade — Estado atual
+description: O que existia antes da Live 3, o que foi implementado e o que permanece como limite explícito.
+keywords:
+  - estado atual
+  - observabilidade
+  - logs
+  - traces
+  - OpenObserve
+  - Docker
+  - DIO
+slug: /observabilidade/estado-atual
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# Observabilidade — Estado atual
+
+<p className="dio-kicker">Antes · depois · limites</p>
+
+## O ponto de partida
+
+Ao fim da Live 2, cada serviço já escrevia no stdout e a plataforma tinha uma
+borda e um caminho analítico. A operação ainda dependia de quatro hábitos:
+
+1. `docker logs <container>` por serviço;
+2. busca por horário aproximado quando o erro atravessava serviços;
+3. ausência de um id comum entre a requisição HTTP, o gRPC e o banco;
+4. dashboards e alertas inexistentes ou manuais.
+
+O log era útil para o serviço isolado, mas não respondia a uma pergunta
+distribuída.
+
+## O que mudou
+
+| Capacidade | Antes | Depois |
+| --- | --- | --- |
+| Logs | texto/JSON por container | JSON no stdout + driver `fluentd` |
+| Roteamento de log | nenhum | Fluent Bit com parser, Lua e forward |
+| Traces | nenhum | OTLP de apps, Caddy e Kong |
+| Correlação log ↔ trace | impossível | `trace_id`/`span_id` no log |
+| Banco | sem span | spans de DB por auto-instrumentação |
+| Provedor externo | sem span | span HTTP de saída em pagamentos |
+| UI | nenhuma | OpenObserve em `127.0.0.1:8091` |
+| Dashboards | nenhum | 3 dashboards provisionados |
+| Alertas | nenhum | 3 alertas SQL provisionados |
+| Retenção | logs locais do Docker | 3 dias no volume do OpenObserve |
+
+## O que está implementado
+
+- **Runtime Docker** como caminho principal; scripts aceitam Podman quando o
+  driver `fluentd` não é necessário, mas a Live 3 documenta Docker.
+- **OpenObserve** `v1.1.2`, organização `default`, retenção local de 3 dias.
+- **OTel Collector contrib 0.166.0** com receptores OTLP HTTP/gRPC e
+  `fluent_forward`, exporter OTLP para o OpenObserve.
+- **Fluent Bit 5.2.1** como log router, com parser JSON, normalização de
+  `service_name`/`severity_text` e `Retain_Metadata_In_Forward_Mode Off`.
+- **Zero-code** em catálogo (Node/NestJS), pedidos (Java agent) e pagamentos
+  (distro Python).
+- **Borda** com `tracing` do Caddy e plugin `opentelemetry` do Kong.
+- **Provisionamento** de dashboards, destino e alertas por
+  `platform/observability/openobserve-init.mjs`.
+- **MCP nativo** do OpenObserve em `/api/default/mcp` e skill de troubleshooting
+  no repositório.
+
+## O que permanece como limite
+
+| Tema | Limite explícito |
+| --- | --- |
+| Alta disponibilidade | Um OpenObserve e um collector; não há HA |
+| Retenção | 3 dias em volume local; S3 é evolução |
+| RBAC/SSO | Credencial local de administrador; sem RBAC fino |
+| SLO | Discutido, não implementado como alerta de produção |
+| Sampling | 100% no laboratório; amostragem é discutida no avançado |
+| NestJS 12 | Zero-code cobre HTTP/Express/DB/Kafka, mas não controller/provider |
+| Caddy/Kong | Tracing da borda é experimental no Caddy e depende de configuração do Kong |
+| Notificações | O destino de alerta é um webhook público de laboratório |
+| CDE | Pagamentos não expõe spans com token/PAN; a CDE continua isolada |
+
+## Por que Docker
+
+O driver `fluentd` do Docker é o que permite entregar stdout ao Fluent Bit sem
+alterar o código de cada serviço. No Podman, o caminho equivalente exigiria
+outro driver ou um sidecar. Para manter o laboratório reproduzível, a Live 3
+fixa Docker como runtime principal e registra a decisão no
+[ADR-0026](/adr/0026).
+
+## O que ainda não é produção
+
+O laboratório prova o **fluxo** e a **investigação**, não a operação 24×7. Não
+há SLA, plantão real, retenção regulatória, criptografia gerenciada,
+isolamento de tenant ou plano de capacidade. Esses temas aparecem na seção SRE e no avançado
+como arquitetura futura.

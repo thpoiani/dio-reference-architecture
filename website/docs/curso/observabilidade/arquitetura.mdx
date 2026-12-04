@@ -1,0 +1,146 @@
+---
+title: Observabilidade — Arquitetura
+description: OpenObserve, OTel Collector, Fluent Bit, redes, portas e o fluxo de logs e traces.
+keywords:
+  - arquitetura
+  - OpenObserve
+  - OTel Collector
+  - Fluent Bit
+  - redes
+  - portas
+  - DIO
+slug: /observabilidade/arquitetura
+sidebar_position: 4
+hide_table_of_contents: true
+---
+
+# Observabilidade — Arquitetura
+
+<p className="dio-kicker">Collector · Fluent Bit · OpenObserve</p>
+
+## Visão de containers
+
+```mermaid
+flowchart TB
+  subgraph ADMIN["admin"]
+    OO[openobserve]
+    FB[fluent-bit]
+  end
+  subgraph INTERNA["interna"]
+    OO
+    FB
+    COL[otel-collector]
+    CAT[catalogo]
+    PED[pedidos]
+    KONG[kong]
+  end
+  subgraph PONTE["ponte-pagamentos"]
+    COL
+    PAG[pagamentos]
+  end
+  subgraph CDE["cde"]
+    PAG
+    PG[(postgres)]
+    PROV[provedor-stub]
+  end
+  CAT -. OTLP .-> COL
+  PED -. OTLP .-> COL
+  KONG -. OTLP .-> COL
+  PAG -. OTLP .-> COL
+  CAT -. stdout .-> FB
+  PED -. stdout .-> FB
+  KONG -. stdout .-> FB
+  FB --> COL
+  COL --> OO
+```
+
+## Redes
+
+Nenhuma rede nova foi criada. A stack usa as redes do ADR-0021 e as estende
+conforme o [ADR-0026](/adr/0026).
+
+| Componente | Redes | Por quê |
+| --- | --- | --- |
+| `openobserve` | `admin`, `interna` | UI no loopback; coleta na rede interna |
+| `otel-collector` | `interna`, `ponte-pagamentos` | recebe apps e pagamentos |
+| `fluent-bit` | `admin`, `interna` | recebe o driver via host e entrega ao collector |
+| `caddy` | `publica`, `interna` | borda e OTLP |
+| `kong` | `interna` | gateway e OTLP |
+| `pedidos` | `interna`, `dados-pedidos`, `ponte-pagamentos` | domínio e OTLP |
+| `pagamentos` | `ponte-pagamentos`, `cde` | domínio, CDE e OTLP |
+| `catalogo` | `interna`, `dados-catalogo` | domínio e OTLP |
+
+O collector em `ponte-pagamentos` é o que permite receber traces de pagamentos
+sem dar ao OpenObserve acesso à CDE. A UI não enxerga a CDE; recebe telemetria.
+
+## Portas
+
+| Serviço | Porta no host | Uso |
+| --- | --- | --- |
+| OpenObserve | `127.0.0.1:8091` | UI e API |
+| Fluent Bit | `127.0.0.1:24224` | driver `fluentd` do Docker |
+| OTel Collector | não publica | OTLP 4317/4318 e forward 24224 internos |
+| Caddy | `8080` | entrada pública do laboratório |
+| Kong | não publica | admin em `127.0.0.1:8001` dentro do container |
+
+O driver usa `host.docker.internal:24224` no Docker Desktop. Esse endereço é o
+que permite ao daemon do Docker entregar o stdout ao Fluent Bit publicado em
+loopback.
+
+## Fluxo de logs
+
+```text
+app stdout (JSON)
+  → Docker fluentd driver (tag=dio)
+  → Fluent Bit forward :24224
+  → parser json_app (campo log)
+  → Lua enrich (service_name, severity, trace_id)
+  → modify remove log
+  → forward para otel-collector:24224
+  → receiver fluent_forward
+  → exporter OTLP para openobserve:5080
+```
+
+Dois detalhes são obrigatórios:
+
+- **`Retain_Metadata_In_Forward_Mode Off`**: o Fluent Bit 5.x envia metadata que
+  o receiver `fluent_forward` não lê; sem isso, os logs somem em silêncio.
+- **Remover o envelope `log`**: o driver entrega o JSON dentro de `log`. O parser
+  promove os campos e o filtro Lua normaliza o que cada framework nomeia
+  diferente.
+
+## Fluxo de traces
+
+```text
+app/Caddy/Kong
+  → OTLP HTTP :4318 (ou gRPC :4317)
+  → otel-collector
+  → batch
+  → OTLP HTTP para openobserve:5080/api/default/v1/traces
+```
+
+O collector aplica `memory_limiter` e `batch`. O `batch` reduz o número de
+requisições ao OpenObserve; o `memory_limiter` protege o collector em picos.
+
+## OpenObserve
+
+O OpenObserve concentra logs, métricas e traces no stream `dio`. A organização é
+`default`, a retenção é de 3 dias e o volume é local:
+
+```yaml
+ZO_COMPACT_DATA_RETENTION_DAYS: "3"
+ZO_TELEMETRY: "false"
+```
+
+O laboratório usa uma credencial local (`admin@example.local`) e não implementa
+RBAC. O volume `openobserve-data` sobrevive a `docker compose down`, mas não a
+`down -v`.
+
+## O que o ADR-0026 fixa
+
+- Docker como runtime do log driver.
+- Um collector gateway, sem malha de agentes.
+- OpenObserve como backend único.
+- Logs nativos no stdout, não SDK de logs.
+- Retenção de 3 dias e 100% de sampling.
+- Nenhuma nova rede e nenhum acesso do analytics à CDE.

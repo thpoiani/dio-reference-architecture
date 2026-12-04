@@ -1,0 +1,124 @@
+---
+title: SRE — ITSM e operação assistida por agentes
+description: Incident, problem, change e request; CMDB, SLA, MCP do OpenObserve e guardrails para agentes.
+keywords:
+  - ITSM
+  - ITIL
+  - incidente
+  - problema
+  - mudança
+  - CMDB
+  - SLA
+  - MCP
+  - agente
+  - DIO
+slug: /sre/itsm-e-agentes
+sidebar_position: 6
+hide_table_of_contents: true
+---
+
+# SRE — ITSM e operação assistida por agentes
+
+<p className="dio-kicker">Processo · ticket · agente</p>
+
+## Por que ITSM aparece depois de SRE
+
+SRE cuida da confiabilidade técnica. ITSM cuida do fluxo de trabalho que
+conecta o incidente ao time, ao cliente e à mudança. Sem esse fluxo, o
+conhecimento fica no chat e o postmortem não vira ação.
+
+## Quatro práticas
+
+| Prática | Pergunta | Exemplo no laboratório |
+| --- | --- | --- |
+| **Incident** | algo está quebrado agora? | checkout com 503 |
+| **Problem** | por que isso se repete? | projeção de produtos vazia |
+| **Change** | o que vamos mudar? | ligar tracing no Kong |
+| **Request** | alguém precisa de acesso? | credencial do OpenObserve |
+
+O mesmo evento pode gerar mais de um registro: um incidente e, depois, um
+problema. O incidente fecha quando o serviço volta; o problema fecha quando a
+causa estrutural é tratada.
+
+## CMDB e catálogo de serviços
+
+Uma CMDB útil não é uma planilha gigante. Ela responde:
+
+- quais serviços existem?
+- quem é o owner?
+- de quais dependências o serviço precisa?
+- qual é o SLO?
+- qual runbook se aplica?
+
+No laboratório, o catálogo pode ser derivado do Compose e dos ADRs:
+
+| Serviço | Owner | Dependências | Runbook |
+| --- | --- | --- | --- |
+| catálogo | domínio catálogo | Neo4j, Kong | `verify:observability` |
+| pedidos | domínio pedidos | MySQL, pagamentos | `verify:borda` |
+| pagamentos | domínio pagamentos | PostgreSQL, provedor | falha controlada |
+| borda | plataforma | Caddy, Kong, apps | `verify:borda` |
+
+## SLA, OLA e prioridade
+
+- **SLA**: compromisso com o cliente.
+- **OLA**: compromisso interno entre times.
+- **Prioridade**: combina impacto e urgência.
+
+Um ticket sem impacto declarado não tem prioridade defensável. A matriz de
+severidade da página de incidentes é o insumo; o ITSM registra a decisão.
+
+## Onde o agente entra
+
+O MCP do OpenObserve permite que um agente consulte logs, métricas e traces. Um
+fluxo seguro:
+
+```text
+1. alerta dispara
+2. agente busca o trace e os logs correlacionados
+3. agente compara com o baseline
+4. agente propõe hipótese e link de evidência
+5. humano decide mitigar/rollback
+6. agente rascunha timeline e ticket
+7. humano revisa e fecha
+```
+
+O agente acelera a coleta; não assume o comando do incidente.
+
+## Guardrails
+
+| Risco | Guardrail |
+| --- | --- |
+| Ação destrutiva | aprovação humana e credencial somente leitura |
+| Vazamento de PII | mascaramento na consulta e no ticket |
+| Alucinação | toda conclusão precisa citar trace/log |
+| Loop de tentativas | limite de tentativas e escalonamento |
+| Custo | orçamento de consultas e retenção |
+| Auditoria | registrar consultas e decisões |
+
+O OpenObserve em OSS não tem RBAC fino; por isso a recomendação é uma credencial
+dedicada e acesso de rede restrito. Em produção, RBAC e auditoria são
+pré-requisitos.
+
+## Skill do projeto
+
+A skill `openobserve-troubleshooting` descreve o fluxo:
+
+1. **Detect**: confirmar o sintoma e a janela.
+2. **Triage**: identificar serviço, severidade e dependência.
+3. **Correlate**: buscar o trace e os logs pelo `trace_id`.
+4. **Mitigate**: executar o runbook ou escalar.
+5. **Learn**: anexar evidência ao ticket e ao postmortem.
+
+Ela não substitui o julgamento humano e não executa mudanças sem confirmação.
+
+## O que o laboratório não implementa
+
+- integração real com Jira/ServiceNow;
+- CMDB sincronizada;
+- SLA com consequência;
+- plantão e paging;
+- RBAC e auditoria do agente.
+
+A seção existe para mostrar o desenho completo e o ponto de entrada: a
+observabilidade já fornece a evidência que o ITSM precisa.

@@ -10,7 +10,7 @@
 #   bash scripts/demo-dados.sh --produto prod-01
 #
 # Requer o laboratório ativo. Para a demo completa de eventos:
-#   podman compose --profile core --profile mensageria up -d
+#   docker compose --profile core --profile mensageria up -d
 #
 set -euo pipefail
 
@@ -18,6 +18,20 @@ API_MODE="${API_MODE:-mensageria}"
 PRODUTO_ID="${PRODUTO_ID:-prod-01}"
 EXECUTAR_DBT=1
 CURL_IMAGE="${CURL_IMAGE:-docker.io/curlimages/curl:8.12.1}"
+
+if [ -n "${CONTAINER_CMD:-}" ]; then
+  ENGINE="$CONTAINER_CMD"
+else
+  ENGINE=""
+  for candidato in docker "$HOME/.docker/bin/docker" podman; do
+    if command -v "$candidato" >/dev/null 2>&1 || [ -x "$candidato" ]; then
+      ENGINE="$candidato"
+      break
+    fi
+  done
+fi
+[ -n "$ENGINE" ] || { echo "Docker não encontrado. Instale o Docker Desktop." >&2; exit 2; }
+COMPOSE="$ENGINE compose"
 KAFKA_TOPIC_EVENTOS="${KAFKA_TOPIC_EVENTOS:-dio.pedidos.v1}"
 KAFKA_TOPIC_CDC="${KAFKA_TOPIC_CDC:-cdc.pedidos.pedido}"
 
@@ -76,11 +90,11 @@ need() {
 }
 
 find_container() {
-  podman ps --format '{{.Names}}' 2>/dev/null | grep -E -- "$1" | head -1
+  $ENGINE ps --format '{{.Names}}' 2>/dev/null | grep -E -- "$1" | head -1
 }
 
 trino_sql() {
-  podman exec "$TRINO_CONTAINER" trino --output-format JSON --execute "$1"
+  $ENGINE exec "$TRINO_CONTAINER" trino --output-format JSON --execute "$1"
 }
 
 trino_field() {
@@ -92,17 +106,17 @@ trino_json() {
 }
 
 mysql_table() {
-  podman exec -e MYSQL_PWD=pedidos-lab "$MYSQL_CONTAINER" \
+  $ENGINE exec -e MYSQL_PWD=pedidos-lab "$MYSQL_CONTAINER" \
     mysql -t -u pedidos pedidos -e "$1"
 }
 
 mysql_scalar() {
-  podman exec -e MYSQL_PWD=pedidos-lab "$MYSQL_CONTAINER" \
+  $ENGINE exec -e MYSQL_PWD=pedidos-lab "$MYSQL_CONTAINER" \
     mysql -N -B -u pedidos pedidos -e "$1" 2>/dev/null | head -1
 }
 
 kafka_read() {
-  podman exec "$KAFKA_CONTAINER" /opt/kafka/bin/kafka-console-consumer.sh \
+  $ENGINE exec "$KAFKA_CONTAINER" /opt/kafka/bin/kafka-console-consumer.sh \
     --bootstrap-server localhost:9092 \
     --topic "$1" --from-beginning --timeout-ms "${2:-8000}" 2>/dev/null || true
 }
@@ -113,14 +127,14 @@ kafka_find() {
 }
 
 api() {
-  podman run --rm --network "$API_NETWORK" \
+  $ENGINE run --rm --network "$API_NETWORK" \
     -v "$TMP_DIR:/tmp/demo:rw" "$CURL_IMAGE" "$@"
 }
 
 dbt_build() {
   local log
   log="$(mktemp)"
-  if ! podman compose --profile core run --rm --no-deps dbt >"$log" 2>&1; then
+  if ! $COMPOSE --profile core run --rm --no-deps dbt >"$log" 2>&1; then
     tail -40 "$log" >&2
     rm -f "$log"
     return 1
@@ -133,7 +147,6 @@ printf '\033[1mDemo de dados — Live 02\033[0m\n'
 printf 'API: %s (%s)\n' "$API_URL" "$API_LABEL"
 printf 'Produto: %s\n' "$PRODUTO_ID"
 
-need podman
 need jq
 need grep
 need awk
@@ -146,10 +159,10 @@ TRINO_CONTAINER="$(find_container '-trino-1$')"
 [ -n "$KAFKA_CONTAINER" ] || fail "container Kafka não encontrado. Suba o laboratório (profile core)."
 [ -n "$TRINO_CONTAINER" ] || fail "container Trino não encontrado. Suba o laboratório (profile core)."
 if [ "$API_MODE" = "mensageria" ]; then
-  podman ps --format '{{.Names}}' | grep -q -- '-pedidos-mensageria-1$' \
+  $ENGINE ps --format '{{.Names}}' | grep -q -- '-pedidos-mensageria-1$' \
     || fail "pedidos-mensageria não está rodando. Suba com --profile core --profile mensageria."
 else
-  podman ps --format '{{.Names}}' | grep -q -- '-caddy-1$' \
+  $ENGINE ps --format '{{.Names}}' | grep -q -- '-caddy-1$' \
     || fail "Caddy não está rodando. Suba a borda (profile core)."
 fi
 info "MySQL: $MYSQL_CONTAINER"

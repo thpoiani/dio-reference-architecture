@@ -1,0 +1,170 @@
+---
+title: Observabilidade — Operação
+description: Subir, verificar, investigar, dashboards, alertas, retenção e o playbook de troubleshooting.
+keywords:
+  - operação
+  - OpenObserve
+  - dashboards
+  - alertas
+  - retenção
+  - MCP
+  - troubleshooting
+  - DIO
+slug: /observabilidade/operacao
+sidebar_position: 7
+hide_table_of_contents: true
+---
+
+import traceExplorer from '@site/static/img/observability/trace-explorer.png';
+import edgeProvider from '@site/static/img/observability/edge-provider.png';
+
+# Observabilidade — Operação
+
+<p className="dio-kicker">Subir · verificar · investigar</p>
+
+<figure>
+  <img
+    src={traceExplorer}
+    alt="Dashboard Trace Explorer do OpenObserve com spans por serviço e traces distintos por serviço."
+    width="100%"
+  />
+  <figcaption>
+    <strong>Trace Explorer · DIO</strong>: volume de spans e de traces por
+    serviço, além das operações e traces mais lentos.
+  </figcaption>
+</figure>
+
+<figure>
+  <img
+    src={edgeProvider}
+    alt="Dashboard Edge e Provedor do OpenObserve com status HTTP na borda, incluindo 200, 202, 404, 405 e 503."
+    width="100%"
+  />
+  <figcaption>
+    <strong>Edge e Provedor · DIO</strong>: status HTTP da borda e latência do
+    provedor. O 503 veio da falha controlada de pagamentos.
+  </figcaption>
+</figure>
+
+## Subir o caminho
+
+```sh
+npm run up:observability
+```
+
+Equivale a:
+
+```sh
+docker compose -f compose.yaml -f compose.observability.yaml \
+  --profile core --profile observability up -d
+```
+
+O `verify:observability` espera o OpenObserve e o collector, envia um log pelo
+driver, consulta o stream `dio` e valida os 3 dashboards e 3 alertas.
+
+```sh
+npm run verify:observability
+```
+
+```text
+OpenObserve: ok
+log driver: observability-check-...
+dashboards: 3 · alertas: 3
+trace: ... · request handler · catalogo · 865µs
+UI: http://127.0.0.1:8091/web/traces/trace-details?trace_id=...
+```
+
+## OpenObserve
+
+| Item | Valor |
+| --- | --- |
+| UI | `http://127.0.0.1:8091` |
+| Organização | `default` |
+| Usuário | `admin@example.local` |
+| Senha | `Observe-lab1!` |
+| Stream | `dio` |
+| Retenção | 3 dias |
+| Volume | `openobserve-data` |
+
+A credencial é local e didática. Não use em produção.
+
+## Dashboards
+
+| Dashboard | Para quê |
+| --- | --- |
+| **Golden Signals · DIO** | tráfego, latência média, erros e lista de spans com erro |
+| **Trace Explorer · DIO** | spans/traces por serviço, operações lentas e traces mais lentos |
+| **Edge e Provedor · DIO** | latência/status da borda e latência do provedor |
+
+O provisionamento é idempotente:
+
+```sh
+docker compose --profile observability run --rm openobserve-init
+```
+
+O script atualiza por título/nome, então rodar de novo não duplica.
+
+## Alertas
+
+| Alerta | Condição |
+| --- | --- |
+| `lab_erro_spans` | `span_status='ERROR'` ≥ 1 em 5 min |
+| `lab_latencia_pagamentos` | média de duração de pagamentos > 500 ms |
+| `lab_erro_borda_5xx` | status HTTP ≥ 500 na borda |
+
+O destino `lab-webhook` aponta para `https://httpbin.org/post`. É um eco público
+de laboratório, não um pager. O objetivo é provar o ciclo alerta → notificação,
+não operar plantão real. Em produção, o destino seria Slack/PagerDuty/ITSM com
+credencial gerenciada.
+
+## Retenção e volume
+
+```yaml
+ZO_COMPACT_DATA_RETENTION_DAYS: "3"
+```
+
+`docker compose down` preserva o volume. `docker compose down -v` apaga o
+histórico. Para uma aula limpa, use `down -v` e suba de novo; o
+`openobserve-init` recria dashboards e alertas.
+
+## Playbook curto
+
+| Sintoma | Verificação | Ação |
+| --- | --- | --- |
+| UI não abre | `docker ps`, porta 8091 | subir `openobserve` |
+| Log não aparece | driver, Fluent Bit, collector | `docker logs fluent-bit`; conferir `Retain_Metadata_In_Forward_Mode Off` |
+| Trace não aparece | endpoint OTLP e `OTEL_SDK_DISABLED` | conferir override e conectividade com `otel-collector:4318` |
+| `service_name` nulo | container/tag do driver | conferir `tag=dio` e `container_name` |
+| Pagamento não é chamado | projeção de produtos | rodar `backfill-produtos` e `pedidos-projecao` |
+| Dashboard duplicado | init rodou contra lista antiga | rodar `openobserve-init`; ele atualiza por título |
+| Alerta sem destino | destino removido | rodar `openobserve-init` de novo |
+
+## MCP e agente
+
+O OpenObserve expõe MCP nativo:
+
+```text
+http://127.0.0.1:8091/api/default/mcp
+```
+
+Exemplo de chamada:
+
+```sh
+AUTH=$(printf 'admin@example.local:Observe-lab1!' | base64)
+curl -sS http://127.0.0.1:8091/api/default/mcp \
+  -H "Authorization: Basic $AUTH" \
+  -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+A skill `.agents/skills/openobserve-troubleshooting/SKILL.md` descreve o fluxo
+detect → triage → correlate → mitigate → postmortem. O agente consulta traces e
+logs pelo MCP, mas a decisão e a comunicação continuam humanas.
+
+## O que ainda é manual
+
+- Não há HA nem failover do OpenObserve.
+- Não há RBAC; a credencial é de administrador.
+- Não há retenção em S3.
+- Não há SLO nem error budget implementados.
+- O destino de alerta é público e descartável.

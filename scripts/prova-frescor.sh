@@ -10,7 +10,7 @@
 #   FRESHNESS_MAX=15 bash scripts/prova-frescor.sh
 #
 # Requer core + Kafka Connect ativos. Para a cadeia completa de eventos:
-#   podman compose --profile core --profile mensageria up -d
+#   docker compose --profile core --profile mensageria up -d
 #
 set -euo pipefail
 
@@ -20,16 +20,29 @@ PRODUTO_ID="${PRODUTO_ID:-prod-01}"
 FRESHNESS_MAX="${FRESHNESS_MAX:-15}"
 CURL_IMAGE="${CURL_IMAGE:-docker.io/curlimages/curl:8.12.1}"
 
+if [ -n "${CONTAINER_CMD:-}" ]; then
+  ENGINE="$CONTAINER_CMD"
+else
+  ENGINE=""
+  for candidato in docker "$HOME/.docker/bin/docker" podman; do
+    if command -v "$candidato" >/dev/null 2>&1 || [ -x "$candidato" ]; then
+      ENGINE="$candidato"
+      break
+    fi
+  done
+fi
+[ -n "$ENGINE" ] || { echo "Docker não encontrado. Instale o Docker Desktop." >&2; exit 2; }
+
 need() { command -v "$1" >/dev/null 2>&1 || { echo "comando ausente: $1" >&2; exit 2; }; }
 fail() { printf '\nFALHOU: %s\n' "$*" >&2; exit 1; }
 
 find_container() {
-  podman ps --format '{{.Names}}' 2>/dev/null | grep -E -- "$1" | head -1
+  $ENGINE ps --format '{{.Names}}' 2>/dev/null | grep -E -- "$1" | head -1
 }
 
 trino_http() {
   local sql="$1" resp uri data
-  resp="$(podman exec "$TRINO_CONTAINER" curl -sS -X POST \
+  resp="$($ENGINE exec "$TRINO_CONTAINER" curl -sS -X POST \
     http://localhost:8080/v1/statement \
     -H 'X-Trino-User: demo' \
     -H 'X-Trino-Catalog: iceberg' \
@@ -43,11 +56,10 @@ trino_http() {
       return
     fi
     [ -n "$uri" ] || { printf '\n'; return; }
-    resp="$(podman exec "$TRINO_CONTAINER" curl -sS "$uri")"
+    resp="$($ENGINE exec "$TRINO_CONTAINER" curl -sS "$uri")"
   done
 }
 
-need podman
 need jq
 need awk
 
@@ -73,7 +85,7 @@ ANTES="$(trino_http 'SELECT max(committed_at) FROM iceberg.bronze.pedido_cdc_sna
 printf 'Snapshot antes: %s\n' "$ANTES"
 
 INICIO="$(date +%s)"
-STATUS="$(podman run --rm --network "$API_NETWORK" -v "$TMP_DIR:/tmp/demo:rw" \
+STATUS="$($ENGINE run --rm --network "$API_NETWORK" -v "$TMP_DIR:/tmp/demo:rw" \
   "$CURL_IMAGE" -sS -o /tmp/demo/body -D /tmp/demo/headers -w '%{http_code}' \
   -X POST "$API_URL/pedidos" \
   -H 'content-type: application/json' \

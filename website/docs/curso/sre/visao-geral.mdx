@@ -1,0 +1,78 @@
+---
+title: SRE — Visão geral
+description: "Do sinal à operação: SLO, error budget, plantão, incidentes, postmortem e DORA."
+keywords:
+  - SRE
+  - confiabilidade
+  - SLO
+  - error budget
+  - on-call
+  - incidente
+  - postmortem
+  - DORA
+  - DIO
+slug: /sre/visao-geral
+sidebar_position: 1
+hide_table_of_contents: true
+---
+
+# SRE — Visão geral
+
+<p className="dio-kicker">Live 3 · confiabilidade · operação</p>
+
+## Em 30 segundos
+
+A seção de observabilidade responde **o que aconteceu**. A seção de SRE
+responde **o que fazemos com isso**. Observabilidade sem processo vira dashboard
+bonito que ninguém olha; SRE sem observabilidade vira plantão no escuro.
+
+O laboratório não implementa um time de plantão 24×7. Ele implementa o
+**raciocínio** e os artefatos que um time usaria:
+
+- SLI, SLO e error budget;
+- severidade, papéis e escalonamento;
+- runbook e RCA;
+- postmortem sem culpa;
+- DORA e melhoria contínua;
+- ITSM e operação assistida por agentes.
+
+## A ponte com a prática
+
+| Sinal observado | Pergunta SRE | Artefato |
+| --- | --- | --- |
+| latência p95 subiu | qual SLO foi violado? | SLO de latência |
+| erro 5xx aumentou | quantos erros o budget permite? | error budget |
+| cliente reclamou | qual severidade e quem responde? | matriz de severidade |
+| incidente resolvido | o que impede a repetição? | postmortem + ações |
+| deploy frequente | a mudança aumentou risco? | DORA |
+
+## O que o laboratório prova
+
+- Um trace completo permite **localizar** a latência.
+- Um dashboard permite **ver** a tendência.
+- Um alerta permite **reagir** antes do cliente.
+- Um postmortem permite **prevenir** a repetição.
+
+O que não está implementado: SLO como contrato, error budget que bloqueia
+deploy, plantão real e integração com PagerDuty. Esses itens são discutidos como
+arquitetura de operação.
+
+## Conceitos que não são sinônimos
+
+| Termo | Significado |
+| --- | --- |
+| **SLI** | medida do serviço (ex.: % de requisições < 500 ms) |
+| **SLO** | meta interna para o SLI (ex.: 99,9% em 30 dias) |
+| **SLA** | contrato com o cliente, com consequência |
+| **Error budget** | quanto de falha o SLO permite no período |
+| **Incidente** | interrupção ou degradação que exige resposta |
+| **Postmortem** | análise posterior, sem culpa, com ações |
+| **Runbook** | procedimento operacional para um sintoma |
+
+## Por onde seguir
+
+1. [SLO, SLI e error budget](/sre/slo-sli)
+2. [Incidentes e on-call](/sre/incidentes-e-oncall)
+3. [RCA e postmortem](/sre/rca-e-postmortem)
+4. [DORA e operação](/sre/dora-e-operacao)
+5. [ITSM e agentes](/sre/itsm-e-agentes)
