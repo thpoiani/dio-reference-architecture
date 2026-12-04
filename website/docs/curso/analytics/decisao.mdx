@@ -1,0 +1,76 @@
+---
+title: Dados e Analytics — Decisão
+description: ADRs 0023, 0024 e 0025 explicam o lakehouse, a ingestão e a rede de analytics.
+keywords:
+  - ADR-0023
+  - ADR-0024
+  - ADR-0025
+  - lakehouse
+  - CDC
+  - governança
+  - DIO
+slug: /analytics/decisao
+sidebar_position: 5
+hide_table_of_contents: true
+---
+
+# Dados e Analytics — Decisão
+
+<p className="dio-kicker">ADR-0023 · ADR-0024 · ADR-0025</p>
+
+## Três decisões, não uma
+
+A Live 2 não cabe em um ADR único porque são três problemas distintos:
+
+| ADR | Pergunta | Decisão |
+| --- | --- | --- |
+| [0023](/adr/0023) | Como consultar dados sem competir com o OLTP? | Lakehouse com Iceberg, object storage, Polaris, Trino e dbt |
+| [0024](/adr/0024) | Como os dados chegam? | CDC do MySQL + eventos Kafka + snapshot opcional do Neo4j; sem CDC do PostgreSQL |
+| [0025](/adr/0025) | Como isolar, expor e governar? | Rede `dados-analytics`, rede `admin` para loopback, PII sintética e limites explícitos |
+
+## ADR-0023 — arquitetura analítica
+
+O caminho escolhido separa analítico de operacional. O object storage guarda Parquet; o Iceberg dá semântica de tabela; o Polaris cataloga; o Trino consulta; o dbt transforma.
+
+Alternativas descartadas:
+
+- **Consultar direto no MySQL**: competiria com o OLTP e misturaria leitura analítica com escrita transacional.
+- **Dremio no caminho principal**: mais um motor e uma dependência; o laboratório já demonstra o padrão com Trino.
+- **Data warehouse proprietário**: reduziria a portabilidade e esconderia o lakehouse que o curso quer ensinar.
+
+## ADR-0024 — ingestão
+
+O CDC usa MySQL porque é a fonte dos pedidos e o binlog já está disponível. O PostgreSQL de pagamentos fica de fora por estar na CDE; pagamentos chegam por evento, com `pagamentoId`, `pedidoId` e `resultado`.
+
+Também ficou decidido:
+
+- eventos de domínio seguem CloudEvents;
+- exclusão é tratada como soft delete (`__deleted`);
+- o Neo4j pode gerar um snapshot, mas não é caminho principal;
+- o sink Iceberg usa um control topic para commits.
+
+## ADR-0025 — rede e governança
+
+A rede `dados-analytics` é `internal: true` e não publica portas de dados. As UIs ficam em profiles separados (`orchestration`, `quality`, `bi`) e publicam apenas em loopback. Para isso existe a rede `admin`, sem rota na borda, usada por Airflow, Data Docs e Superset.
+
+A governança implementada é deliberadamente mínima:
+
+- PII sintética na silver e masking na gold;
+- catálogo leve com owner, domínio, classificação e retenção;
+- RBAC/SSO, data contracts, SIEM, OpenLineage e catálogo corporativo como evolução.
+
+## Consequências
+
+O laboratório ganha um caminho reproduzível de engenharia de dados e uma narrativa completa de CDC a dashboard. Em troca:
+
+- sobe o custo de memória e operação;
+- exige mais serviços e mais configuração;
+- não é HA nem certificado PCI;
+- o near-real-time é de segundos, não sub-segundo.
+
+## O que a decisão evita
+
+- Transformar o analytics em mais uma porta de entrada pública.
+- Duplicar o OLTP dentro do lake sem contrato.
+- Prometer streaming sub-segundo ou governança corporativa que o laboratório não entrega.
+- Usar a CDE como atalho para “ter o dado de pagamento”.

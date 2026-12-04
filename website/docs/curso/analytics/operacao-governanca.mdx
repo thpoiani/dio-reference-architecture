@@ -1,0 +1,104 @@
+---
+title: Dados e Analytics — Operação e governança
+description: Profiles, portas, credenciais, memória, qualidade, PII, catálogo e limites.
+keywords:
+  - operação
+  - governança
+  - PII
+  - Great Expectations
+  - Data Docs
+  - Superset
+  - Airflow
+  - DIO
+slug: /analytics/operacao-governanca
+sidebar_position: 7
+hide_table_of_contents: true
+---
+
+# Dados e Analytics — Operação e governança
+
+<p className="dio-kicker">Profiles · UI local · qualidade · PII</p>
+
+## Profiles
+
+| Profile | Serviços | Uso |
+| --- | --- | --- |
+| `core` | Kafka, MySQL, Connect, RustFS, Polaris, Trino, dbt | Ingestão e consulta |
+| `orchestration` | Airflow | DAG de transformação e qualidade |
+| `quality` | nginx dos Data Docs | Inspeção das validações |
+| `bi` | Superset + Redis | Dashboard |
+
+Nenhum serviço de dados publica porta. As UIs administrativas só sobem no
+profile correspondente e publicam em loopback:
+
+| UI | URL | Credencial local |
+| --- | --- | --- |
+| Airflow | `http://127.0.0.1:8089` | `admin` / `admin-lab` (DAG nasce pausada) |
+| Data Docs | `http://127.0.0.1:8090` | sem login (loopback) |
+| Superset | `http://127.0.0.1:8088` | `admin` / `admin-lab` |
+
+## Qualidade
+
+O GX roda 5 suites:
+
+| Suite | O que verifica |
+| --- | --- |
+| `silver_pedido` | volume, `id` único/não nulo, referência e estados válidos |
+| `gold_funil_pedidos` | produto único, volume e métricas não negativas |
+| `gold_reconciliacao_pagamentos` | volume e zero concluídos sem pagamento |
+| `gold_pedido_mascarado` | regex de e-mail/telefone e ausência do e-mail original |
+| `bronze_snapshots_frescor` | último commit dentro da janela configurável |
+
+Se uma expectativa crítica falha, a task `gx_checkpoint` falha e
+`publish_data_docs` não roda. O limite de freshness padrão é 24h
+(`GX_FRESHNESS_HOURS`).
+
+## Governança implementada
+
+- **PII sintética.** `cliente_email` e `cliente_telefone` são derivados do `id`
+  apenas para demonstrar classificação e masking.
+- **Masking.** A gold expõe `cl***@example.test` e `+55 11 98****0485`.
+- **Catálogo leve.** `platform/analytics/governance/catalogo.yaml` registra
+  owner, domínio, classificação, retenção e descoberta por ativo.
+- **Invariante automatizada.** A consulta `12-governanca-pii.sql` e a suite do
+  GX falham se o e-mail original aparecer na gold.
+
+## O que é evolução
+
+| Tema | Estado | Por quê |
+| --- | --- | --- |
+| RBAC/SSO | evolução | O laboratório usa loopback e credenciais locais |
+| Data contracts | evolução | Não há validação formal entre produtores e consumidores |
+| Catálogo corporativo | evolução | DataHub/OpenMetadata/Amundsen não estão no caminho principal |
+| Observabilidade de dados | evolução | Sem OpenLineage/SIEM dedicado |
+| Retenção automática | documentada | Não há job de expurgo no laboratório |
+
+## Memória e concorrência
+
+O stack completo é apertado em 4 GB. Limites atuais:
+
+- Kafka: heap `512m`–`1g`.
+- MySQL: `innodb-buffer-pool-size=128M`, performance schema desligado.
+- Connect: heap `256m`–`768m`, limite de `2g`.
+- Trino: heap `1024m`, limite de `2g`.
+- Airflow: limite de `3g`; `paralelismo=4`, `max_active_tasks_per_dag=2`.
+- Superset: limite de `1g`; Redis `256m`.
+
+Se o host for pequeno, valide `core`, depois suba Airflow ou Superset e pare o
+Connect quando não estiver demonstrando CDC.
+
+## Playbook curto
+
+| Sintoma | Verificação | Ação |
+| --- | --- | --- |
+| `bronze` vazio | logs do Connect e status do conector | recriar `connect-init`/`iceberg-sink-init` |
+| dbt falha no drop | propriedade `DROP_WITH_PURGE_ENABLED` no Polaris | rodar `polaris-setup` |
+| GX falha em freshness | último snapshot e relógio | criar pedido novo ou ajustar a janela |
+| Superset sem dados | conexão Trino e dataset | rodar `superset-init` novamente |
+| UI não abre | porta e rede `admin` | conferir `podman port` e profile |
+
+## Limite explícito
+
+O laboratório não é HA, não é certificado PCI e não tem PII real. A governança
+é didática: mostra o mecanismo e o ponto de extensão, não substitui um programa
+corporativo de dados.

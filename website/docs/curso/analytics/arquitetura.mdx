@@ -1,0 +1,117 @@
+---
+title: Dados e Analytics — Arquitetura
+description: C4 do caminho CDC → Kafka → Iceberg → Polaris → Trino → dbt, com redes, profiles e limites.
+keywords:
+  - arquitetura
+  - C4
+  - lakehouse
+  - Kafka Connect
+  - Polaris
+  - Trino
+  - dbt
+  - Airflow
+  - DIO
+slug: /analytics/arquitetura
+sidebar_position: 4
+hide_table_of_contents: true
+---
+
+# Dados e Analytics — Arquitetura
+
+<p className="dio-kicker">C4 Container · redes · profiles</p>
+
+## C4 Container — caminho analítico
+
+```mermaid
+---
+title: C4 Container — Live 2
+---
+flowchart LR
+  subgraph oltp["PRIVATE · OLTP"]
+    MYSQL[("MySQL pedidos\nbinlog ROW/FULL")]
+    NEO[("Neo4j catálogo")]
+  end
+
+  subgraph analytics["PRIVATE · dados-analytics"]
+    KAFKA["Kafka\nEventos + CDC"]
+    CONNECT["Kafka Connect\nDebezium + Iceberg sink"]
+    S3[("RustFS\nS3 · lakehouse")]
+    POLARIS["Polaris\ncatálogo Iceberg"]
+    TRINO["Trino\nSQL"]
+    DBT["dbt\nbronze/silver/gold"]
+    POSTGRES[("Postgres\nmetadados")]
+    AIRFLOW["Airflow\nDAG + LocalExecutor"]
+    GX["Great Expectations\nsuites + Data Docs"]
+    SUPERSET["Superset\ndashboards"]
+    REDIS[("Redis\ncache")]
+  end
+
+  subgraph admin["ADMIN · loopback"]
+    UI1["Airflow UI\n127.0.0.1:8089"]
+    UI2["Data Docs\n127.0.0.1:8090"]
+    UI3["Superset UI\n127.0.0.1:8088"]
+  end
+
+  MYSQL -. "CDC" .-> CONNECT
+  NEO -. "snapshot opcional" .-> CONNECT
+  KAFKA --> CONNECT
+  CONNECT --> S3
+  POLARIS --> S3
+  TRINO --> POLARIS
+  TRINO --> S3
+  DBT --> TRINO
+  AIRFLOW --> DBT
+  AIRFLOW --> GX
+  GX --> TRINO
+  GX --> S3
+  SUPERSET --> TRINO
+  SUPERSET --> REDIS
+  AIRFLOW --> POSTGRES
+  AIRFLOW --> UI1
+  GX --> UI2
+  SUPERSET --> UI3
+```
+
+O Connect é o único componente multi-homed: participa de `interna` (Kafka), `dados-pedidos` (MySQL) e `dados-analytics` (Polaris/RustFS). Ele não entra na CDE e não lê o PostgreSQL de pagamentos.
+
+## Redes e exposição
+
+| Rede | Papel | Publica porta? |
+| --- | --- | --- |
+| `dados-analytics` | Lakehouse, catálogo, consulta, orquestração, qualidade e BI | não |
+| `admin` | Plano administrativo sem rota na borda | somente loopback |
+| `interna` | Kafka e workloads de domínio | não |
+| `dados-pedidos` | MySQL e serviços de pedidos | não |
+| `cde` | Pagamentos e Postgres | não |
+
+As UIs publicam em `127.0.0.1`: Airflow `8089`, Data Docs `8090`, Superset `8088`. Nenhum banco, Kafka, Trino, Polaris ou object storage publica porta no host.
+
+## Componentes e versões
+
+| Componente | Versão | Papel |
+| --- | --- | --- |
+| MySQL | 8.4 | Fonte do CDC, binlog ROW/FULL |
+| Kafka | 4.4.0 | Barramento de eventos e CDC |
+| Debezium | 3.7.1 | Source MySQL e runtime do Connect |
+| Iceberg sink | 1.12.0 | Escrita das tabelas no catálogo |
+| RustFS | latest | Object storage S3-compatível do laboratório |
+| Polaris | 1.9.1 | Catálogo Iceberg com REST |
+| Trino | 484 | Consulta SQL sobre Iceberg |
+| dbt-trino | 1.12.0 | Modelos e testes |
+| Airflow | 3.4.0 | Orquestração batch |
+| Great Expectations | 1.25.0 | Qualidade e Data Docs |
+| Superset | 6.1.0 | BI sobre Trino |
+
+## Fluxos
+
+1. **Ingestão incremental.** O Debezium lê o binlog e publica no Kafka; o sink Iceberg grava em `bronze.pedido_cdc`. O snapshot inicial levou 461 pedidos.
+2. **Transformação batch.** O dbt lê o bronze, cria `silver.pedido` e agrega `gold.funil_pedidos`/`gold.reconciliacao_pagamentos`.
+3. **Qualidade.** O GX roda suites no Trino, grava Data Docs no object storage e falha o pipeline se uma invariante crítica quebrar.
+4. **Consumo.** O Superset consulta o Trino; as consultas de verificação usam o mesmo caminho.
+
+## Limites de arquitetura
+
+- Um único broker Kafka e um único worker Connect: é laboratório, não HA.
+- O snapshot do Neo4j é opcional e não entra no caminho principal.
+- Eventos de pagamento ainda não têm tabela própria no lake; a correlação usa `pagamento_id` na silver.
+- O Superset não tem SSO/RBAC forte; a proteção é o loopback e a rede `admin`.

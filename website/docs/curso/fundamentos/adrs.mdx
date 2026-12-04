@@ -40,6 +40,9 @@ Esta página lista as decisões de arquitetura registradas em `docs/adr/`. Leia 
 | [0020](/adr/0020) | Projeção de Produtos em pedidos | accepted | Substitui validação gRPC por projeção local alimentada por eventos. |
 | [0021](/adr/0021) | Segmentação de rede e zonas de confiança | accepted | Define zonas, 6 redes, CDE, break-glass, egress por princípio e verificabilidade. |
 | [0022](/adr/0022) | Borda de entrada, DNS, TLS e controles de segurança | accepted | Define Caddy + Coraza/CRS + Kong, rotas públicas, rate limit, auth no gateway e observabilidade/SIEM. |
+| [0023](/adr/0023) | Arquitetura analítica e lakehouse | accepted | Define lakehouse com Iceberg, RustFS (MinIO como referência), Polaris, Trino, dbt, Airflow, Great Expectations e Superset. |
+| [0024](/adr/0024) | Ingestão, CDC e eventos no lakehouse | accepted | Define CDC MySQL, eventos Kafka, snapshot Neo4j, soft delete e ausência de CDC da CDE. |
+| [0025](/adr/0025) | Rede, governança e segurança do analytics | accepted | Define as redes `dados-analytics` e `admin`, acesso administrativo local, PII sintética e limites de governança. |
 
 ## Como manter este índice
 

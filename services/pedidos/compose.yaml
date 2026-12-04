@@ -51,6 +51,16 @@ services:
       MYSQL_DATABASE: pedidos
       MYSQL_USER: pedidos
       MYSQL_PASSWORD: pedidos-lab
+    # CDC (ADR-0024): binlog em ROW/FULL, server-id estável e retenção curta.
+    command:
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
+      - --server-id=1
+      - --binlog-expire-logs-seconds=86400
+      # Ajuste de laboratório: menos memória para caber com Trino/Airflow.
+      - --innodb-buffer-pool-size=128M
+      - --performance-schema=OFF
     networks: [dados-pedidos]
     volumes:
       - pedidos-mysql-data:/var/lib/mysql
@@ -80,6 +90,52 @@ services:
     depends_on:
       migracao-pedidos:
         condition: service_completed_successfully
+
+  # Cria o usuário de replicação do Debezium (ADR-0024). Idempotente e one-shot.
+  criacao-usuario-cdc:
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_PWD: pedidos-lab
+    command:
+      - sh
+      - -c
+      - >-
+        mysql -h mysql -uroot -e "
+        CREATE USER IF NOT EXISTS 'debezium'@'%' IDENTIFIED BY 'debezium-lab';
+        ALTER USER 'debezium'@'%' IDENTIFIED BY 'debezium-lab';
+        GRANT SELECT ON pedidos.* TO 'debezium'@'%';
+        GRANT RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'debezium'@'%';
+        FLUSH PRIVILEGES;"
+    networks: [dados-pedidos]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  # Prova que o binlog está em ROW/FULL e que o usuário de CDC consegue lê-lo.
+  verificacao-cdc-mysql:
+    profiles: [verificacao]
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_PWD: debezium-lab
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        test "$(mysql -h mysql -udebezium -N -e 'SELECT @@log_bin')" = "1"
+        test "$(mysql -h mysql -udebezium -N -e 'SELECT @@binlog_format')" = "ROW"
+        test "$(mysql -h mysql -udebezium -N -e 'SELECT @@binlog_row_image')" = "FULL"
+        (mysql -h mysql -udebezium -e 'SHOW BINARY LOG STATUS' >/dev/null 2>&1 || mysql -h mysql -udebezium -e 'SHOW MASTER STATUS' >/dev/null)
+        mysql -h mysql -udebezium -e 'SHOW GRANTS' | grep -Eqi 'REPLICATION (SLAVE|REPLICA)'
+        echo "verificacao-cdc-mysql: ok"
+    networks: [dados-pedidos]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      criacao-usuario-cdc:
+        condition: service_completed_successfully
+    restart: "no"
 
   pedidos:
     <<: *pedidos

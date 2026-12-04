@@ -1,0 +1,261 @@
+---
+title: Dados e Analytics — Implementação
+description: Comandos, consultas e resultados reais do CDC ao dashboard.
+keywords:
+  - implementação
+  - consultas SQL
+  - dbt
+  - Airflow
+  - Great Expectations
+  - Superset
+  - Iceberg
+  - DIO
+slug: /analytics/implementacao
+sidebar_position: 6
+hide_table_of_contents: true
+---
+
+import demoDados from '@site/static/img/analytics/demo-dados.svg';
+import provaFrescor from '@site/static/img/analytics/prova-frescor.svg';
+
+# Dados e Analytics — Implementação
+
+<p className="dio-kicker">CDC · dbt · GX · Airflow · Superset</p>
+
+## Subir o caminho principal
+
+```sh
+podman compose --profile core up -d
+podman compose --profile core run --rm --no-deps dbt
+npm run verify:analytics
+```
+
+O `dbt` é one-shot. O `verify:analytics` executa todas as consultas de
+`platform/analytics/queries/` e falha se uma invariante quebrar.
+
+## Roteiro de evidência (5–10 min)
+
+Para provar o caminho em sala, rode a demo narrada:
+
+```sh
+podman compose --profile core --profile mensageria up -d
+npm run demo:dados
+```
+
+Ela executa e imprime, em ordem:
+
+1. `POST /pedidos` com `202 Accepted` e `Location`;
+2. `GET /pedidos/{id}` com `200 OK`;
+3. a linha correspondente no MySQL (`CREATED`);
+4. o evento `pedido-criado` em `dio.pedidos.v1`;
+5. a mudança CDC em `cdc.pedidos.pedido`;
+6. a linha em `iceberg.bronze.pedido_cdc` e o novo snapshot;
+7. `dbt build` com 18 testes;
+8. o pedido na silver, a PII mascarada na gold e o funil/reconciliação atualizados.
+
+O script compara o antes/depois e falha se o pedido não chegar ao lake ou se
+o funil não crescer. Use `--no-dbt` para parar no CDC e `--edge` para testar o
+caminho público (a borda atual usa a instância base, que não publica eventos).
+A execução de referência está em `platform/analytics/evidencias/README.md`.
+
+### A narrativa da execução
+
+A história começa com um `POST /pedidos`. O serviço grava no MySQL e publica
+`pedido-criado`. O Debezium lê o binlog e publica a mudança CDC; o sink Iceberg
+materializa a linha no bronze; o dbt deduplica por `id` e reconstrói silver e
+gold. No fim, o mesmo pedido aparece na silver, a PII aparece mascarada na gold
+e o funil/reconciliação refletem o novo volume.
+
+<figure>
+  <img
+    src={demoDados}
+    alt="Terminal com a saída resumida da demo: HTTP 202, 200, MySQL CREATED, evento Kafka, CDC, bronze, dbt com 18 testes, silver e gold."
+    width="100%"
+  />
+  <figcaption>
+    Saída real resumida de <code>npm run demo:dados</code>. Os números mudam a
+    cada pedido novo; a sequência de evidências é a mesma.
+  </figcaption>
+</figure>
+
+O ponto didático mais importante está no passo 12: o bronze pode ter **mais
+linhas que ids únicos** porque é append-only e pode repetir uma mudança em
+replay. A silver deduplica por `id`; por isso o painel mostra `925 → 926`
+linhas no bronze e `464 → 465` ids/pedidos na silver.
+
+> Se você gravar um vídeo da tela, ele pode entrar como complemento em
+> `website/static/video/analytics/`; a evidência textual e a imagem acima já
+> são reproduzíveis a partir do script.
+
+### Prova incremental de frescor
+
+Numa subida limpa (`down -v` + `up --profile core`), o `seed-pedidos` cria 30
+pedidos e o `dbt build` passa com 18 testes. Depois disso, o comando
+`npm run prova:frescor` cria mais um pedido e mede o tempo até a linha aparecer
+no bronze, sem a latência de inicialização do CLI do Trino:
+
+```sh
+npm run prova:frescor
+# Bronze: pedido encontrado em 12s
+# Frescor no momento da consulta: 4s desde o último commit
+# Dentro da janela near-real-time: 12s (alvo até 15s).
+```
+
+<figure>
+  <img
+    src={provaFrescor}
+    alt="Terminal da prova de frescor: POST 202, pedido no bronze em 12 segundos e frescor de 4 segundos."
+    width="100%"
+  />
+  <figcaption>
+    Execução real da prova incremental. O relógio começa no POST e termina
+    quando o Trino enxerga o snapshot Iceberg com a nova linha.
+  </figcaption>
+</figure>
+
+O tempo inclui POST → binlog → Debezium → Kafka → sink → snapshot Iceberg. O
+`pedido` novo fica no bronze imediatamente; a silver só o vê no próximo dbt.
+Para a demo de sala, rode `prova:frescor` depois do dbt e mostre o número.
+
+## O que o dbt constrói
+
+| Modelo | Camada | Resultado |
+| --- | --- | --- |
+| `pedido` | silver | 461 pedidos únicos, com PII sintética |
+| `funil_pedidos` | gold | 32 produtos |
+| `reconciliacao_pagamentos` | gold | 1 linha de totais |
+| `pedido_mascarado` | gold | 461 pedidos com e-mail/telefone mascarados |
+
+O build validado terminou com **18 testes verdes** (14 data tests + 4 models).
+O bronze é append-only: em replay/restart ele pode ter mais linhas que ids
+únicos. A silver deduplica por `id` e prioriza o estado mais avançado.
+
+A tabela usa o snapshot de referência com 461 pedidos. Numa subida limpa, o
+`seed-pedidos` cria 30 pedidos determinísticos; os números escalam com o
+volume, mas o pipeline e os testes são os mesmos.
+
+## Consultas de verificação
+
+### Volume por camada
+
+```sql
+SELECT 'bronze_linhas' AS camada, count(*) AS registros FROM iceberg.bronze.pedido_cdc
+UNION ALL
+SELECT 'bronze_pedidos_unicos', count(DISTINCT id) FROM iceberg.bronze.pedido_cdc
+UNION ALL
+SELECT 'silver', count(*) FROM iceberg.silver.pedido
+UNION ALL
+SELECT 'gold_funil', count(*) FROM iceberg.gold.funil_pedidos
+UNION ALL
+SELECT 'gold_reconciliacao', count(*) FROM iceberg.gold.reconciliacao_pagamentos
+ORDER BY camada;
+```
+
+| camada | registros |
+| --- | --- |
+| bronze_linhas | 461 no snapshot inicial; maior em replay |
+| bronze_pedidos_unicos | 461 |
+| gold_funil | 32 |
+| gold_reconciliacao | 1 |
+| silver | 461 |
+
+### Funil por produto
+
+```sql
+SELECT produto_id, pedidos, criados, concluidos, cancelados,
+       round(1.0 * concluidos / nullif(pedidos, 0), 3) AS taxa_conclusao
+FROM iceberg.gold.funil_pedidos
+ORDER BY pedidos DESC
+LIMIT 5;
+```
+
+| produto_id | pedidos | criados | concluidos | cancelados | taxa_conclusao |
+| --- | --- | --- | --- | --- | --- |
+| prod-01 | 71 | 16 | 30 | 14 | 0,423 |
+| proj-a729e964… | 68 | 0 | 0 | 0 | 0,000 |
+| proj-960a7b53… | 67 | 0 | 0 | 0 | 0,000 |
+| proj-b42faf8f… | 66 | 0 | 0 | 0 | 0,000 |
+| proj-399acd7f… | 65 | 0 | 65 | 0 | 1,000 |
+
+### Reconciliação de pagamentos
+
+```sql
+SELECT pedidos, com_pagamento, sem_pagamento, concluidos_sem_pagamento
+FROM iceberg.gold.reconciliacao_pagamentos;
+```
+
+| pedidos | com_pagamento | sem_pagamento | concluidos_sem_pagamento |
+| --- | --- | --- | --- |
+| 461 | 181 | 280 | 0 |
+
+A cobertura de pagamento é **39,3%**. A leitura operacional é: 280 pedidos ainda
+não têm pagamento associado e nenhum pedido concluído ficou sem pagamento.
+
+### Frescor do lake
+
+```sql
+SELECT max(committed_at) AS ultimo_commit,
+       date_diff('second', max(committed_at), now()) AS segundos_desde_commit
+FROM iceberg.bronze."pedido_cdc$snapshots";
+```
+
+O snapshot inicial foi commitado em `2026-12-02 19:14:04 UTC`. Para provar o
+near-real-time, crie um pedido novo, aguarde o sink e repita a consulta.
+
+### Governança de PII
+
+```sql
+SELECT count(*) AS linhas,
+       count_if(cliente_email_mascarado LIKE '%***@example.test') AS mascarados,
+       count_if(cliente_email_mascarado LIKE 'cliente-%') AS vazamentos
+FROM iceberg.gold.pedido_mascarado;
+```
+
+| linhas | mascarados | vazamentos |
+| --- | --- | --- |
+| 461 | 461 | 0 |
+
+## Airflow e qualidade
+
+```sh
+podman compose --profile core --profile orchestration up -d airflow
+```
+
+DAG `dados_analytics_pipeline`:
+
+1. `dbt_build` — `dbt build` no projeto montado em `/opt/airflow/dbt`.
+2. `gx_checkpoint` — 5 suites no Trino (`silver_pedido`,
+   `gold_funil_pedidos`, `gold_reconciliacao_pagamentos`,
+   `gold_pedido_mascarado`, `bronze_snapshots_frescor`).
+3. `publish_data_docs` — grava os HTMLs em
+   `s3://lakehouse/_quality/data_docs/`.
+
+A execução validada terminou `success`; o GX retornou `ok (5 suites, 5 validações)`
+e publicou os HTMLs no object storage (58 objetos no último snapshot).
+
+## Superset
+
+```sh
+podman compose --profile core --profile bi up -d superset
+```
+
+- Conexão: `Trino Lakehouse` (`trino://dbt@trino:8080/iceberg`).
+- Datasets: `gold.funil_pedidos` e `gold.reconciliacao_pagamentos`.
+- Dashboard: **Live 02 — Funil e Reconciliação**.
+- UI local: `http://127.0.0.1:8088`.
+
+A API de chart data foi validada com os mesmos números do Trino: 71/30/14 para
+`prod-01` e 461/181/280/0 na reconciliação.
+
+## Decisão a partir dos dados
+
+`prod-01` sustenta o funil, mas os produtos `proj-*` têm dezenas de pedidos e
+zero conclusão. A decisão de operação é investigar esses produtos antes de
+aumentar aquisição. O dashboard não substitui a decisão; ele mostra onde olhar.
+
+## Consultas completas
+
+As 12 consultas ficam em `platform/analytics/queries/` e cobrem volume,
+qualidade, funil, reconciliação, baixa conversão, série diária, snapshots,
+pedidos sem pagamento, consistência, frescor, PII e governança. O runner
+`npm run verify:analytics` é a fonte reproduzível dos números desta página.

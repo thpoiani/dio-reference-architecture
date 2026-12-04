@@ -1,0 +1,80 @@
+---
+title: Dados e Analytics — Conceitos
+description: CDC, eventos, Iceberg, lakehouse, catálogo, dbt, orquestração, qualidade e BI sem jargão desnecessário.
+keywords:
+  - CDC
+  - Debezium
+  - Iceberg
+  - lakehouse
+  - catálogo
+  - dbt
+  - qualidade de dados
+  - BI
+  - DIO
+slug: /analytics/conceitos
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# Dados e Analytics — Conceitos
+
+<p className="dio-kicker">O vocabulário mínimo para ler o pipeline</p>
+
+## CDC e eventos
+
+**CDC (Change Data Capture)** lê o log de mudanças do banco — no MySQL, o binlog — e transforma `INSERT`, `UPDATE` e `DELETE` em eventos. Ele não faz polling na tabela e não exige alterar o serviço que escreve.
+
+**Debezium** é o conector que traduz o binlog em registros com before/after. O laboratório usa `ROW`/`FULL` para ter a linha inteira e `server-id` estável para a replicação.
+
+**CloudEvents** é o envelope dos eventos de domínio que já existiam desde as Lives anteriores. O CDC e os eventos convivem no Kafka, mas não são a mesma coisa:
+
+| Fonte | O que representa | Exemplo |
+| --- | --- | --- |
+| CDC | estado bruto de uma tabela | linha do pedido no MySQL |
+| Evento de domínio | fato de negócio | `pedido-criado`, `pagamento-aprovado` |
+
+## Lakehouse
+
+**Data lake** guarda arquivos baratos; **warehouse** oferece tabelas e SQL. **Lakehouse** combina os dois: arquivos Parquet em object storage com uma camada de tabela (Iceberg) que dá schema, snapshots, evolução e time travel.
+
+- **Parquet**: formato colunar de arquivo.
+- **Iceberg**: formato de tabela; metadados e snapshots permitem leitura consistente e evolução.
+- **Object storage**: RustFS no laboratório, S3-compatível. MinIO é a referência histórica.
+- **Catálogo**: Polaris registra namespaces e tabelas e coordena o acesso ao storage.
+- **Trino**: motor SQL distribuído que consulta o catálogo e os arquivos.
+
+## Mediação por camadas
+
+| Camada | Pergunta | Conteúdo no laboratório |
+| --- | --- | --- |
+| `bronze` | O que chegou? | `pedido_cdc` bruto do Debezium |
+| `silver` | O que é confiável? | `pedido` conformado, com PII sintética classificada |
+| `gold` | O que decide? | `funil_pedidos`, `reconciliacao_pagamentos`, `pedido_mascarado` |
+
+## Transformação, orquestração e qualidade
+
+- **dbt** versiona SQL, testes e dependências. Um `dbt build` cria modelos e roda testes na mesma execução.
+- **Airflow** agenda e coordena tarefas; não transforma dados por si.
+- **Great Expectations (GX)** expressa expectativas sobre os dados e falha o pipeline quando uma invariante crítica quebra.
+- **Data Docs** é o HTML gerado pelo GX com o resultado das validações.
+- **Superset** consulta o Trino e monta o dashboard; ele não copia os dados para um segundo warehouse.
+
+## Near-real-time x batch
+
+O laboratório separa dois relógios:
+
+1. **Ingestão near-real-time (5–15 s)**: MySQL → binlog → Debezium → Kafka → Connect → Iceberg.
+2. **Batch**: dbt reconstrói silver/gold, GX valida, Airflow publica e Superset lê.
+
+Isso é suficiente para o caso de uso e evita prometer um streaming sub-segundo que o desenho não entrega.
+
+## Glossário rápido
+
+| Termo | Definição curta |
+| --- | --- |
+| Sink | conector que escreve do Kafka para um destino, aqui Iceberg |
+| Snapshot | versão consistente de uma tabela Iceberg |
+| Freshness | quão recente é o último commit/dado |
+| Soft delete | marca de exclusão em vez de apagar a linha |
+| Masking | transformação que reduz a exposição de PII |
+| Backfill | recarga histórica fora do fluxo incremental |

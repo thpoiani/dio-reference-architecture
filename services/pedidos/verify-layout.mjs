@@ -95,6 +95,24 @@ check(
 );
 
 const compose = readFileSync(path.join(diretorioPedidos, 'compose.yaml'), 'utf8');
+const servicesBlock = compose.split(/^services:\n/m)[1] ?? '';
+const mysqlService =
+  servicesBlock.match(/^  mysql:\n([\s\S]*?)(?=^  [\w-]+:\n|^volumes:)/m)?.[1] ?? '';
+check(mysqlService.includes('--log-bin=mysql-bin'), 'o MySQL não habilita binlog');
+check(mysqlService.includes('--binlog-format=ROW'), 'o binlog não está em ROW');
+check(mysqlService.includes('--binlog-row-image=FULL'), 'o binlog não está em FULL');
+check(mysqlService.includes('--server-id=1'), 'o MySQL não fixa server-id para CDC');
+check(compose.includes('criacao-usuario-cdc:'), 'o one-shot do usuário de CDC não existe');
+check(compose.includes("'debezium'@'%'"), 'o usuário de CDC não é criado no Compose');
+check(compose.includes('REPLICATION SLAVE'), 'o usuário de CDC não recebe privilégio de replicação');
+check(
+  compose.includes('verificacao-cdc-mysql:'),
+  'o verificador one-shot do CDC MySQL não existe',
+);
+check(
+  compose.includes('SHOW BINARY LOG STATUS'),
+  'o verificador do CDC não lê o status do binlog',
+);
 const xPedidos = compose.match(/^x-pedidos: &pedidos\n([\s\S]*?)(?=^services:)/m)?.[1] ?? '';
 check(
   xPedidos.includes('io.dio.pedidos.infra.healthcheck.Healthcheck'),

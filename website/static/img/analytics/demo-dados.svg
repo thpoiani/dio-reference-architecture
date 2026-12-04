@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1040" viewBox="0 0 1280 1040" role="img" aria-labelledby="title desc">
+  <title id="title">Terminal com a execução da demo de dados da Live 02</title>
+  <desc id="desc">Saída resumida do comando npm run demo:dados, mostrando API 202, MySQL, evento Kafka, CDC, bronze Iceberg, dbt, silver e gold.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#090c12"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="1040" fill="#05070b"/>
+  <rect x="24" y="24" width="1232" height="992" rx="14" fill="url(#bg)" stroke="#30363d" filter="url(#shadow)"/>
+
+  <path d="M24 62h1232" stroke="#21262d"/>
+  <circle cx="52" cy="43" r="6" fill="#ff5f56"/>
+  <circle cx="74" cy="43" r="6" fill="#ffbd2e"/>
+  <circle cx="96" cy="43" r="6" fill="#27c93f"/>
+  <text x="120" y="48" fill="#8b949e" font-family="Menlo, Consolas, monospace" font-size="14">demo-dados.sh — evidências da Live 02</text>
+  <text x="1170" y="48" fill="#6e7681" font-family="Menlo, Consolas, monospace" font-size="12" text-anchor="end">execução real · 2026-12-03</text>
+
+  <g font-family="Menlo, Consolas, 'SFMono-Regular', monospace" font-size="16" xml:space="preserve">
+    <text x="52" y="102" fill="#7ee787">$ npm run demo:dados</text>
+    <text x="52" y="132" fill="#8b949e">API: http://pedidos-mensageria:8080  ·  Produto: prod-01</text>
+
+    <text x="52" y="178" fill="#79c0ff">[01] Pré-requisitos</text>
+    <text x="300" y="178" fill="#8b949e">MySQL, Kafka e Trino encontrados</text>
+
+    <text x="52" y="214" fill="#79c0ff">[02] Baseline antes do novo pedido</text>
+    <text x="300" y="214" fill="#c9d1d9">925 linhas / 464 ids únicos</text>
+    <text x="300" y="240" fill="#8b949e">silver 464 · funil prod-01 72 · reconciliação 464</text>
+
+    <text x="52" y="286" fill="#79c0ff">[03] POST /pedidos</text>
+    <text x="300" y="286" fill="#7ee787">HTTP 202 Accepted</text>
+    <text x="300" y="312" fill="#c9d1d9">pedidoId: d582c871-ccdb-4557-809d-279c96f2f446</text>
+
+    <text x="52" y="358" fill="#79c0ff">[04] GET /pedidos/{id}</text>
+    <text x="300" y="358" fill="#7ee787">HTTP 200 OK</text>
+    <text x="300" y="384" fill="#8b949e">mesmo pedido, estado Criado</text>
+
+    <text x="52" y="430" fill="#79c0ff">[05] MySQL operacional</text>
+    <text x="300" y="430" fill="#c9d1d9">CREATED · prod-01 · pagamento_id NULL</text>
+
+    <text x="52" y="476" fill="#79c0ff">[06] Kafka dio.pedidos.v1</text>
+    <text x="300" y="476" fill="#d2a8ff">io.dio.pedidos.v1.pedido-criado</text>
+    <text x="300" y="502" fill="#8b949e">source /pedidos · pedidoId d582c871…</text>
+
+    <text x="52" y="548" fill="#79c0ff">[07] CDC cdc.pedidos.pedido</text>
+    <text x="300" y="548" fill="#c9d1d9">id d582c871… · estado CREATED · referencia prod-01</text>
+
+    <text x="52" y="594" fill="#79c0ff">[08] Iceberg bronze</text>
+    <text x="300" y="594" fill="#7ee787">linha materializada + novo snapshot</text>
+    <text x="300" y="620" fill="#8b949e">2026-12-03 22:58:45.116 UTC</text>
+
+    <text x="52" y="666" fill="#79c0ff">[09] dbt build</text>
+    <text x="300" y="666" fill="#7ee787">PASS=18  WARN=0  ERROR=0</text>
+    <text x="300" y="692" fill="#8b949e">silver, funil, reconciliação e PII mascarada</text>
+
+    <text x="52" y="738" fill="#79c0ff">[10] silver.pedido</text>
+    <text x="300" y="738" fill="#c9d1d9">cliente-d582c871@example.test</text>
+
+    <text x="52" y="784" fill="#79c0ff">[11] gold.pedido_mascarado</text>
+    <text x="300" y="784" fill="#c9d1d9">cl***@example.test  ·  +55 11 95****9131</text>
+
+    <text x="52" y="830" fill="#79c0ff">[12] Fechando a conta</text>
+    <text x="300" y="830" fill="#c9d1d9">bronze 925 → 926 linhas (464 → 465 ids)</text>
+    <text x="300" y="856" fill="#c9d1d9">silver 464 → 465</text>
+    <text x="300" y="882" fill="#c9d1d9">funil prod-01 72 → 73</text>
+    <text x="300" y="908" fill="#c9d1d9">reconciliação 464 → 465</text>
+
+    <text x="52" y="960" fill="#7ee787">✓ Demo concluída com evidências acima.</text>
+  </g>
+</svg>

@@ -230,6 +230,18 @@ const adrBorda = await verifier.read(
   path.join(website, 'build', 'adr', '0022', 'index.html'),
   website,
 );
+const adrAnalytics = await verifier.read(
+  path.join(website, 'build', 'adr', '0023', 'index.html'),
+  website,
+);
+const adrIngestao = await verifier.read(
+  path.join(website, 'build', 'adr', '0024', 'index.html'),
+  website,
+);
+const adrAnalyticsRede = await verifier.read(
+  path.join(website, 'build', 'adr', '0025', 'index.html'),
+  website,
+);
 const networkingVisao = await verifier.read(
   path.join(website, 'build', 'networking', 'visao-geral', 'index.html'),
   website,
@@ -268,6 +280,46 @@ const edgeImplementacao = await verifier.read(
 );
 const edgeAvancado = await verifier.read(
   path.join(website, 'build', 'edge', 'avancado', 'index.html'),
+  website,
+);
+const analyticsVisao = await verifier.read(
+  path.join(website, 'build', 'analytics', 'visao-geral', 'index.html'),
+  website,
+);
+const analyticsEstado = await verifier.read(
+  path.join(website, 'build', 'analytics', 'estado-atual', 'index.html'),
+  website,
+);
+const analyticsConceitos = await verifier.read(
+  path.join(website, 'build', 'analytics', 'conceitos', 'index.html'),
+  website,
+);
+const analyticsArquitetura = await verifier.read(
+  path.join(website, 'build', 'analytics', 'arquitetura', 'index.html'),
+  website,
+);
+const analyticsDecisao = await verifier.read(
+  path.join(website, 'build', 'analytics', 'decisao', 'index.html'),
+  website,
+);
+const analyticsImplementacao = await verifier.read(
+  path.join(website, 'build', 'analytics', 'implementacao', 'index.html'),
+  website,
+);
+const analyticsOperacao = await verifier.read(
+  path.join(website, 'build', 'analytics', 'operacao-governanca', 'index.html'),
+  website,
+);
+const analyticsAvancado = await verifier.read(
+  path.join(website, 'build', 'analytics', 'avancado', 'index.html'),
+  website,
+);
+const demoDadosSvg = await verifier.read(
+  path.join(website, 'build', 'img', 'analytics', 'demo-dados.svg'),
+  website,
+);
+const provaFrescorSvg = await verifier.read(
+  path.join(website, 'build', 'img', 'analytics', 'prova-frescor.svg'),
   website,
 );
 const adrIndex = await verifier.read(
@@ -349,6 +401,24 @@ const expectedContent = [
   [adrBorda, 'ADR-0022 borda', 'Borda de entrada, DNS, TLS e controles de segurança'],
   [adrBorda, 'ADR-0022 Coraza', 'Coraza'],
   [adrBorda, 'ADR-0022 Kong', 'Kong'],
+  [adrBorda, 'ADR-0022 aponta a Live 1', 'discussão da Live 1'],
+  [adrAnalytics, 'ADR-0023 publicado', 'ADR-0023'],
+  [adrAnalytics, 'ADR-0023 aceito', 'accepted'],
+  [adrAnalytics, 'ADR-0023 lakehouse', 'lakehouse'],
+  [adrAnalytics, 'ADR-0023 Polaris', 'Polaris'],
+  [adrAnalytics, 'ADR-0023 Trino', 'Trino'],
+  [adrAnalytics, 'ADR-0023 Great Expectations', 'Great Expectations'],
+  [adrIngestao, 'ADR-0024 publicado', 'ADR-0024'],
+  [adrIngestao, 'ADR-0024 aceito', 'accepted'],
+  [adrIngestao, 'ADR-0024 binlog', 'binlog'],
+  [adrIngestao, 'ADR-0024 CloudEvents', 'CloudEvents'],
+  [adrIngestao, 'ADR-0024 sem CDC do Postgres', 'PostgreSQL de pagamentos fora do CDC'],
+  [adrIngestao, 'ADR-0024 soft delete', '__deleted'],
+  [adrAnalyticsRede, 'ADR-0025 publicado', 'ADR-0025'],
+  [adrAnalyticsRede, 'ADR-0025 aceito', 'accepted'],
+  [adrAnalyticsRede, 'ADR-0025 rede', 'dados-analytics'],
+  [adrAnalyticsRede, 'ADR-0025 sem porta de dados', 'Nenhuma porta de dados no host'],
+  [adrAnalyticsRede, 'ADR-0025 PII sintética', 'PII sintética'],
   [networkingVisao, 'Networking visão geral', 'Networking — Visão geral'],
   [networkingSeguranca, 'Networking segurança', 'Break-glass'],
   [networkingSeguranca, 'Networking egress', 'Egress e exfiltração'],
@@ -370,15 +440,55 @@ const expectedContent = [
   [edgeAvancado, 'Edge avançado WAF tuning', 'WAF tuning'],
   [edgeAvancado, 'Edge avançado Traefik', 'Traefik'],
   [edgeAvancado, 'Edge avançado Coraza', 'Coraza'],
+  [analyticsVisao, 'Analytics visão geral', 'Dados e Analytics — Visão geral'],
+  [analyticsVisao, 'Analytics visão geral CDC', 'CDC'],
+  [analyticsVisao, 'Analytics visão geral lakehouse', 'lakehouse'],
+  [analyticsVisao, 'Analytics visão geral near-real-time', 'near-real-time'],
+  [analyticsEstado, 'Analytics estado atual', 'Dados e Analytics — Estado atual'],
+  [analyticsEstado, 'Analytics estado atual volume', '461'],
+  [analyticsEstado, 'Analytics estado atual pagamento', '181'],
+  [analyticsEstado, 'Analytics estado atual sem pagamento', '280'],
+  [analyticsConceitos, 'Analytics conceitos Iceberg', 'Iceberg'],
+  [analyticsConceitos, 'Analytics conceitos Polaris', 'Polaris'],
+  [analyticsConceitos, 'Analytics conceitos Trino', 'Trino'],
+  [analyticsArquitetura, 'Analytics arquitetura rede', 'dados-analytics'],
+  [analyticsArquitetura, 'Analytics arquitetura rede admin', 'admin'],
+  [analyticsArquitetura, 'Analytics arquitetura Connect', 'Kafka Connect'],
+  [analyticsDecisao, 'Analytics decisão ADR-0023', 'ADR-0023'],
+  [analyticsDecisao, 'Analytics decisão ADR-0024', 'ADR-0024'],
+  [analyticsDecisao, 'Analytics decisão ADR-0025', 'ADR-0025'],
+  [analyticsImplementacao, 'Analytics implementação verify', 'verify:analytics'],
+  [analyticsImplementacao, 'Analytics implementação demo', 'demo:dados'],
+  [analyticsImplementacao, 'Analytics implementação frescor', 'prova:frescor'],
+  [analyticsImplementacao, 'Analytics implementação narrativa', 'A narrativa da execução'],
+  [analyticsImplementacao, 'Analytics implementação dedup', 'deduplica por'],
+  [analyticsImplementacao, 'Analytics implementação prod-01', 'prod-01'],
+  [analyticsImplementacao, 'Analytics implementação volume', '461'],
+  [demoDadosSvg, 'evidência visual da demo', 'HTTP 202 Accepted'],
+  [demoDadosSvg, 'evidência visual do CDC', 'cdc.pedidos.pedido'],
+  [provaFrescorSvg, 'evidência visual de frescor', 'pedido encontrado em 12s'],
+  [provaFrescorSvg, 'evidência visual da janela', 'alvo até 15s'],
+  [analyticsOperacao, 'Analytics operação Airflow', '127.0.0.1:8089'],
+  [analyticsOperacao, 'Analytics operação Data Docs', 'Data Docs'],
+  [analyticsOperacao, 'Analytics operação PII', 'PII'],
+  [analyticsAvancado, 'Analytics avançado CNCF', 'CNCF'],
+  [analyticsAvancado, 'Analytics avançado Flink', 'Flink'],
+  [analyticsAvancado, 'Analytics avançado FinOps', 'FinOps'],
+  [analyticsAvancado, 'Analytics avançado Kubeflow', 'Kubeflow'],
   [adrIndex, 'índice ADR inclui 0021', '0021'],
   [adrIndex, 'índice ADR inclui 0022', '0022'],
+  [adrIndex, 'índice ADR inclui 0023', '0023'],
+  [adrIndex, 'índice ADR inclui 0024', '0024'],
+  [adrIndex, 'índice ADR inclui 0025', '0025'],
   [oQueEAdr, 'fundamento ADR', 'Architecture Decision Record'],
   [catalogo, 'sidebar em especificações de produto', 'theme-doc-sidebar'],
   [glossario, 'sidebar no glossário', 'theme-doc-sidebar'],
   [adr, 'sidebar nos ADRs', 'theme-doc-sidebar'],
   [networkingVisao, 'badge LIVE 1 no sidebar de networking', 'sidebar-live-1'],
   [edgeVisao, 'badge LIVE 1 no sidebar de edge', 'sidebar-live-1'],
+  [analyticsVisao, 'badge LIVE 2 no sidebar de analytics', 'sidebar-live-2'],
   [customCss, 'badge LIVE 1 definido no CSS', "content: 'LIVE 1'"],
+  [customCss, 'badge LIVE 2 definido no CSS', "content: 'LIVE 2'"],
   [customCss, 'supressão global do sumário lateral', 'theme-doc-toc-desktop'],
   [smokeBorda, 'smoke runtime da borda', 'verify-borda: ok'],
   [smokeBorda, 'smoke da borda cobre 429', 'Retry-After'],
@@ -414,6 +524,16 @@ const expectedContent = [
     roteiroSidebar,
     'página avançada de edge no roteiro',
     "href: '/edge/avancado'",
+  ],
+  [
+    roteiroSidebar,
+    'URL da visão geral de analytics no roteiro',
+    "href: '/analytics/visao-geral'",
+  ],
+  [
+    roteiroSidebar,
+    'categoria LIVE 2 no roteiro',
+    "className: 'sidebar-live-2'",
   ],
   [
     redirectCatalogo,
@@ -462,6 +582,22 @@ const expectedContent = [
     'Arquitetura Evolutiva e System Design na Prática: Como projetar, proteger e observar uma plataforma SaaS com arquitetura agnóstica e Inteligência Artificial',
   ],
   [abertura, 'resumo de 30 segundos na abertura', 'Em 30 segundos'],
+  [abertura, 'abertura usa projeção local', 'valida a referência pela projeção local'],
+  [
+    abertura,
+    'abertura descreve a borda como implementada',
+    'a borda de rede e o caminho de dados já estão implementados',
+  ],
+  [
+    abertura,
+    'abertura descreve o caminho de dados como implementado',
+    'A Live 2 adiciona o caminho analítico',
+  ],
+  [
+    abertura,
+    'nota da topologia alvo da abertura',
+    'a aresta de validação síncrona no diagrama representa a topologia alvo',
+  ],
   [abertura, 'sidebar do curso', 'theme-doc-sidebar'],
   [abertura, 'fundamento recolhível na abertura', '<details'],
   [abertura, 'topologia alvo em notação C4 na abertura', 'C4 Context'],
@@ -2164,6 +2300,21 @@ verifier.forbid(
 for (const forbidden of ['dio.me/trilhas', 'dio.me/bootcamps']) {
   verifier.forbid(abertura, 'link morto da DIO', forbidden);
 }
+verifier.forbid(
+  abertura,
+  'abertura não pode dizer que a borda não existe',
+  'borda de rede e observabilidade ainda não estão implementados',
+);
+verifier.forbid(
+  abertura,
+  'abertura não pode voltar a validar no catálogo',
+  'valida a referência no catálogo',
+);
+verifier.forbid(
+  adrBorda,
+  'ADR-0022 não pode chamar a borda de Live 2',
+  'discussão da Live 2',
+);
 
 // Um único item de navegação deve representar a página atual. Categorias
 // ancestrais podem aparecer expandidas/ativas, mas não podem criar um segundo
@@ -2418,6 +2569,36 @@ for (const forbidden of [
   );
 }
 
+// Live 2: o CDC está implementado, mas só a seção de analytics pode afirmar
+// isso como estado atual. As páginas anteriores continuam descrevendo a
+// ausência de CDC no caminho de pagamentos.
+for (const forbidden of [
+  'Kafka do desenho ainda não carrega mudanças de banco',
+  'CDC ausente',
+  'Não há CDC executado',
+]) {
+  verifier.forbid(
+    abertura,
+    'abertura não deve negar o caminho de dados implementado na Live 2',
+    forbidden,
+  );
+}
+
+for (const [page, label] of [
+  [catalogoImplementado, 'catálogo implementado'],
+  [pedidosImplementados, 'pedidos implementados'],
+  [pagamentosImplementado, 'pagamentos implementado'],
+  [jornadaSimulada, 'jornada simulada'],
+]) {
+  for (const forbidden of ['CDC implementado', 'CDC em execução']) {
+    verifier.forbid(
+      page,
+      `${label} não deve antecipar o CDC da Live 2`,
+      forbidden,
+    );
+  }
+}
+
 verifier.finish(
-  'Build verificado: abertura, fundamentos, arquitetura inicial, networking, edge, ADRs 0001 a 0022, especificações, glossário, referências e slides presentes.',
+  'Build verificado: abertura, fundamentos, arquitetura inicial, networking, edge, analytics, ADRs 0001 a 0025, especificações, glossário, referências e slides presentes.',
 );

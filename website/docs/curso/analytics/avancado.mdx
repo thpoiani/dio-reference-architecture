@@ -1,0 +1,106 @@
+---
+title: Dados e Analytics — Avançado
+description: CNCF, paralelos AWS/Azure/GCP, ML/AI, Flink/Spark, retenção, compaction e FinOps.
+keywords:
+  - CNCF
+  - cloud
+  - ML
+  - AI
+  - Flink
+  - Spark
+  - FinOps
+  - lakehouse
+  - DIO
+slug: /analytics/avancado
+sidebar_position: 8
+hide_table_of_contents: true
+---
+
+# Dados e Analytics — Avançado
+
+<p className="dio-kicker">Evolução cloud-native · ML/AI · streaming · FinOps</p>
+
+## Evolução cloud-native (CNCF)
+
+O laboratório usa componentes que **não são CNCF** no caminho principal: Kafka,
+Trino, MinIO/RustFS, Iceberg, Polaris, dbt, Airflow e Superset. A CNCF entra
+como evolução de plataforma, não como requisito da demo.
+
+| Área | Projetos CNCF | Papel na evolução |
+| --- | --- | --- |
+| Eventos | CloudEvents, Strimzi, NATS | Envelope padronizado, operador Kafka no Kubernetes, mensageria leve |
+| Elasticidade | KEDA | Escala consumidores por lag/fila |
+| Entrega | Argo CD / Argo Workflows | GitOps e pipelines declarativos |
+| Storage | Rook, CubeFS, Longhorn, Velero | Storage distribuído e backup no cluster |
+| Observabilidade | OpenTelemetry, Prometheus, Thanos/Cortex, OpenCost | Telemetria, retenção de métricas e custo |
+| Segurança | OPA, Kyverno, SPIFFE/SPIRE, Falco | Políticas, identidade de workload e runtime security |
+| ML | Kubeflow, KServe, Feast, MLflow | Treino, serving, feature store e registry |
+| Bancos vetoriais | Milvus, Qdrant (ecossistema) | Busca semântica e RAG |
+
+A leitura correta é: **Kafka Connect, Polaris e Trino continuam válidos**; a
+adoção de operadores e malha de serviços muda a operação, não a lógica do
+pipeline.
+
+## Paralelos de nuvem
+
+| Capacidade | AWS | Azure | GCP |
+| --- | --- | --- | --- |
+| Object storage | S3 | Blob Storage / ADLS | Cloud Storage |
+| Catálogo | Glue / Lake Formation | Purview / Fabric | Dataplex |
+| Query | Athena | Synapse / Fabric | BigQuery |
+| Orquestração | MWAA | Data Factory | Composer |
+| Streaming | Kinesis / MSK | Event Hubs | Pub/Sub / Dataflow |
+| BI | QuickSight | Power BI | Looker |
+| Segredos | Secrets Manager | Key Vault | Secret Manager |
+
+O desenho local preserva as fronteiras: storage, catálogo, query, orquestração e
+BI são capacidades separadas. Trocar de nuvem muda o provedor, não o contrato
+entre as camadas.
+
+## ML/AI
+
+O caso de uso natural é o funil e a reconciliação virarem features:
+
+- **Feature store** (Feast) para servir `taxa_conclusao`, `cancelamentos` e
+  `cobertura_pagamento` com consistência entre treino e serving.
+- **Registry** (MLflow) para versionar modelos e métricas.
+- **Serving** (KServe) para inferência com rollout e autoscaling.
+- **Text-to-SQL/RAG** para perguntas em linguagem natural sobre o catálogo,
+  com guardrails: escopo de tabelas, limite de linhas, custo máximo e revisão
+  humana.
+- **Guardrails**: nenhuma decisão financeira automática; PII mascarada;
+  avaliação de viés e custo; fallback para consulta SQL revisada.
+
+O laboratório **não implementa** agente de IA. Ele prepara o dado confiável e o
+catálogo que um agente precisaria consultar.
+
+## Streaming avançado
+
+O caminho atual é micro-lote/near-real-time com Connect + Iceberg. Para evoluir:
+
+| Necessidade | Opção | Trade-off |
+| --- | --- | --- |
+| Janelas e joins contínuos | Flink | Estado operacional e tuning de checkpoint |
+| Processamento batch/unificado | Spark Structured Streaming | Mais pesado, ecossistema amplo |
+| Baixa latência sub-segundo | Flink + sink transacional | Custo e complexidade sobem |
+| Backfill e reprocessamento | dbt/Spark batch | Simples, mas não é streaming |
+
+Windowing, watermarks e exactly-once são conceitos de streaming; o laboratório
+mostra o ponto de extensão, não a implementação.
+
+## Retenção, compaction e FinOps
+
+- **Snapshots Iceberg**: cada commit gera metadata e arquivos; sem manutenção, o
+  custo cresce. O laboratório documenta a retenção, mas não roda expurgo.
+- **Compaction**: reescrever arquivos pequenos reduz overhead de leitura; é uma
+  tarefa de manutenção, não do pipeline transacional.
+- **FinOps**: medir storage por camada, bytes escaneados por consulta, custo de
+  compute ocioso e retenção de logs. OpenCost é a evolução no Kubernetes.
+- **Tiering**: bronze com retenção curta, silver/gold com retenção maior e
+  agregações antigas em storage frio.
+
+## O que não muda
+
+O valor didático está nas fronteiras: CDC não é evento de domínio; lakehouse não
+é OLTP; qualidade não é dashboard; governança não é só máscara. A nuvem e o
+Kubernetes mudam o onde, não o porquê.

@@ -170,6 +170,52 @@ const roteiro = [
       },
     ],
   },
+  {
+    label: '6. Dados e Analytics',
+    className: 'sidebar-live-2',
+    items: [
+      {
+        docId: 'analytics/visao-geral',
+        label: 'Visão geral',
+        href: '/analytics/visao-geral',
+      },
+      {
+        docId: 'analytics/estado-atual',
+        label: 'Estado atual',
+        href: '/analytics/estado-atual',
+      },
+      {
+        docId: 'analytics/conceitos',
+        label: 'Conceitos',
+        href: '/analytics/conceitos',
+      },
+      {
+        docId: 'analytics/arquitetura',
+        label: 'Arquitetura',
+        href: '/analytics/arquitetura',
+      },
+      {
+        docId: 'analytics/decisao',
+        label: 'Decisão',
+        href: '/analytics/decisao',
+      },
+      {
+        docId: 'analytics/implementacao',
+        label: 'Implementação',
+        href: '/analytics/implementacao',
+      },
+      {
+        docId: 'analytics/operacao-governanca',
+        label: 'Operação e governança',
+        href: '/analytics/operacao-governanca',
+      },
+      {
+        docId: 'analytics/avancado',
+        label: 'Avançado',
+        href: '/analytics/avancado',
+      },
+    ],
+  },
 ];
 
 module.exports = { roteiro };

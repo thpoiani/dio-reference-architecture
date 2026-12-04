@@ -16,6 +16,7 @@ const workflow = await verifier.read(
   path.join(root, '.github', 'workflows', 'site.yml'),
   root,
 );
+const readme = await verifier.read(path.join(root, 'README.md'), root);
 const workflows = {
   site: workflow,
   rede: await verifier.read(
@@ -61,6 +62,9 @@ const expectations = [
 for (const [label, needle] of expectations) {
   verifier.expect(workflow, label, needle);
 }
+
+verifier.expect(readme, 'README lista os seis workflows', 'Há seis workflows');
+verifier.expect(readme, 'README inclui rede.yml', 'rede.yml');
 
 const rede = workflows.rede;
 verifier.expect(rede, 'workflow de rede dispara em mudanças de Compose', 'compose.yaml');

@@ -33,7 +33,7 @@ hide_table_of_contents: true
 
 A gente vai construir uma plataforma SaaS de referência em público, uma decisão de arquitetura por vez. O foco é Arquitetura Evolutiva, System Design, Arquitetura de Referência, Observabilidade e SRE. Em vez de receber o diagrama final pronto, você acompanha o caminho até ele — e cada virada fica registrada para você voltar depois.
 
-**O que existe nesta tag:** a estrutura do repositório, este site e os laboratórios de catálogo, pedidos e pagamentos em execução. O catálogo responde consulta REST, validação gRPC unária e eventos de produto no Kafka; pedidos cria pedidos com `202` e `Location`, valida a referência no catálogo, autoriza a cobrança por gRPC, publica `pedido-criado` e entrega o desfecho por SSE; pagamentos chama o provedor simulado, publica `pagamento-aprovado` e `pagamento-falhado` em `dio.pagamentos.v1` e mantém o Postgres preparado para CDC sem executá-lo. Veja [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos) e [Pagamentos](/arquitetura-inicial/pagamentos) para ligar as decisões registradas ao comportamento que já pode ser observado. O [ADR-0019](/adr/0019) substituiu o webhook pelo comando de autorização e estabeleceu a fronteira PCI: nenhum PAN ou CVV entra em proto, evento, log ou SSE, e **o laboratório não é certificado PCI nem emite certificados**. A [Jornada simulada](/arquitetura-inicial/jornada-simulada) mostra os três em sequência, sem mudar fronteiras.
+**O que existe nesta tag:** a estrutura do repositório, este site e os laboratórios de catálogo, pedidos, pagamentos, rede/borda e dados em execução. O catálogo responde consulta REST, validação gRPC unária e eventos de produto no Kafka; pedidos cria pedidos com `202` e `Location`, valida a referência pela projeção local, autoriza a cobrança por gRPC, publica `pedido-criado` e entrega o desfecho por SSE; pagamentos chama o provedor simulado, publica `pagamento-aprovado` e `pagamento-falhado` em `dio.pagamentos.v1` e mantém o Postgres preparado para CDC sem executá-lo. A Live 2 adiciona o caminho analítico: CDC do MySQL, Kafka Connect com sink Iceberg, Polaris, Trino, dbt, Airflow, Great Expectations e Superset. Veja [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos), [Pagamentos](/arquitetura-inicial/pagamentos) e [Dados e Analytics](/analytics/visao-geral) para ligar as decisões registradas ao comportamento que já pode ser observado. O [ADR-0019](/adr/0019) substituiu o webhook pelo comando de autorização e estabeleceu a fronteira PCI: nenhum PAN ou CVV entra em proto, evento, log ou SSE, e **o laboratório não é certificado PCI nem emite certificados**. A [Jornada simulada](/arquitetura-inicial/jornada-simulada) mostra os três em sequência, sem mudar fronteiras.
 
 ## Por que uma plataforma de referência
 
@@ -63,7 +63,7 @@ Datas previstas no artefato de referência, ainda a confirmar:
 
 ## Para onde a plataforma vai
 
-O diagrama abaixo é a **topologia alvo** extraída do artefato "Anatomia de uma Plataforma Enterprise". Ele mostra o destino da série, não o estado desta tag: borda de rede e observabilidade ainda não estão implementados, o provedor de pagamento é simulado e o Kafka do desenho ainda não carrega mudanças de banco vindas de CDC. Catálogo, pedidos e pagamentos são os componentes ali representados que já podem ser observados, em [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos) e [Pagamentos](/arquitetura-inicial/pagamentos).
+O diagrama abaixo é a **topologia alvo** extraída do artefato "Anatomia de uma Plataforma Enterprise". Ele mostra o destino da série, não o estado desta tag: a borda de rede e o caminho de dados já estão implementados, a observabilidade com agente de IA ainda não e o provedor de pagamento é simulado. Catálogo, pedidos, pagamentos e o lakehouse são os componentes ali representados que já podem ser observados, em [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos), [Pagamentos](/arquitetura-inicial/pagamentos) e [Dados e Analytics](/analytics/visao-geral).
 
 ### C4 Context — topologia alvo da plataforma
 
@@ -83,7 +83,7 @@ flowchart LR
     catalogo["catalogo · Node.js · Neo4j"]
     mysql[("MySQL · pedidos")]
     kafka["Kafka · eventos do pedido e do pagamento"]
-    lake["Iceberg no MinIO · Trino · dbt"]
+    lake["Iceberg no RustFS · Polaris · Trino · dbt"]
   end
 
   subgraph isolado["ISOLATED · sem rota externa"]
@@ -110,7 +110,7 @@ flowchart LR
   otel -. "telemetria de todas as camadas" .-> collector --> observe --> agente --> pessoa
 ```
 
-Linha contínua indica chamada síncrona. Linha tracejada indica evento no Kafka.
+Linha contínua indica chamada síncrona. Linha tracejada indica evento no Kafka. No estado atual, pedidos valida a referência pela projeção local do [ADR-0020](/adr/0020); a aresta de validação síncrona no diagrama representa a topologia alvo do artefato original.
 
 <details className="fundamento">
 <summary>Como ler as zonas PUBLIC, PRIVATE e ISOLATED?</summary>

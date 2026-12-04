@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: pedido
+    description: Pedido conformado e deduplicado a partir do CDC (um registro por id).
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: referencia
+        tests: [not_null]
+      - name: estado
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['CREATED', 'VALIDATED', 'COMPLETED', 'CANCELLED']
+      - name: cliente_email
+        description: PII sintética classificada; não deve ser exposta em gold.
+        meta:
+          classification: PII-SINTETICA
+          masking: gold.pedido_mascarado
+        tests: [not_null]
+      - name: cliente_telefone
+        description: PII sintética classificada; não deve ser exposta em gold.
+        meta:
+          classification: PII-SINTETICA
+          masking: gold.pedido_mascarado
+        tests: [not_null]

@@ -1,0 +1,78 @@
+---
+title: Dados e Analytics — Estado atual
+description: O que existia antes da Live 2, o que foi implementado e o que continua como evolução.
+keywords:
+  - CDC
+  - lakehouse
+  - estado atual
+  - Iceberg
+  - Trino
+  - analytics
+  - DIO
+slug: /analytics/estado-atual
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# Dados e Analytics — Estado atual
+
+<p className="dio-kicker">Antes · depois · limites</p>
+
+## Antes da Live 2
+
+A plataforma tinha os três domínios executáveis, eventos no Kafka e a borda da Live 1. O que faltava:
+
+- o Kafka recebia fatos de pedido e pagamento, mas **não carregava mudanças de banco por CDC**;
+- consultas analíticas competiam com o MySQL operacional;
+- não havia lakehouse, catálogo de tabelas, transformação versionada nem qualidade automatizada;
+- não havia dashboard reproduzível de funil e reconciliação.
+
+## Depois da Live 2
+
+| Capacidade | Estado | Evidência |
+| --- | --- | --- |
+| CDC do MySQL | implementado | binlog ROW/FULL + usuário `debezium`; 461 ids únicos no bronze |
+| Eventos no Kafka | implementado desde a Live 1 | tópicos `dio.*.v1`; CloudEvents |
+| Snapshot do Neo4j | opcional, documentado | ADR-0024; fora do caminho principal |
+| Object storage S3 | implementado | RustFS com alias `minio`; bucket `lakehouse` |
+| Catálogo | implementado | Polaris 1.9.1; catálogo `lakehouse` |
+| Motor de consulta | implementado | Trino 484; schemas `bronze`, `silver`, `gold` |
+| Transformação | implementado | dbt 1.12; 18 testes verdes |
+| Orquestração | implementado | Airflow 3.4; DAG com 3 tasks |
+| Qualidade | implementado | GX 1.25; 5 suites |
+| BI | implementado | Superset 6.1; dashboard de funil/reconciliação |
+| Governança | parcial | PII sintética e masking; RBAC/contratos/observabilidade são evolução |
+
+## Números do snapshot
+
+```text
+bronze.pedido_cdc (ids únicos) ... 461
+silver.pedido .................... 461
+gold.funil_pedidos ............... 32 produtos
+gold.reconciliacao_pagamentos .... 1 linha
+```
+
+O bronze é append-only: em replay/restart do Connect ele pode ter mais linhas
+que ids únicos (por exemplo, 925 linhas para 461 pedidos). A silver deduplica
+por `id` e o teste `unique_pedido_id` garante um registro por pedido.
+
+Os 461 pedidos são a execução de referência com volume acumulado. Numa subida
+limpa, o `seed-pedidos` cria 30 pedidos determinísticos para a aula; o pipeline,
+os testes e as consultas são os mesmos.
+
+- Funil: `prod-01` lidera com 71 pedidos, 16 criados, 30 concluídos e 14 cancelados.
+- Reconciliação: 181 com pagamento, 280 sem pagamento, 0 concluídos sem pagamento.
+- Snapshot Iceberg: commit `5566908243455415135`, operação `append`.
+- PII mascarada: 461 linhas, 461 mascaradas, 0 vazamentos do e-mail original.
+
+## O que não existe
+
+- CDC do PostgreSQL de pagamentos ou de qualquer tabela da CDE.
+- Streaming sub-segundo; o alvo é 5–15 segundos para ingestão e batch para transformação.
+- Dremio no caminho principal.
+- RBAC/SSO, data contracts formais, SIEM e catálogo corporativo.
+- Dados reais de pessoas; toda PII é sintética.
+
+## Leitura honesta
+
+O laboratório prova o caminho técnico e as decisões. Ele não prova escala, HA, custo de nuvem, conformidade PCI ou governança corporativa. Esses limites aparecem no [ADR-0025](/adr/0025) e na página de [operação e governança](/analytics/operacao-governanca).

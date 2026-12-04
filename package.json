@@ -19,6 +19,9 @@
     "test:pedidos": "mvn -B -f services/pedidos/pom.xml test",
     "test:pagamentos": "if [ -x services/pagamentos/.venv/bin/python ]; then services/pagamentos/.venv/bin/python -m pytest -q services/pagamentos/tests; else python3.14 -m pytest -q services/pagamentos/tests; fi",
     "test:site": "npm --prefix website test",
+    "verify:analytics": "node platform/analytics/verify-queries.mjs",
+    "demo:dados": "bash scripts/demo-dados.sh",
+    "prova:frescor": "bash scripts/prova-frescor.sh",
     "test": "npm run verify:rede && npm run verify:layout && npm run verify:pedidos-layout && npm run verify:pagamentos-layout && npm run verify:simulador && npm run test:provedor && npm run test:catalogo && npm run test:pedidos && npm run test:pagamentos && npm run test:site"
   }
 }

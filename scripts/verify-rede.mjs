@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 function loadConfig() {
   const candidates = process.env.COMPOSE_CMD
     ? [[process.env.COMPOSE_CMD, []]]
     : [['docker', ['compose']], ['podman', ['compose']]];
-  const profiles = ['--profile','mensageria','--profile','verificacao','--profile','simulacao'];
+  const profiles = ['--profile','mensageria','--profile','verificacao','--profile','simulacao','--profile','core','--profile','orchestration','--profile','bi','--profile','quality'];
   let last;
   for (const [cmd, base] of candidates) {
     try {
@@ -20,7 +21,7 @@ const errors = [];
 const fail = (m) => errors.push(m);
 
 const expectedNetworks = {
-  publica: false, interna: true, 'dados-catalogo': true, 'dados-pedidos': true, 'ponte-pagamentos': true, cde: true,
+  publica: false, interna: true, 'dados-catalogo': true, 'dados-pedidos': true, 'ponte-pagamentos': true, cde: true, 'dados-analytics': true, admin: false,
 };
 for (const [name, internal] of Object.entries(expectedNetworks)) {
   if (!networks[name]) fail(`rede ausente: ${name}`);
@@ -38,20 +39,37 @@ function hasPorts(name) {
   return Array.isArray(services[name]?.ports) && services[name].ports.length > 0;
 }
 
+// A borda publica portas de entrada; as UIs administrativas da Live 02 só
+// podem publicar em loopback (VPN/túnel), nunca em 0.0.0.0.
+const loopbackAdmin = new Set(['airflow', 'data-docs', 'superset']);
 for (const [name] of Object.entries(services)) {
-  const allowed = name === 'caddy';
+  const allowed = name === 'caddy' || loopbackAdmin.has(name);
   if (hasPorts(name) && !allowed) fail(`somente a borda Caddy pode publicar portas: ${name}`);
 }
 if (!hasPorts('caddy')) fail('caddy deve publicar portas de borda');
 const caddyPorts = JSON.stringify(services.caddy?.ports ?? []);
 if (!/"published":\s*"?8080"?/.test(caddyPorts)) fail(`caddy deve publicar 8080: ${caddyPorts}`);
 if (!caddyPorts.includes('127.0.0.1')) fail(`caddy deve publicar porta de operação em 127.0.0.1: ${caddyPorts}`);
+for (const name of loopbackAdmin) {
+  if (!hasPorts(name)) continue;
+  const ports = JSON.stringify(services[name].ports ?? []);
+  if (!ports.includes('127.0.0.1')) fail(`${name} deve publicar apenas em 127.0.0.1: ${ports}`);
+}
 
 
 const mustBeOn = {
   caddy: ['publica','interna'], kong: ['interna'],
   catalogo: ['interna','dados-catalogo'], neo4j: ['dados-catalogo'],
   pedidos: ['interna','dados-pedidos','ponte-pagamentos'], mysql: ['dados-pedidos'],
+  'criacao-usuario-cdc': ['dados-pedidos'], 'verificacao-cdc-mysql': ['dados-pedidos'],
+  'criacao-topicos': ['interna'],
+  'analytics-postgres': ['dados-analytics'], 'object-storage': ['dados-analytics'], polaris: ['dados-analytics'], trino: ['dados-analytics'],
+  'bucket-init': ['dados-analytics'], 'polaris-bootstrap': ['dados-analytics'], 'polaris-setup': ['dados-analytics'], 'trino-init': ['dados-analytics'],
+  'seed-pedidos': ['dados-pedidos'],
+  'kafka-connect': ['interna','dados-pedidos','dados-analytics'], 'connect-init': ['dados-analytics'], 'iceberg-sink-init': ['dados-analytics'],
+  'trino-views-init': ['dados-analytics'],
+  dbt: ['dados-analytics'], airflow: ['admin','dados-analytics'], 'data-docs': ['admin','dados-analytics'],
+  'superset-redis': ['dados-analytics'], 'superset-init': ['dados-analytics'], superset: ['admin','dados-analytics'],
   pagamentos: ['ponte-pagamentos','cde'], postgres: ['cde'], 'provedor-stub': ['cde'], kafka: ['interna','ponte-pagamentos'],
 };
 for (const [name, expected] of Object.entries(mustBeOn)) {
@@ -72,5 +90,82 @@ for (const [name] of Object.entries(services)) {
   if (n.length === 0) fail(`${name} sem rede declarada`);
   for (const net of n) if (!networks[net]) fail(`${name} referencia rede desconhecida ${net}`);
   }
+
+// Live 02: o esqueleto do analytics precisa existir, ficar no profile core e
+// declarar limite de memória. O `config` já garante que nenhuma porta de dados
+// é publicada; aqui fixamos os serviços e o contrato mínimo.
+const analyticsServices = [
+  'analytics-postgres',
+  'object-storage',
+  'bucket-init',
+  'polaris-bootstrap',
+  'polaris',
+  'polaris-setup',
+  'trino',
+  'trino-init',
+  'seed-pedidos',
+  'trino-views-init',
+  'kafka-connect',
+  'connect-init',
+  'iceberg-sink-init',
+  'dbt',
+];
+for (const name of analyticsServices) {
+  if (!services[name]) {
+    fail(`serviço analytics ausente: ${name}`);
+    continue;
+  }
+  if (!(services[name].profiles ?? []).includes('core')) {
+    fail(`${name} deve estar no profile core`);
+  }
+  const limits = services[name].deploy?.resources?.limits;
+  if (!services[name].mem_limit && !limits?.memory) {
+    fail(`${name} deve declarar limite de memória`);
+  }
+}
+if (
+  !JSON.stringify(services['analytics-postgres']?.volumes ?? []).includes(
+    'init.sql',
+  )
+) {
+  fail('analytics-postgres deve montar o init.sql');
+}
+if (!existsSync('platform/analytics/postgres/init.sql')) {
+  fail('platform/analytics/postgres/init.sql não existe');
+}
+if (!services['kafka-connect']?.build) {
+  fail('kafka-connect deve ter build próprio com o runtime do Iceberg');
+}
+
+// A rede `admin` existe só para o port-forward loopback das UIs. Nenhum
+// serviço de dados ou de domínio pode entrar nela.
+const adminAllowed = new Set(['airflow', 'data-docs', 'superset']);
+for (const [name] of Object.entries(services)) {
+  if (nets(name).includes('admin') && !adminAllowed.has(name)) {
+    fail(`${name} não deve participar da rede admin`);
+  }
+}
+
+// Serviços administrativos da Live 02: Airflow (orquestração) e Data Docs
+// (qualidade). As UIs continuam fora do profile `core` e em loopback.
+const adminProfiles = {
+  airflow: 'orchestration',
+  'data-docs': 'quality',
+  superset: 'bi',
+  'superset-init': 'bi',
+  'superset-redis': 'bi',
+};
+for (const [name, profile] of Object.entries(adminProfiles)) {
+  if (!services[name]) {
+    fail(`serviço administrativo ausente: ${name}`);
+    continue;
+  }
+  if (!(services[name].profiles ?? []).includes(profile)) {
+    fail(`${name} deve estar no profile ${profile}`);
+  }
+  if (!services[name].mem_limit) {
+    fail(`${name} deve declarar limite de memória`);
+  }
+}
 if (errors.length) { console.error('verify-rede: falhou'); for (const e of errors) console.error(`- ${e}`); process.exit(1); }
 console.log(`verify-rede: ok (${Object.keys(services).length} serviços, ${Object.keys(networks).length} redes)`);

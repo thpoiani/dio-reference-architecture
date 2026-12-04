@@ -7,6 +7,7 @@ include:
   - path: platform/compose.yaml
   - path: platform/mensageria/compose.yaml
   - path: platform/simulador/compose.yaml
+  - path: platform/analytics/compose.yaml
   - path: services/catalogo/compose.yaml
   - path: services/pedidos/compose.yaml
   - path: services/pagamentos/compose.yaml
@@ -31,3 +32,10 @@ networks:
   cde:
     name: dio-cde
     internal: true
+  dados-analytics:
+    name: dio-dados-analytics
+    internal: true
+  # Plano administrativo sem rota pública: usado apenas para publicar as UIs
+  # no loopback do host. Não é anexado à borda nem aos workloads de domínio.
+  admin:
+    name: dio-admin

@@ -1,0 +1,89 @@
+---
+title: Dados e Analytics — Visão geral
+description: Do CDC do MySQL ao lakehouse com Iceberg, Polaris, Trino, dbt, Airflow, Great Expectations e Superset.
+keywords:
+  - CDC
+  - lakehouse
+  - Apache Iceberg
+  - Polaris
+  - Trino
+  - dbt
+  - Airflow
+  - Great Expectations
+  - Superset
+  - dados e analytics
+  - DIO
+slug: /analytics/visao-geral
+sidebar_position: 1
+hide_table_of_contents: true
+---
+
+# Dados e Analytics — Visão geral
+
+<p className="dio-kicker">Live 2 · CDC · lakehouse · qualidade · BI</p>
+
+## Em 30 segundos
+
+A Live 1 conectou rede, borda e workloads, mas os dados operacionais continuavam presos em cada serviço. A Live 2 cria um caminho analítico separado do OLTP: o MySQL de pedidos alimenta o Kafka via CDC; o Kafka Connect grava eventos e snapshots em tabelas Iceberg no object storage; Polaris cataloga; Trino consulta; dbt transforma; Airflow orquestra; Great Expectations valida; Superset mostra o funil e a reconciliação.
+
+O objetivo não é tempo real sub-segundo. O laboratório trabalha com **near-real-time de 5 a 15 segundos** para a ingestão e **batch** para backfill, transformação e publicação.
+
+## O problema
+
+| Pergunta de negócio | Onde o dado estava | O que faltava |
+| --- | --- | --- |
+| Quantos pedidos cada produto converte? | MySQL de pedidos | Uma camada analítica sem competir com o OLTP |
+| Quais pedidos têm pagamento? | Kafka de pagamentos + MySQL | Correlação por `pedidoId`/`pagamentoId` |
+| O número de hoje está fresco? | Só o banco operacional | Snapshot, freshness e lineage mínimo |
+| A agregação está correta? | Consultas ad hoc | Testes, checks e Data Docs |
+
+## O caminho
+
+```mermaid
+flowchart LR
+  MYSQL[(MySQL pedidos)] -. "binlog · CDC" .-> KAFKA[Kafka]
+  PAG[eventos de pagamento] --> KAFKA
+  NEO[(Neo4j catálogo)] -. "snapshot opcional" .-> KAFKA
+  KAFKA --> CONNECT[Kafka Connect\nDebezium + Iceberg sink]
+  CONNECT --> S3[(RustFS · S3)]
+  S3 --> POLARIS[Polaris]
+  POLARIS --> TRINO[Trino]
+  TRINO --> DBT[dbt\nbronze → silver → gold]
+  DBT --> AIRFLOW[Airflow]
+  AIRFLOW --> GX[Great Expectations]
+  GX --> DOCS[Data Docs]
+  TRINO --> SUP[Superset]
+```
+
+## Decisões centrais
+
+- **CDC do MySQL, não do PostgreSQL.** O PostgreSQL de pagamentos está na CDE e permanece fora do CDC. Pagamentos chegam por evento.
+- **Iceberg + object storage + catálogo.** O lakehouse usa Parquet/Iceberg, RustFS (S3-compatível) e Polaris.
+- **Trino como motor de consulta.** Nenhum conector para MySQL/Neo4j/Postgres operacionais no caminho principal.
+- **dbt para transformação.** `bronze` preserva o CDC; `silver` conforma; `gold` agrega funil e reconciliação.
+- **Airflow, GX e Superset em profiles separados.** Nenhuma porta de dados no host; UIs só em `127.0.0.1`.
+
+## O que você consegue provar
+
+- 461 pedidos únicos no `bronze` e no `silver`; o bronze pode repetir linhas em replay e a silver deduplica por `id`.
+- 32 produtos no funil; `prod-01` com 71 pedidos e 30 concluídos.
+- Reconciliação com 181 pedidos com pagamento e 280 sem pagamento.
+- Snapshot Iceberg com commit observável.
+- GX com 5 suites e Data Docs publicados.
+- Superset consultando as tabelas `gold` via Trino.
+
+## Quer ver funcionando?
+
+A página de [Implementação](/analytics/implementacao) tem o roteiro
+`npm run demo:dados` e a saída real de uma execução: API → MySQL → evento →
+CDC → bronze → dbt → silver/gold.
+
+## Por onde seguir
+
+1. [Estado atual](/analytics/estado-atual)
+2. [Conceitos](/analytics/conceitos)
+3. [Arquitetura](/analytics/arquitetura)
+4. [Decisão](/analytics/decisao)
+5. [Implementação](/analytics/implementacao)
+6. [Operação e governança](/analytics/operacao-governanca)
+7. [Avançado](/analytics/avancado)

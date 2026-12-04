@@ -97,14 +97,28 @@ h3 {
   display: inline-flex;
 }
 
-.sidebar-live-1 > .menu__list-item-collapsible > .menu__link > span::after {
+.sidebar-live-1 > .menu__list-item-collapsible > .menu__link > span::after,
+.sidebar-live-2 > .menu__list-item-collapsible > .menu__link > span::after {
   background: #6c757d;
   border-radius: 4px;
   color: #fff;
-  content: 'LIVE 1';
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
   margin-left: 5px;
   padding: 3px 5px;
+}
+
+.sidebar-live-1 > .menu__list-item-collapsible > .menu__link > span::after {
+  content: 'LIVE 1';
+}
+
+.sidebar-live-2 > .menu__list-item-collapsible > .menu__link > span {
+  align-items: center;
+  display: inline-flex;
+}
+
+.sidebar-live-2 > .menu__list-item-collapsible > .menu__link > span::after {
+  background: #0d6efd;
+  content: 'LIVE 2';
 }

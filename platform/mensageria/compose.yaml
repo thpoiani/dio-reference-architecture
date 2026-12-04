@@ -1,8 +1,9 @@
 services:
   kafka:
-    # Também entra no simulador e na verificação: a jornada lê os três tópicos
-    # e a projeção de pedidos precisa dos fatos do catálogo.
-    profiles: [mensageria, simulacao, verificacao]
+    # Também entra no simulador, na verificação e no core do analytics: a
+    # jornada lê os três tópicos, a projeção precisa dos fatos do catálogo e o
+    # lakehouse consome os mesmos eventos.
+    profiles: [mensageria, simulacao, verificacao, core]
     image: apache/kafka:4.4.0
     hostname: kafka
     environment:
@@ -22,13 +23,41 @@ services:
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
       KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
+      # Laboratório em host pequeno: o default do Kafka é 1 GB de heap.
+      KAFKA_HEAP_OPTS: '-Xms512m -Xmx1g'
     networks: [interna, ponte-pagamentos]
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list > /dev/null"]
+      # TCP evita subir uma segunda JVM (kafka-topics) a cada 5s e sofrer
+      # timeout falso durante o startup concorrente do laboratório.
+      test: ["CMD-SHELL", "nc -z localhost 9092 && nc -z localhost 19092"]
       interval: 5s
-      timeout: 10s
+      timeout: 5s
       retries: 24
       start_period: 20s
+
+  # Cria os tópicos de aplicação antes do backfill. O auto-create do Kafka
+  # não garante que o metadata esteja pronto quando o produtor conecta.
+  criacao-topicos:
+    image: apache/kafka:4.4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [interna]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        for topico in dio.catalogo.produto.v1 dio.pedidos.v1 dio.pagamentos.v1; do
+          /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:19092 \
+            --create --if-not-exists \
+            --topic "$$topico" \
+            --partitions 1 \
+            --replication-factor 1 \
+            --config retention.ms=604800000
+        done
+        echo "criacao-topicos: ok"
+    restart: "no"
 
   # One-shot fora dos três contextos: republica como fatos os Produtos que
   # entraram pelo seed em Cypher e, por isso, nunca geraram produto-criado.
@@ -47,6 +76,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      criacao-topicos:
+        condition: service_completed_successfully
 
   verificacao-eventos:
     profiles: [mensageria]

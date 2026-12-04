@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560" role="img" aria-labelledby="title desc">
+  <title id="title">Terminal com a prova incremental de frescor da Live 02</title>
+  <desc id="desc">Execução do comando npm run prova:frescor mostrando pedido criado, bronze em 12 segundos e frescor de 4 segundos.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#090c12"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1120" height="560" fill="#05070b"/>
+  <rect x="24" y="24" width="1072" height="512" rx="14" fill="url(#bg)" stroke="#30363d"/>
+
+  <path d="M24 62h1072" stroke="#21262d"/>
+  <circle cx="52" cy="43" r="6" fill="#ff5f56"/>
+  <circle cx="74" cy="43" r="6" fill="#ffbd2e"/>
+  <circle cx="96" cy="43" r="6" fill="#27c93f"/>
+  <text x="120" y="48" fill="#8b949e" font-family="Menlo, Consolas, monospace" font-size="14">prova-frescor.sh — Live 02</text>
+  <text x="1040" y="48" fill="#6e7681" font-family="Menlo, Consolas, monospace" font-size="12" text-anchor="end">execução real · 2026-12-04</text>
+
+  <g font-family="Menlo, Consolas, 'SFMono-Regular', monospace" font-size="16" xml:space="preserve">
+    <text x="52" y="102" fill="#7ee787">$ npm run prova:frescor</text>
+    <text x="52" y="134" fill="#8b949e">API: http://pedidos:8080 · Produto: prod-01</text>
+    <text x="52" y="160" fill="#8b949e">Janela alvo: até 15s do POST até o bronze</text>
+
+    <text x="52" y="204" fill="#79c0ff">Snapshot antes:</text>
+    <text x="340" y="204" fill="#c9d1d9">2026-12-04 16:12:00.191 UTC</text>
+
+    <text x="52" y="244" fill="#79c0ff">POST:</text>
+    <text x="340" y="244" fill="#7ee787">HTTP 202</text>
+    <text x="460" y="244" fill="#c9d1d9">pedidoId=73c21e6f-8918-49c3-a8b9-7abdd6c562c0</text>
+
+    <text x="52" y="284" fill="#79c0ff">Bronze:</text>
+    <text x="340" y="284" fill="#7ee787">pedido encontrado em 12s</text>
+
+    <text x="52" y="324" fill="#79c0ff">Snapshot depois:</text>
+    <text x="340" y="324" fill="#c9d1d9">2026-12-04 16:16:12.227 UTC</text>
+
+    <text x="52" y="364" fill="#79c0ff">Frescor:</text>
+    <text x="340" y="364" fill="#c9d1d9">4s desde o último commit</text>
+
+    <text x="52" y="432" fill="#7ee787">✓ Dentro da janela near-real-time: 12s (alvo até 15s).</text>
+    <text x="52" y="480" fill="#6e7681">O tempo inclui POST → binlog → Debezium → Kafka → sink → snapshot Iceberg.</text>
+  </g>
+</svg>

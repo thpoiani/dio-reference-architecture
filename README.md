@@ -10,7 +10,7 @@ O estado atual e a ordem dos esforços ficam no [mapa da plataforma](.scratch/pl
 
 ## Estado atual
 
-Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado, uma retrospectiva final. O mapa da plataforma é a fonte única da ordem das fatias e do que já pode ser observado em cada serviço; as páginas do site descrevem o estado implementado de catálogo, pedidos e pagamentos. A Live 1 abre a discussão de networking: o [ADR-0021](/adr/0021) registra a segmentação em 3 zonas e 5 redes internas, CDE isolada, bancos por dono, break-glass sem porta publicada e egress por princípio. A borda de entrada é definida pelo [ADR-0022](/adr/0022): Caddy + Coraza/CRS + Kong, com apenas a borda publicando portas.
+Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado, uma retrospectiva final. O mapa da plataforma é a fonte única da ordem das fatias e do que já pode ser observado em cada serviço; as páginas do site descrevem o estado implementado de catálogo, pedidos e pagamentos. A Live 1 abre a discussão de networking: o [ADR-0021](/adr/0021) registra a segmentação em 3 zonas e 5 redes internas, CDE isolada, bancos por dono, break-glass sem porta publicada e egress por princípio. A borda de entrada é definida pelo [ADR-0022](/adr/0022): Caddy + Coraza/CRS + Kong, com apenas a borda publicando portas. A Live 2 adiciona o caminho analítico: os [ADR-0023](/adr/0023), [ADR-0024](/adr/0024) e [ADR-0025](/adr/0025) definem lakehouse com Iceberg/Polaris/Trino/dbt, CDC do MySQL e a rede `dados-analytics`, com Airflow, Great Expectations e Superset em profiles administrativos.
 
 ## Encontros
 
@@ -50,7 +50,7 @@ Na raiz do repositório, um único comando confere as convenções de layout e r
 npm test
 ```
 
-Há cinco workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos.yml` e `simulador.yml`. Todos usam apenas permissão de leitura e não publicam nada. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
+Há seis workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos.yml`, `rede.yml` e `simulador.yml`. Todos usam apenas permissão de leitura e não publicam nada. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
 
 ### Gotchas locais
 
@@ -92,6 +92,40 @@ npm run verify:borda:rate  # inclui 429 + Retry-After
 ```
 
 A imagem do Kong está fixada em `3.9.5`. O Caddy é buildado localmente com `coraza-caddy/v2` e OWASP CRS `4.10.0` porque `ghcr.io/corazawaf/coraza-caddy` respondeu `403 Forbidden` neste ambiente; WAF inicia em `DetectionOnly`.
+
+## Dados e analytics (Live 2)
+
+O caminho analítico usa os mesmos Kafka e MySQL, mas grava em um lakehouse Iceberg no RustFS e consulta pelo Trino. Nenhum serviço de dados publica porta no host; as UIs administrativas ficam em loopback.
+
+```bash
+podman compose --profile core up -d
+podman compose --profile core run --rm --no-deps dbt
+npm run verify:analytics
+
+# opcional: orquestração, qualidade e BI
+podman compose --profile core --profile orchestration up -d airflow   # 127.0.0.1:8089
+podman compose --profile core --profile quality up -d data-docs       # 127.0.0.1:8090
+podman compose --profile core --profile bi up -d superset             # 127.0.0.1:8088
+```
+
+O dbt constrói `silver` e `gold`; o GX valida 5 suites; o Superset mostra funil e reconciliação. Os detalhes operacionais, credenciais locais e limites de memória estão em [`platform/analytics/README.md`](platform/analytics/README.md).
+
+Para a demo de sala, com evidência passo a passo:
+
+```bash
+podman compose --profile core --profile mensageria up -d
+npm run demo:dados
+```
+
+O script mostra a resposta `202`, a linha no MySQL, o evento `pedido-criado`, a mudança CDC, o bronze e a passagem por dbt/silver/gold. A execução de referência e os limites estão em [`platform/analytics/evidencias/README.md`](platform/analytics/evidencias/README.md).
+
+Para medir a janela near-real-time:
+
+```bash
+npm run prova:frescor
+```
+
+A referência mediu 12s do POST até o bronze e 4s desde o último commit.
 
 ## Eventos de produto no Kafka
 
@@ -137,6 +171,7 @@ O profile `simulacao` também habilita as instâncias de pedidos e pagamentos qu
 - `platform/` — Neo4j, migração, seed e verificação one-shot.
 - `platform/mensageria/` — Kafka, operação didática de escrita e verificação dos eventos.
 - `platform/simulador/` — simulador one-shot da jornada dos três serviços.
+- `platform/analytics/` — CDC, Kafka Connect, Iceberg/RustFS, Polaris, Trino, dbt, Airflow, Great Expectations, Superset e consultas de verificação.
 - `services/catalogo/` — serviço NestJS, domínio, borda REST, validação gRPC e eventos de produto do catálogo.
 - `.scratch/plataforma/` — especificações e tickets da evolução, em ordem numérica.
 - `docs/adr/` — decisões de arquitetura.

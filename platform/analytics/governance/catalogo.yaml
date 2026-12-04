@@ -1,0 +1,71 @@
+# Catálogo leve de governança da Live 02.
+# Não é um catálogo corporativo: owner, domínio, classificação, PII e retenção
+# são metadados didáticos versionados junto do pipeline.
+
+dominios:
+  vendas:
+    owner: time-vendas
+    descricao: Funil de compra e reconciliação de pagamentos.
+  plataforma-analytics:
+    owner: time-dados
+    descricao: Ingestão, lakehouse, transformação, qualidade e BI.
+
+ativos:
+  - nome: iceberg.bronze.pedido_cdc
+    camada: bronze
+    dominio: plataforma-analytics
+    owner: time-dados
+    classificacao: interno
+    pii: nao
+    retencao: 30 dias (snapshots Iceberg); binlog MySQL 1 dia
+    descoberta: CDC bruto da tabela pedido do MySQL via Debezium + Iceberg sink.
+  - nome: iceberg.silver.pedido
+    camada: silver
+    dominio: vendas
+    owner: time-vendas
+    classificacao: pii-sintetica
+    pii:
+      - cliente_email
+      - cliente_telefone
+    mascaramento: iceberg.gold.pedido_mascarado
+    retencao: 30 dias
+    descoberta: Pedido conformado; PII sintética para demonstrar classificação.
+  - nome: iceberg.gold.funil_pedidos
+    camada: gold
+    dominio: vendas
+    owner: time-vendas
+    classificacao: interno
+    pii: nao
+    retencao: 90 dias
+    descoberta: Agregação por produto (pedidos, criados, concluídos, cancelados).
+  - nome: iceberg.gold.reconciliacao_pagamentos
+    camada: gold
+    dominio: vendas
+    owner: time-vendas
+    classificacao: interno
+    pii: nao
+    retencao: 90 dias
+    descoberta: Cobertura de pagamento e pedidos concluídos sem pagamento.
+  - nome: iceberg.gold.pedido_mascarado
+    camada: gold
+    dominio: vendas
+    owner: time-vendas
+    classificacao: interno
+    pii: mascarada
+    origem_pii: iceberg.silver.pedido
+    retencao: 90 dias
+    descoberta: Versão de amplo consumo com e-mail e telefone mascarados.
+
+politicas:
+  - nome: menor-privilegio
+    estado: parcial
+    descricao: A gold expõe PII mascarada; RBAC/SSO ficam como evolução.
+  - nome: retencao
+    estado: documentada
+    descricao: Retenção por camada; sem job automático de expurgo no laboratório.
+  - nome: descoberta
+    estado: implementada
+    descricao: Este YAML e o dbt docs descrevem owner, domínio e classificação.
+  - nome: contratos-e-observabilidade
+    estado: evolucao
+    descricao: Data contracts, OpenLineage, SIEM e catálogo corporativo não entram no caminho principal.

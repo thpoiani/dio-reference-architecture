@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: bronze
+    database: iceberg
+    schema: bronze
+    tables:
+      - name: pedido_cdc
+        description: CDC da tabela pedido do MySQL, escrito pelo Iceberg sink.

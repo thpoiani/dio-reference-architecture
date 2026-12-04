@@ -27,3 +27,12 @@ services/pagamentos/.venv/
 # Sistema operacional e editores
 .DS_Store
 *.swp
+
+# Artefato de build do runtime Iceberg (gerado por build-iceberg-runtime.sh)
+platform/analytics/connect/iceberg-runtime/
+
+# dbt/GX e logs de execução local
+platform/analytics/dbt/target/
+platform/analytics/dbt/logs/
+platform/analytics/quality/gx/
+platform/analytics/dbt/.user.yml

@@ -1,0 +1,515 @@
+# Live 02 — lakehouse local.
+# Serviços analíticos ficam na rede `dados-analytics`; nenhuma porta de dados
+# é publicada no host. As UIs administrativas entram em profile próprio nos
+# tickets de Superset/Airflow.
+#
+# Uso: podman compose --profile core up -d
+# (o profile `core` inclui o Kafka, necessário ao Connect).
+
+services:
+  analytics-postgres:
+    profiles: [core]
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: analytics
+      POSTGRES_PASSWORD: analytics-lab
+    volumes:
+      - analytics-postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [dados-analytics]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics -d postgres > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    mem_limit: 512m
+    cpus: 0.5
+
+  # MinIO Community não publica mais imagens; RustFS é o S3-compatível do lab.
+  # O alias `minio` mantém os endpoints do desenho (`http://minio:9000`).
+  object-storage:
+    profiles: [core]
+    image: rustfs/rustfs:latest
+    command: ["server", "/data"]
+    hostname: minio
+    environment:
+      RUSTFS_ACCESS_KEY: minio
+      RUSTFS_SECRET_KEY: minio-lab-secret
+      RUSTFS_VOLUMES: /data
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - analytics-object-data:/data
+    networks:
+      dados-analytics:
+        aliases: [minio]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health/ready > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    mem_limit: 512m
+    cpus: 0.5
+
+  bucket-init:
+    profiles: [core]
+    image: rustfs/rustfs:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        curl -sSf -o /dev/null --aws-sigv4 "aws:amz:us-east-1:s3" \
+          --user minio:minio-lab-secret --head http://minio:9000/lakehouse || \
+        curl -sSf --aws-sigv4 "aws:amz:us-east-1:s3" \
+          --user minio:minio-lab-secret -X PUT http://minio:9000/lakehouse
+        echo "bucket-init: ok"
+    networks: [dados-analytics]
+    depends_on:
+      object-storage:
+        condition: service_healthy
+    mem_limit: 128m
+    cpus: 0.25
+    restart: "no"
+
+  polaris-bootstrap:
+    profiles: [core]
+    image: apache/polaris-admin-tool:1.9.1
+    environment:
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://analytics-postgres:5432/polaris
+      QUARKUS_DATASOURCE_USERNAME: polaris
+      QUARKUS_DATASOURCE_PASSWORD: polaris-lab
+    command: ["bootstrap", "-r", "POLARIS", "-c", "POLARIS,root,s3cr3t"]
+    networks: [dados-analytics]
+    depends_on:
+      analytics-postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    cpus: 0.5
+    restart: "on-failure"
+
+  polaris:
+    profiles: [core]
+    image: apache/polaris:1.9.1
+    environment:
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://analytics-postgres:5432/polaris
+      QUARKUS_DATASOURCE_USERNAME: polaris
+      QUARKUS_DATASOURCE_PASSWORD: polaris-lab
+      polaris.realm-context.realms: POLARIS
+      QUARKUS_OTEL_SDK_DISABLED: "true"
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: minio
+      AWS_SECRET_ACCESS_KEY: minio-lab-secret
+    networks: [dados-analytics]
+    depends_on:
+      analytics-postgres:
+        condition: service_healthy
+      polaris-bootstrap:
+        condition: service_completed_successfully
+      bucket-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8182/q/health > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    mem_limit: 1g
+    cpus: 1
+
+  polaris-setup:
+    profiles: [core]
+    build:
+      context: ./polaris
+    image: dio-polaris-setup:local
+    networks: [dados-analytics]
+    depends_on:
+      polaris:
+        condition: service_healthy
+      bucket-init:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    cpus: 0.25
+    restart: "no"
+
+  trino:
+    profiles: [core]
+    image: trinodb/trino:484
+    volumes:
+      - ./trino/etc:/etc/trino:ro
+    networks: [dados-analytics]
+    depends_on:
+      polaris-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/v1/info > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    mem_limit: 2g
+    cpus: 1.5
+
+  trino-init:
+    profiles: [core]
+    image: trinodb/trino:484
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        n=0
+        while :; do
+          info=$$(curl -fsS http://trino:8080/v1/info 2>/dev/null || true)
+          case "$$info" in
+            *'"starting":false'*) break ;;
+          esac
+          n=$$((n + 1))
+          if [ "$$n" -ge 90 ]; then
+            echo "trino-init: Trino não ficou pronto em 180s"
+            exit 1
+          fi
+          sleep 2
+        done
+        timeout 180 trino --server http://trino:8080 --file /etc/trino/schemas.sql
+        echo "trino-init: ok"
+    volumes:
+      - ./trino/etc:/etc/trino:ro
+    networks: [dados-analytics]
+    depends_on:
+      trino:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.25
+    restart: "no"
+
+  # O worker usa a imagem Debezium + runtime do Iceberg (build em ./connect).
+  kafka-connect:
+    profiles: [core]
+    build:
+      context: ./connect
+    image: dio-kafka-connect:local
+    environment:
+      BOOTSTRAP_SERVERS: kafka:19092
+      GROUP_ID: dio-analytics-connect
+      CONFIG_STORAGE_TOPIC: dio.connect.configs
+      OFFSET_STORAGE_TOPIC: dio.connect.offsets
+      STATUS_STORAGE_TOPIC: dio.connect.status
+      CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
+      CONNECT_REST_PORT: "8083"
+      CONNECT_PLUGIN_PATH: /kafka/connect
+      # O source Connect usa produtor transacional. O default de 60s deixa a
+      # mudança do binlog invisível ao sink até o flush; 1s fecha a janela
+      # near-real-time.
+      OFFSET_FLUSH_INTERVAL_MS: "1000"
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx768m
+    networks: [interna, dados-pedidos, dados-analytics]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      criacao-usuario-cdc:
+        condition: service_completed_successfully
+      criacao-topicos:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/ > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+    mem_limit: 2g
+    cpus: 2
+
+  # Dataset mínimo para a primeira subida. Ids fixos + INSERT IGNORE são
+  # idempotentes; o Debezium captura as linhas no snapshot inicial.
+  seed-pedidos:
+    profiles: [core]
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_PWD: pedidos-lab
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        mysql -h mysql -u pedidos pedidos < /seed.sql
+        echo "seed-pedidos: ok"
+    volumes:
+      - ./seed-pedidos/seed.sql:/seed.sql:ro
+    networks: [dados-pedidos]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos-repeticao:
+        condition: service_completed_successfully
+    mem_limit: 128m
+    cpus: 0.25
+    restart: "no"
+
+  # Registra o conector Debezium no Connect.
+  connect-init:
+    profiles: [core]
+    image: quay.io/debezium/connect:3.7.1.Final
+    entrypoint: ["/bin/sh", "/connectors/init.sh"]
+    environment:
+      CONNECT_URL: http://kafka-connect:8083
+    volumes:
+      - ./connect/connectors:/connectors:ro
+      - ./connect/init.sh:/connectors/init.sh:ro
+    networks: [dados-analytics]
+    depends_on:
+      kafka-connect:
+        condition: service_healthy
+      criacao-topicos:
+        condition: service_completed_successfully
+      seed-pedidos:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    cpus: 0.25
+    restart: "no"
+
+  # Registra o sink Iceberg depois que Polaris/Trino e o namespace bronze
+  # estiverem prontos.
+  iceberg-sink-init:
+    profiles: [core]
+    image: quay.io/debezium/connect:3.7.1.Final
+    entrypoint: ["/bin/sh", "/connectors/init-sink.sh"]
+    environment:
+      CONNECT_URL: http://kafka-connect:8083
+    volumes:
+      - ./connect/connectors:/connectors:ro
+      - ./connect/init-sink.sh:/connectors/init-sink.sh:ro
+    networks: [dados-analytics]
+    depends_on:
+      kafka-connect:
+        condition: service_healthy
+      connect-init:
+        condition: service_completed_successfully
+      polaris-setup:
+        condition: service_completed_successfully
+      trino-init:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    cpus: 0.25
+    restart: "no"
+
+  # A view de snapshots só pode ser criada depois que o sink criar a tabela
+  # bronze. Este one-shot espera a tabela e então aplica views.sql.
+  trino-views-init:
+    profiles: [core]
+    image: trinodb/trino:484
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        n=0
+        while :; do
+          if timeout 180 trino --server http://trino:8080 \
+            --file /etc/trino/views.sql; then
+            echo "trino-views-init: ok"
+            break
+          fi
+          n=$$((n + 1))
+          if [ "$$n" -ge 20 ]; then
+            echo "trino-views-init: bronze.pedido_cdc não ficou disponível"
+            exit 1
+          fi
+          sleep 5
+        done
+    volumes:
+      - ./trino/etc:/etc/trino:ro
+    networks: [dados-analytics]
+    depends_on:
+      trino:
+        condition: service_healthy
+      iceberg-sink-init:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    cpus: 0.25
+    restart: "no"
+
+  dbt:
+    profiles: [core]
+    build:
+      context: ./dbt
+    image: dio-dbt:local
+    volumes:
+      - ./dbt:/dbt
+    networks: [dados-analytics]
+    depends_on:
+      trino:
+        condition: service_healthy
+      trino-init:
+        condition: service_completed_successfully
+      iceberg-sink-init:
+        condition: service_completed_successfully
+      trino-views-init:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    cpus: 0.5
+    restart: "no"
+
+  # Airflow 3.4 em modo standalone (LocalExecutor). A UI fica restrita ao
+  # loopback do host e só sobe no profile administrativo `orchestration`.
+  airflow:
+    profiles: [orchestration]
+    build:
+      context: ./airflow
+    image: dio-airflow:local
+    command: ["airflow", "standalone"]
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow-lab@analytics-postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin-lab"
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "2"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      AIRFLOW__API__PORT: "8080"
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"
+      DBT_PROFILES_DIR: /opt/airflow/dbt
+      TRINO_HOST: trino
+      TRINO_PORT: "8080"
+      GX_ROOT: /opt/quality
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: minio
+      S3_SECRET_KEY: minio-lab-secret
+      S3_BUCKET: lakehouse
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./dbt:/opt/airflow/dbt
+      - ./quality:/opt/quality
+      - airflow-logs:/opt/airflow/logs
+    ports:
+      - "127.0.0.1:8089:8080"
+    # `admin` vem primeiro para o port-forward do Podman sair pelo gateway
+    # não-interno; `dados-analytics` continua sendo a rede de trabalho.
+    networks: [admin, dados-analytics]
+    depends_on:
+      analytics-postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+      trino-init:
+        condition: service_completed_successfully
+      iceberg-sink-init:
+        condition: service_completed_successfully
+      trino-views-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/v2/version > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    mem_limit: 3g
+    cpus: 2
+    restart: unless-stopped
+
+  # Superset 6.1 sobre Trino. A UI só é publicada em loopback e o
+  # metadados fica no Postgres já usado por Polaris/Airflow.
+  superset-redis:
+    profiles: [bi]
+    image: docker.io/library/redis:8-alpine
+    networks: [dados-analytics]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+    cpus: 0.5
+
+  superset-init:
+    profiles: [bi]
+    build:
+      context: ./superset
+    image: dio-superset:local
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -eu
+        superset db upgrade
+        superset fab create-admin \
+          --username admin \
+          --firstname Admin \
+          --lastname Lab \
+          --email admin@example.local \
+          --password admin-lab || true
+        superset init
+        python /app/pythonpath/bootstrap.py
+        echo "superset-init: ok"
+    environment:
+      SUPERSET_SECRET_KEY: superset-lab-secret
+      SUPERSET_METADATA_URI: postgresql+psycopg2://superset:superset-lab@analytics-postgres:5432/superset
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      REDIS_HOST: superset-redis
+      TRINO_URI: trino://dbt@trino:8080/iceberg
+    volumes:
+      - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - ./superset/bootstrap.py:/app/pythonpath/bootstrap.py:ro
+    networks: [dados-analytics]
+    depends_on:
+      analytics-postgres:
+        condition: service_healthy
+      superset-redis:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+    mem_limit: 1g
+    cpus: 1
+    restart: "no"
+
+  superset:
+    profiles: [bi]
+    build:
+      context: ./superset
+    image: dio-superset:local
+    environment:
+      SUPERSET_SECRET_KEY: superset-lab-secret
+      SUPERSET_METADATA_URI: postgresql+psycopg2://superset:superset-lab@analytics-postgres:5432/superset
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      REDIS_HOST: superset-redis
+    volumes:
+      - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+    ports:
+      - "127.0.0.1:8088:8088"
+    networks: [admin, dados-analytics]
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+      superset-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8088/health > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    mem_limit: 1g
+    cpus: 1
+
+  # Data Docs gerados pelo GX; a cópia canônica fica em
+  # s3://lakehouse/_quality/data_docs e o nginx serve a árvore local.
+  data-docs:
+    profiles: [quality]
+    image: docker.io/library/nginx:1.29-alpine
+    volumes:
+      - ./quality/gx/uncommitted/data_docs/local_site:/usr/share/nginx/html:ro
+    ports:
+      - "127.0.0.1:8090:80"
+    networks: [admin, dados-analytics]
+    mem_limit: 128m
+    cpus: 0.25
+
+volumes:
+  analytics-postgres-data:
+  analytics-object-data:
+  airflow-logs:

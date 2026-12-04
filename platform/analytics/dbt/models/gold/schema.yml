@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: funil_pedidos
+    description: Funil agregado por produto para decisão de portfólio.
+    columns:
+      - name: produto_id
+        tests: [unique, not_null]
+      - name: pedidos
+        tests: [not_null]
+  - name: reconciliacao_pagamentos
+    description: Contagem de pedidos com e sem pagamento para reconciliação.
+    columns:
+      - name: pedidos
+        tests: [not_null]
+  - name: pedido_mascarado
+    description: Visão de pedidos com e-mail e telefone mascarados para consumo amplo.
+    columns:
+      - name: id
+        tests: [unique, not_null]
+      - name: cliente_email_mascarado
+        tests: [not_null]
+      - name: cliente_telefone_mascarado
+        tests: [not_null]
