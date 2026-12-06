@@ -38,6 +38,7 @@ services:
   # Cria os tópicos de aplicação antes do backfill. O auto-create do Kafka
   # não garante que o metadata esteja pronto quando o produtor conecta.
   criacao-topicos:
+    profiles: [mensageria, simulacao, verificacao, core]
     image: apache/kafka:4.4.0
     depends_on:
       kafka:
