@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
 
+# Algolia-Crawler-Verif: 8D349A9F1E49D1D5
+
 Sitemap: https://thpoiani.github.io/dio-reference-architecture/sitemap.xml

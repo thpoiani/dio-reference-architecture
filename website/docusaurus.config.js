@@ -123,6 +123,10 @@ const config = {
     metadata: [
       { name: 'author', content: 'DIO' },
       {
+        name: 'algolia-site-verification',
+        content: '8D349A9F1E49D1D5',
+      },
+      {
         name: 'robots',
         content:
           'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1',
