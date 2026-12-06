@@ -75,12 +75,12 @@ docker compose -f compose.yaml -f compose.publicado.yaml pull catalogo pedidos p
 docker compose -f compose.yaml -f compose.publicado.yaml up -d
 ```
 
-O `up` usa as três imagens baixadas e constrói localmente apenas as imagens de apoio que ainda não existirem (borda, bancos, migrações e verificadores). Para usar as imagens de uma tag específica:
+O `up` usa as três imagens baixadas e constrói localmente apenas as imagens de apoio que ainda não existirem (borda, bancos, migrações e verificadores). Quando uma tag do repositório tiver sido publicada pelo workflow, use o nome dela com `+` trocado por `-`:
 
 ```bash
-DIO_IMAGE_TAG=v0.4.0-live03.observability \
+DIO_IMAGE_TAG=<tag-publicada> \
   docker compose -f compose.yaml -f compose.publicado.yaml pull catalogo pedidos pagamentos
-DIO_IMAGE_TAG=v0.4.0-live03.observability \
+DIO_IMAGE_TAG=<tag-publicada> \
   docker compose -f compose.yaml -f compose.publicado.yaml up -d
 ```
 

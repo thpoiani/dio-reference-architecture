@@ -7,7 +7,7 @@
 # imagens de apoio que ainda não existirem (borda, bancos, migrações e
 # verificadores). Use DIO_IMAGE_TAG para escolher uma tag publicada:
 #
-#   DIO_IMAGE_TAG=v0.4.0-live03.observability \
+#   DIO_IMAGE_TAG=<tag-publicada> \
 #     docker compose -f compose.yaml -f compose.publicado.yaml pull catalogo pedidos pagamentos
 
 x-imagens:
