@@ -55,8 +55,13 @@ const expectations = [
   ['workflow usa o mesmo comando local', 'npm test'],
   ['workflow executa sem permissão de escrita', 'node-version: 26'],
   ['workflow executa sem permissão de escrita', 'permissions:'],
-  ['workflow executa sem permissão de escrita', 'contents: read'],
-  ['workflow executa sem permissão de escrita', 'persist-credentials: false'],
+  ['workflow mantém leitura por padrão', 'contents: read'],
+  ['build não persiste credenciais', 'persist-credentials: false'],
+  ['workflow publica a partir da main', "github.ref == 'refs/heads/main'"],
+  ['workflow publica pelo GitHub Pages', 'actions/deploy-pages'],
+  ['workflow publica pelo GitHub Pages', 'pages: write'],
+  ['workflow publica pelo GitHub Pages', 'id-token: write'],
+  ['workflow publica pelo GitHub Pages', 'environment:'],
 ];
 
 for (const [label, needle] of expectations) {
@@ -150,7 +155,6 @@ verifier.check(
 );
 
 for (const forbidden of [
-  'actions/deploy-pages',
   'actions-gh-pages',
   'gh-pages',
   'git push',
@@ -167,5 +171,5 @@ for (const forbidden of [
 }
 
 verifier.finish(
-  'CI verificado: mesmo build local, links quebrados falhando, actions pinadas por commit e nenhuma publicação no workflow.',
+  'CI verificado: mesmo build local, links quebrados falhando, actions pinadas por commit e publicação apenas por GitHub Pages a partir da main.',
 );
