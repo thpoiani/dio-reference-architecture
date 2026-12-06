@@ -81,13 +81,13 @@ jobs:
             context: platform/provedor-stub
             dockerfile: platform/provedor-stub/Dockerfile
           - name: verificacao-pagamentos
-            context: services/pagamentos/verify
+            context: services/pagamentos
             dockerfile: services/pagamentos/verify/Dockerfile
           - name: verificacao-cdc-pagamentos
             context: services/pagamentos/verify-cdc
             dockerfile: services/pagamentos/verify-cdc/Dockerfile
           - name: verificacao-eventos-pagamentos
-            context: services/pagamentos/verify-eventos
+            context: services/pagamentos
             dockerfile: services/pagamentos/verify-eventos/Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
