@@ -1,78 +1,25 @@
-# Override para rodar o laboratório com as imagens publicadas no GHCR.
+# Override para usar as imagens publicadas dos três componentes de domínio.
 #
-#   docker compose -f compose.yaml -f compose.publicado.yaml pull
-#   docker compose -f compose.yaml -f compose.publicado.yaml up -d --no-build
+#   docker compose -f compose.yaml -f compose.publicado.yaml pull catalogo pedidos pagamentos
+#   docker compose -f compose.yaml -f compose.publicado.yaml up -d
 #
-# Use DIO_IMAGE_TAG para escolher uma tag publicada (o default é `latest`):
+# O `up` sem `--build` usa as imagens baixadas e constrói localmente apenas as
+# imagens de apoio que ainda não existirem (borda, bancos, migrações e
+# verificadores). Use DIO_IMAGE_TAG para escolher uma tag publicada:
 #
 #   DIO_IMAGE_TAG=v0.4.0-live03.observability \
-#     docker compose -f compose.yaml -f compose.publicado.yaml pull
-#
-# Cobre o caminho principal e os profiles `mensageria`, `simulacao` e
-# `verificacao`. O profile `core` de analytics continua construindo localmente.
+#     docker compose -f compose.yaml -f compose.publicado.yaml pull catalogo pedidos pagamentos
 
 x-imagens:
   catalogo: &catalogo ghcr.io/thpoiani/dio-reference-architecture/catalogo:${DIO_IMAGE_TAG:-latest}
-  caddy: &caddy ghcr.io/thpoiani/dio-reference-architecture/caddy:${DIO_IMAGE_TAG:-latest}
-  neo4j: &neo4j ghcr.io/thpoiani/dio-reference-architecture/neo4j:${DIO_IMAGE_TAG:-latest}
-  liquibase: &liquibase ghcr.io/thpoiani/dio-reference-architecture/liquibase:${DIO_IMAGE_TAG:-latest}
-  liquibase-pedidos: &liquibase-pedidos ghcr.io/thpoiani/dio-reference-architecture/liquibase-pedidos:${DIO_IMAGE_TAG:-latest}
-  liquibase-pagamentos: &liquibase-pagamentos ghcr.io/thpoiani/dio-reference-architecture/liquibase-pagamentos:${DIO_IMAGE_TAG:-latest}
-  verificacao: &verificacao ghcr.io/thpoiani/dio-reference-architecture/verificacao:${DIO_IMAGE_TAG:-latest}
-  verificacao-eventos: &verificacao-eventos ghcr.io/thpoiani/dio-reference-architecture/verificacao-eventos:${DIO_IMAGE_TAG:-latest}
-  backfill-produtos: &backfill-produtos ghcr.io/thpoiani/dio-reference-architecture/backfill-produtos:${DIO_IMAGE_TAG:-latest}
-  simulador: &simulador ghcr.io/thpoiani/dio-reference-architecture/simulador:${DIO_IMAGE_TAG:-latest}
   pedidos: &pedidos ghcr.io/thpoiani/dio-reference-architecture/pedidos:${DIO_IMAGE_TAG:-latest}
-  verificacao-pedidos: &verificacao-pedidos ghcr.io/thpoiani/dio-reference-architecture/verificacao-pedidos:${DIO_IMAGE_TAG:-latest}
-  verificacao-projecao-pedidos: &verificacao-projecao-pedidos ghcr.io/thpoiani/dio-reference-architecture/verificacao-projecao-pedidos:${DIO_IMAGE_TAG:-latest}
-  verificacao-eventos-pedidos: &verificacao-eventos-pedidos ghcr.io/thpoiani/dio-reference-architecture/verificacao-eventos-pedidos:${DIO_IMAGE_TAG:-latest}
   pagamentos: &pagamentos ghcr.io/thpoiani/dio-reference-architecture/pagamentos:${DIO_IMAGE_TAG:-latest}
-  provedor-stub: &provedor-stub ghcr.io/thpoiani/dio-reference-architecture/provedor-stub:${DIO_IMAGE_TAG:-latest}
-  verificacao-pagamentos: &verificacao-pagamentos ghcr.io/thpoiani/dio-reference-architecture/verificacao-pagamentos:${DIO_IMAGE_TAG:-latest}
-  verificacao-cdc-pagamentos: &verificacao-cdc-pagamentos ghcr.io/thpoiani/dio-reference-architecture/verificacao-cdc-pagamentos:${DIO_IMAGE_TAG:-latest}
-  verificacao-eventos-pagamentos: &verificacao-eventos-pagamentos ghcr.io/thpoiani/dio-reference-architecture/verificacao-eventos-pagamentos:${DIO_IMAGE_TAG:-latest}
 
 services:
   catalogo:
     image: *catalogo
   catalogo-indisponivel:
     image: *catalogo
-
-  caddy:
-    image: *caddy
-
-  neo4j:
-    image: *neo4j
-
-  migracao:
-    image: *liquibase
-  migracao-repeticao:
-    image: *liquibase
-  seed:
-    image: *liquibase
-  seed-repeticao:
-    image: *liquibase
-
-  migracao-pedidos:
-    image: *liquibase-pedidos
-  migracao-pedidos-repeticao:
-    image: *liquibase-pedidos
-  migracao-pedidos-sem-projecao:
-    image: *liquibase-pedidos
-
-  migracao-pagamentos:
-    image: *liquibase-pagamentos
-  migracao-pagamentos-repeticao:
-    image: *liquibase-pagamentos
-
-  verificacao:
-    image: *verificacao
-  verificacao-eventos:
-    image: *verificacao-eventos
-  backfill-produtos:
-    image: *backfill-produtos
-  simulador:
-    image: *simulador
 
   pedidos:
     image: *pedidos
@@ -95,20 +42,3 @@ services:
     image: *pagamentos
   pagamentos-kafka-indisponivel:
     image: *pagamentos
-
-  provedor-stub:
-    image: *provedor-stub
-
-  verificacao-pedidos:
-    image: *verificacao-pedidos
-  verificacao-projecao-pedidos:
-    image: *verificacao-projecao-pedidos
-  verificacao-eventos-pedidos:
-    image: *verificacao-eventos-pedidos
-
-  verificacao-pagamentos:
-    image: *verificacao-pagamentos
-  verificacao-cdc-pagamentos:
-    image: *verificacao-cdc-pagamentos
-  verificacao-eventos-pagamentos:
-    image: *verificacao-eventos-pagamentos

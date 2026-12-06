@@ -68,23 +68,23 @@ docker compose ps
 
 ### Rodando sem buildar
 
-As imagens do caminho principal e dos profiles `mensageria`, `simulacao` e `verificacao` são publicadas no GitHub Container Registry a cada push na `main`:
+As imagens de **catálogo, pedidos e pagamentos** são publicadas no GitHub Container Registry a cada push na `main`:
 
 ```bash
-docker compose -f compose.yaml -f compose.publicado.yaml pull
-docker compose -f compose.yaml -f compose.publicado.yaml up -d --no-build
+docker compose -f compose.yaml -f compose.publicado.yaml pull catalogo pedidos pagamentos
+docker compose -f compose.yaml -f compose.publicado.yaml up -d
 ```
 
-Para usar as imagens de uma tag específica:
+O `up` usa as três imagens baixadas e constrói localmente apenas as imagens de apoio que ainda não existirem (borda, bancos, migrações e verificadores). Para usar as imagens de uma tag específica:
 
 ```bash
 DIO_IMAGE_TAG=v0.4.0-live03.observability \
-  docker compose -f compose.yaml -f compose.publicado.yaml pull
+  docker compose -f compose.yaml -f compose.publicado.yaml pull catalogo pedidos pagamentos
 DIO_IMAGE_TAG=v0.4.0-live03.observability \
-  docker compose -f compose.yaml -f compose.publicado.yaml up -d --no-build
+  docker compose -f compose.yaml -f compose.publicado.yaml up -d
 ```
 
-Acrescente `--profile` do mesmo jeito que no caminho local, por exemplo `--profile simulacao`. Os profiles de analytics (`core`, `orchestration`, `quality` e `bi`) continuam construindo localmente, porque o Kafka Connect depende do runtime do Iceberg gerado no host. As imagens ficam em `ghcr.io/thpoiani/dio-reference-architecture/<serviço>`.
+As imagens ficam em `ghcr.io/thpoiani/dio-reference-architecture/<serviço>`.
 
 Com ADR-0021/0022, **apenas a borda Caddy publica portas** (`8080`, `127.0.0.1:8081`). Kong fica interno; workloads, bancos, broker e provedor não publicam portas no host.
 

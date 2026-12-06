@@ -1,16 +1,17 @@
 name: Imagens
 
-# Publica no GitHub Container Registry as imagens do caminho principal e dos
-# profiles de mensageria, simulação e verificação. Analytics continua sendo
-# construído localmente: o Connect depende do runtime do Iceberg gerado no host.
+# Publica no GitHub Container Registry as imagens dos três componentes de
+# domínio. As imagens de apoio (borda, bancos, migrações e verificadores)
+# continuam sendo construídas localmente pelo Compose.
 on:
   push:
     branches: [main]
     tags: ['v*']
     paths:
-      - 'services/**'
-      - 'platform/**'
-      - 'compose*.yaml'
+      - 'services/catalogo/**'
+      - 'services/pedidos/**'
+      - 'services/pagamentos/**'
+      - 'compose.publicado.yaml'
       - '.github/workflows/publicar-imagens.yml'
   workflow_dispatch:
 
@@ -33,62 +34,12 @@ jobs:
           - name: catalogo
             context: services/catalogo
             dockerfile: services/catalogo/Dockerfile
-          - name: caddy
-            context: platform/borda
-            dockerfile: platform/borda/Dockerfile
-          - name: neo4j
-            context: platform/liquibase
-            dockerfile: platform/liquibase/Dockerfile
-            target: neo4j
-          - name: liquibase
-            context: platform/liquibase
-            dockerfile: platform/liquibase/Dockerfile
-            target: liquibase
-          - name: liquibase-pedidos
-            context: services/pedidos/liquibase
-            dockerfile: services/pedidos/liquibase/Dockerfile
-          - name: liquibase-pagamentos
-            context: services/pagamentos/liquibase
-            dockerfile: services/pagamentos/liquibase/Dockerfile
-          - name: verificacao
-            context: .
-            dockerfile: platform/verify/Dockerfile
-          - name: verificacao-eventos
-            context: platform/mensageria/verificar
-            dockerfile: platform/mensageria/verificar/Dockerfile
-          - name: backfill-produtos
-            context: platform/mensageria/backfill
-            dockerfile: platform/mensageria/backfill/Dockerfile
-          - name: simulador
-            context: platform/simulador
-            dockerfile: platform/simulador/Dockerfile
           - name: pedidos
             context: services/pedidos
             dockerfile: services/pedidos/Dockerfile
-          - name: verificacao-pedidos
-            context: services/pedidos/verify
-            dockerfile: services/pedidos/verify/Dockerfile
-          - name: verificacao-projecao-pedidos
-            context: services/pedidos/verify-projecao
-            dockerfile: services/pedidos/verify-projecao/Dockerfile
-          - name: verificacao-eventos-pedidos
-            context: services/pedidos/verify-eventos
-            dockerfile: services/pedidos/verify-eventos/Dockerfile
           - name: pagamentos
             context: services/pagamentos
             dockerfile: services/pagamentos/Dockerfile
-          - name: provedor-stub
-            context: platform/provedor-stub
-            dockerfile: platform/provedor-stub/Dockerfile
-          - name: verificacao-pagamentos
-            context: services/pagamentos
-            dockerfile: services/pagamentos/verify/Dockerfile
-          - name: verificacao-cdc-pagamentos
-            context: services/pagamentos/verify-cdc
-            dockerfile: services/pagamentos/verify-cdc/Dockerfile
-          - name: verificacao-eventos-pagamentos
-            context: services/pagamentos
-            dockerfile: services/pagamentos/verify-eventos/Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,7 +62,6 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          target: ${{ matrix.target }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
