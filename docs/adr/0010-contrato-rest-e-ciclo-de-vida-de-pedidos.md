@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0003](/adr/0003) exigiu criação e consulta de pedido por REST e registrou os estados Criado, Validado, Concluído e Cancelado. Decidimos as rotas, a representação JSON e as transições que o laboratório exercita, mantendo nomes de código em inglês e os estados do glossário na borda.
+O [ADR-0003](./0003-decisoes-tecnicas-de-pedidos.md) exigiu criação e consulta de pedido por REST e registrou os estados Criado, Validado, Concluído e Cancelado. Decidimos as rotas, a representação JSON e as transições que o laboratório exercita, mantendo nomes de código em inglês e os estados do glossário na borda.
 
 ## Decisões
 

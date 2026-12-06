@@ -1,28 +1,26 @@
 ---
-title: Pagamentos — arquitetura inicial
+title: Pagamentos
 description: O que passou a existir em pagamentos depois do comando de autorização, do provedor simulado, dos eventos e da fronteira PCI, ligado ao ADR-0019.
 slug: /arquitetura-inicial/pagamentos
 sidebar_position: 4
 hide_table_of_contents: true
 ---
 
-# C4 Container — pagamentos implementado
+# Pagamentos
 
 <p className="dio-kicker">Estado implementado · ADR-0019 executado</p>
 
-## Em 30 segundos
-
-Pagamentos saiu do papel. Há um serviço Python com FastAPI que recebe um Comando de autorização por gRPC de pedidos, chama o `provedor-stub` por requisição direta, registra o Pagamento em Postgres com `pedidoId` como chave de idempotência e publica `pagamento-aprovado` ou `pagamento-falhado` no tópico `dio.pagamentos.v1` como CloudEvents 1.0 em JSON. O `token` trafega no comando, mas nenhum dado de cartão entra em proto, evento, log ou consulta. O banco está preparado para replicação lógica, mas nenhum CDC foi executado. A publicação acontece no profile `mensageria`; o caminho básico usa publicador no-op. O webhook do [ADR-0016](/adr/0016) foi removido porque não há mais chamada de provedor entrando no serviço: o [ADR-0019](/adr/0019) contradiz essa parte do desenho anterior. Compare com [Catálogo](/arquitetura-inicial/catalogo) e [Pedidos](/arquitetura-inicial/pedidos); a [Jornada simulada](/arquitetura-inicial/jornada-simulada) mostra os três em sequência.
+Pagamentos saiu do papel. Há um serviço Python com FastAPI que recebe um Comando de autorização por gRPC de pedidos, chama o `provedor-stub` por requisição direta, registra o Pagamento em Postgres com `pedidoId` como chave de idempotência e publica `pagamento-aprovado` ou `pagamento-falhado` no tópico `dio.pagamentos.v1` como CloudEvents 1.0 em JSON. O `token` trafega no comando, mas nenhum dado de cartão entra em proto, evento, log ou consulta. O banco está preparado para replicação lógica, mas nenhum CDC foi executado. A publicação acontece no profile `mensageria`; o caminho básico usa publicador no-op. O webhook do [ADR-0016](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0016-contrato-do-webhook-e-resultado-de-pagamentos.md) foi removido porque não há mais chamada de provedor entrando no serviço: o [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) contradiz essa parte do desenho anterior. Compare com [Catálogo](/arquitetura-inicial/catalogo) e [Pedidos](/arquitetura-inicial/pedidos); a [Jornada simulada](/arquitetura-inicial/jornada-simulada) mostra os três em sequência.
 
 [Voltar à abertura](/)
 
 ## O que está em execução
 
-### C4 Container — pagamentos implementado
+### Diagrama de containers
 
 ```mermaid
 ---
-title: C4 Container — pagamentos implementado
+title: Pagamentos
 ---
 flowchart LR
   pedidos["pedidos · Java · cliente gRPC"]
@@ -50,7 +48,7 @@ Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada ind
 <details className="fundamento">
 <summary>O que mudou entre a decisão anterior e a execução?</summary>
 
-O ADR-0004 escolheu Python com FastAPI, um ponto de entrada simulado, eventos de pagamento no Kafka em JSON, DDD tático e regras financeiras complexas fora de escopo. O [ADR-0019](/adr/0019) manteve o runtime e os eventos, mas trocou o webhook por um comando gRPC e passou a chamar o provedor. A execução transformou isso em bordas observáveis: o comando devolve `pagamentoId`, `resultado` e `motivo`; `GET /pagamentos/{id}` devolve o registro reconhecido ou `404`; o provedor com prefixo `recusar-` no token produz `pagamento-falhado`.
+O ADR-0004 escolheu Python com FastAPI, um ponto de entrada simulado, eventos de pagamento no Kafka em JSON, DDD tático e regras financeiras complexas fora de escopo. O [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) manteve o runtime e os eventos, mas trocou o webhook por um comando gRPC e passou a chamar o provedor. A execução transformou isso em bordas observáveis: o comando devolve `pagamentoId`, `resultado` e `motivo`; `GET /pagamentos/{id}` devolve o registro reconhecido ou `404`; o provedor com prefixo `recusar-` no token produz `pagamento-falhado`.
 
 </details>
 
@@ -64,7 +62,7 @@ O `pedidoId` é a chave de idempotência. A primeira chamada persiste e publica;
 <details className="fundamento">
 <summary>Por que existe uma consulta se o produto não a exige?</summary>
 
-`GET /pagamentos/{id}` serve ao laboratório: permite observar a fatia sem inspecionar o banco. Não é contrato oferecido a pedidos nem a qualquer outro contexto — a decisão do Pedido vem da resposta do comando, não desta consulta. A integração entre contextos é o comando de autorização; os eventos publicados continuam sem consumidor interno.
+`GET /pagamentos/{id}` serve ao laboratório: permite observar a fatia sem inspecionar o banco. A consulta é interna; a borda não publica a rota `/pagamentos`. Não é contrato oferecido a pedidos nem a qualquer outro contexto — a decisão do Pedido vem da resposta do comando, não desta consulta. A integração entre contextos é o comando de autorização; os eventos publicados continuam sem consumidor interno.
 
 </details>
 
@@ -78,7 +76,7 @@ O ADR-0018 fixou CloudEvents 1.0 structured em JSON, com `specversion`, `type`, 
 <details className="fundamento">
 <summary>O que acontece quando o provedor ou o Kafka falha?</summary>
 
-Se o provedor está inalcançável, o comando termina em `UNAVAILABLE`, nenhum Pagamento é persistido e pedidos responde `503 pagamento-indisponivel` sem mudar o estado do Pedido. Se o broker está inalcançável, a borda devolve `503` com `resultado` explícito: a compensação do [ADR-0016](/adr/0016) remove o registro antes da resposta, e o produtor é purgado para que uma mensagem antiga não seja entregue depois dessa remoção. A repetição tenta publicar de novo. Isso é uma simplificação didática: não há promessa de entrega exatamente uma vez, nem outbox, nesta etapa.
+Se o provedor está inalcançável, o comando termina em `UNAVAILABLE`, nenhum Pagamento é persistido e pedidos responde `503 pagamento-indisponivel` sem mudar o estado do Pedido. Se o broker está inalcançável, a borda devolve `503` com `resultado` explícito: a compensação do [ADR-0016](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0016-contrato-do-webhook-e-resultado-de-pagamentos.md) remove o registro antes da resposta, e o produtor é purgado para que uma mensagem antiga não seja entregue depois dessa remoção. A repetição tenta publicar de novo. Isso é uma simplificação didática: não há promessa de entrega exatamente uma vez, nem outbox, nesta etapa.
 
 </details>
 
@@ -98,15 +96,16 @@ docker compose --profile mensageria wait verificacao-eventos-pagamentos
 
 O caminho básico, sem profile, usa publicador no-op e não depende do Kafka. O profile `mensageria` adiciona broker, a instância que publica, a instância com broker inalcançável e os verificadores one-shot. No profile `verificacao`, os clientes one-shot exercitam o comando, a idempotência, a falha de provedor, a preparação de CDC e os envelopes CloudEvents.
 
-## O que ainda não existe
+## Limites desta página
 
 - **Não há CDC executado, Debezium, conector ou consumidor de mudanças.** O Postgres está preparado, mas nenhum dado de pagamento sai por captura de mudanças.
 - **Não há integração com provedor real, certificado, mTLS ou conformidade PCI.** O `provedor-stub` devolve um resultado determinístico pelo prefixo do token e o laboratório usa dados fictícios; a topologia alvo descreve mTLS e rede segmentada, mas isso não está implementado aqui.
-- **Não há consumo de `pedido-criado`, borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry, agente de IA ou regras financeiras complexas.** Esses temas aparecem na topologia alvo e nas discussões da série, mas nenhum deles está pronto nesta etapa.
+- **Não há consumo de `pedido-criado` nem regras financeiras complexas.** Esses temas aparecem na topologia alvo e nas discussões da série, mas não fazem parte desta etapa.
+- **Fora do escopo desta página:** borda, autenticação, Kubernetes, observabilidade e agente de IA. A borda e a observabilidade existem na plataforma; os detalhes estão em [Edge](/edge/visao-geral) e [Observabilidade](/observabilidade/visao-geral).
 
 ## Origem das decisões
 
-A escolha técnica está no [ADR-0004](/adr/0004), nascido da [especificação de produto de pagamentos](/fundamentos/especificacoes/pagamentos). O comando de autorização e a fronteira PCI estão no [ADR-0019](/adr/0019), que contradiz o webhook do [ADR-0016](/adr/0016). Os detalhes executados estão nos [ADRs 0015](/adr/0015), [0016](/adr/0016), [0017](/adr/0017), [0018](/adr/0018) e [0019](/adr/0019). Os significados de Pagamento, Resultado do provedor e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com catálogo e pedidos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/06-implementacao-pagamentos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
+A escolha técnica está no [ADR-0004](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md), nascido da [especificação de produto de pagamentos](/fundamentos/especificacoes/pagamentos). O comando de autorização e a fronteira PCI estão no [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md), que contradiz o webhook do [ADR-0016](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0016-contrato-do-webhook-e-resultado-de-pagamentos.md). Os detalhes executados estão nos [ADRs 0015](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0015-camadas-casos-de-uso-e-ddd-em-pagamentos.md), [0016](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0016-contrato-do-webhook-e-resultado-de-pagamentos.md), [0017](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0017-postgres-migracao-e-preparacao-para-cdc.md), [0018](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0018-cloudevents-runtime-e-testes-de-pagamentos.md) e [0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md). Os significados de Pagamento, Resultado do provedor e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com catálogo e pedidos vem do [ADR-0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md). A ordem das fatias está registrada em `.scratch/plataforma/06-implementacao-pagamentos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
 
 ## Aprofundamento
 

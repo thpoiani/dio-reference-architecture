@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0003](/adr/0003) escolheu MySQL para pedidos porque o ciclo de vida pede consultas confiáveis sobre o próprio estado. Decidimos como o esquema chega ao laboratório e como o domínio acessa o banco, sem criar seed de dados iniciais.
+O [ADR-0003](./0003-decisoes-tecnicas-de-pedidos.md) escolheu MySQL para pedidos porque o ciclo de vida pede consultas confiáveis sobre o próprio estado. Decidimos como o esquema chega ao laboratório e como o domínio acessa o banco, sem criar seed de dados iniciais.
 
 ## Decisões
 

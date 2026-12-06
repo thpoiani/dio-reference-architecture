@@ -10,8 +10,6 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Rede plana · portas publicadas · fronteira ainda implícita</p>
 
-## Em 30 segundos
-
 Antes desta etapa, o Compose subia os serviços para o laboratório funcionar, não para modelar zonas de confiança. A segmentação isolou redes e removeu publicação de portas de workloads/bancos; o ADR-0022 adiciona a borda de entrada como único ponto com portas publicadas.
 
 ## O que existe hoje
@@ -26,4 +24,4 @@ Antes desta etapa, o Compose subia os serviços para o laboratório funcionar, n
 
 ## O que muda com o ADR-0021
 
-O [ADR-0021](/adr/0021) aceita 3 zonas e 6 redes (5 internas + pública de borda), remove portas publicadas de workloads/bancos e trata egress por princípio. A entrada externa/borda é definida pelo [ADR-0022](/adr/0022). A Live 2 estende o desenho com a rede `dados-analytics` e a rede `admin` para UIs em loopback, registradas no [ADR-0025](/adr/0025).
+O [ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) aceita 3 zonas e 6 redes (5 internas + pública de borda), remove portas publicadas de workloads/bancos e trata egress por princípio. A entrada externa/borda é definida pelo [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md). A Live 2 estende o desenho com a rede `dados-analytics` e a rede `admin` para UIs em loopback, registradas no [ADR-0025](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0025-rede-governanca-e-seguranca-do-analytics.md).

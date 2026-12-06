@@ -2,7 +2,7 @@
 title: Padrões de arquitetura
 description: Padrões e vocabulário usados na arquitetura inicial do laboratório.
 slug: /fundamentos/padroes-de-arquitetura
-sidebar_position: 2
+sidebar_position: 3
 hide_table_of_contents: true
 ---
 
@@ -10,20 +10,24 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Fundamento · fronteiras · tradeoffs</p>
 
-## Em 30 segundos
+A arquitetura inicial não nasce de um padrão único. Ela combina **contextos
+delimitados**, **camadas por responsabilidade**, **contratos explícitos** e
+**decisões registradas**. O padrão escolhido só faz sentido quando responde a
+uma tensão concreta do produto.
 
-A arquitetura inicial não nasce de um padrão único. Ela combina **contextos delimitados**, **camadas por responsabilidade**, **contratos explícitos** e **decisões registradas**. O padrão escolhido só faz sentido quando responde a uma tensão concreta do produto.
-
-## Padrões que aparecem aqui
+## Padrões discutidos nesse workshop
 
 | Padrão | Onde aparece | Tensão que resolve | Custo |
 | --- | --- | --- | --- |
-| Contexto delimitado / DDD tático | Catálogo, pedidos, pagamentos | Evita um modelo único para problemas diferentes. | Mais fronteiras, mais integração. |
-| C4 Model | Páginas de arquitetura | Dá zoom consistente: contexto, container, componente. | Exige disciplina de notação. |
-| Arquitetura em camadas | Serviços implementados | Separa domínio, caso de uso e infraestrutura. | Mais código de adaptação. |
-| Anti-Corruption Layer / porta | Pedidos consumindo catálogo/pagamentos | Protege o domínio de tipos e falhas externas. | Mapeamento explícito. |
-| Event-driven | Fatos no Kafka | Comunica mudanças sem acoplamento direto. | Consistência eventual, observabilidade mais difícil. |
-| CQRS leve / projeção | Projeção de produto em pedidos | Decide localmente sem chamar o dono. | Dado pode ficar defasado. |
+| [Bounded Context](https://developertoarchitect.com/lessons/lesson125.html) | Catálogo, pedidos, pagamentos | Evita um modelo único para problemas diferentes. | Mais fronteiras, mais integração. |
+| [Layered Architecture](https://developertoarchitect.com/lessons/lesson158.html) | Serviços implementados | Separa domínio, caso de uso e infraestrutura. | Mais código de adaptação. |
+| [Architecture Characteristics](https://developertoarchitect.com/lessons/lesson102.html) | Todo o sistema | Torna explícito o que é “bom”: latência, disponibilidade, segurança e custo. | Exige medição e trade-offs. |
+| [Trade-offs](https://developertoarchitect.com/lessons/lesson145.html) | ADRs e decisões | Impede que uma escolha seja tratada como gratuita. | Nenhuma decisão é ótima em tudo. |
+| [Anti-Corruption Layer](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/acl.html) | Pedidos consumindo pagamentos | Protege o domínio de tipos e falhas externas. | Mapeamento explícito. |
+| [Event-Driven Architecture](https://developertoarchitect.com/lessons/lesson165.html) | Fatos no Kafka | Comunica mudanças sem acoplamento direto. | Consistência eventual e observabilidade mais difícil. |
+| [Architecture Fitness Functions](https://developertoarchitect.com/lessons/lesson73.html) | Verificações e governança | Impede que a arquitetura se degrade sem sinal. | Exige automação e manutenção. |
+| [Orchestration vs. Choreography](https://developertoarchitect.com/lessons/lesson23.html) | Fluxo de pedido, pagamento e eventos | Escolhe quem coordena o fluxo e quem reage a fatos. | Acoplamento e visibilidade diferentes. |
+| [Fallacies of Distributed Computing](https://developertoarchitect.com/lessons/lesson18.html) | Chamadas gRPC, Kafka e rede | Lembra que latência, falha e topologia não são gratuitas. | Exige timeout, retry, idempotência e observabilidade. |
 
 ## Como ler um padrão
 
@@ -32,9 +36,13 @@ A arquitetura inicial não nasce de um padrão único. Ela combina **contextos d
 3. O que fica mais fácil de mudar?
 4. O que fica mais difícil de operar?
 
-## Referências
+## Aprofundamento
 
-- [C4 Model](https://c4model.com/)
-- [Martin Fowler — Bounded Context](https://martinfowler.com/bliki/BoundedContext.html)
-- [Martin Fowler — Event-Driven Architecture](https://martinfowler.com/articles/201701-event-driven.html)
-- [Microsoft Azure Architecture Center — Design patterns](https://learn.microsoft.com/en-us/azure/architecture/patterns/)
+Séries de lessons do Mark Richards para continuar o estudo por tema:
+
+- [General Architecture Lessons](https://developertoarchitect.com/lessons-general.html)
+- [Microservices Lessons](https://developertoarchitect.com/lessons-microservices.html)
+- [Event-Driven Architecture Lessons](https://developertoarchitect.com/lessons-eda.html)
+- [Soft Skills Lessons](https://developertoarchitect.com/lessons-softskills.html)
+- [Integration Architecture Lessons](https://developertoarchitect.com/lessons-integration.html)
+- [Enterprise Architecture Lessons](https://developertoarchitect.com/lessons-enterprise.html)

@@ -1,5 +1,5 @@
 ---
-title: Especificação de produto — pagamentos
+title: Pagamentos
 description: "Especificação de produto de pagamentos: comando de autorização, provedor externo, eventos de aprovação e falha e fronteira PCI."
 keywords:
   - pagamentos
@@ -12,11 +12,9 @@ domain: Pagamentos
 hide_table_of_contents: true
 ---
 
-## Em 30 segundos
-
 Pagamentos é um contexto delimitado, com linguagem própria para o resultado da cobrança. Pagamentos reconcilia o resultado do provedor para que a confirmação do que foi pedido tenha uma origem confiável. Fora da responsabilidade ficam a decisão sobre a validade do pedido e o conhecimento do que a empresa oferece. O domínio recebe um Comando de autorização, chama o provedor externo por requisição direta e publica os eventos de aprovação e falha da cobrança como forma de tornar o resultado visível à plataforma. Regras financeiras complexas ficam fora de escopo por decisão didática. Nenhuma linguagem, banco ou framework é decidido aqui.
 
-[Ver ADR-0001](/adr/0001) · [Ver ADR-0019](/adr/0019)
+[Ver ADR-0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md) · [Ver ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md)
 
 ## Informação recebida
 
@@ -28,7 +26,7 @@ Pagamentos é um contexto delimitado, com linguagem própria para o resultado da
 <details className="fundamento">
 <summary>Como o resultado chega?</summary>
 
-O resultado vem da resposta da chamada que pagamentos faz ao provedor externo, não de um webhook recebido. Assim a plataforma mantém a decisão em uma fronteira estreita: o provedor não precisa conhecer a estrutura interna da plataforma e o domínio não depende de um evento externo para saber o que aconteceu. A forma de autorizar e publicar fica para o [ADR-0019](/adr/0019).
+O resultado vem da resposta da chamada que pagamentos faz ao provedor externo, não de um webhook recebido. Assim a plataforma mantém a decisão em uma fronteira estreita: o provedor não precisa conhecer a estrutura interna da plataforma e o domínio não depende de um evento externo para saber o que aconteceu. A forma de autorizar e publicar fica para o [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md).
 
 </details>
 
@@ -56,7 +54,7 @@ O resultado do provedor é simulado. Isso mantém o estudo concentrado na fronte
 
 ## O que não é decidido aqui
 
-Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0004](/adr/0004) e, para a autorização por Comando, no [ADR-0019](/adr/0019).
+Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0004](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md) e, para a autorização por Comando, no [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md).
 
 <details className="fundamento">
 <summary>A autorização é uma decisão técnica?</summary>
@@ -67,8 +65,8 @@ Não neste documento: a plataforma precisa pedir a cobrança e receber o resulta
 
 ## Aprofundamento
 
-- [ADR-0001 — Papel dos componentes no SaaS](/adr/0001)
-- [ADR-0019 — Autorização de pagamento por comando e fronteira PCI](/adr/0019)
+- [ADR-0001 — Papel dos componentes no SaaS](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md)
+- [ADR-0019 — Autorização de pagamento por comando e fronteira PCI](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md)
 - [Especificação de produto — pedidos](/fundamentos/especificacoes/pedidos)
 - [DIO](https://www.dio.me/) — onde a série acontece.
 - [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para os pilares discutidos ao longo da série.

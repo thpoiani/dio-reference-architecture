@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-A [especificação de produto de pagamentos](/fundamentos/especificacoes/pagamentos) exige receber o resultado do provedor por webhook e publicar aprovação ou falha, sem consulta síncrona obrigatória. O [ADR-0004](/adr/0004) fixou Python com FastAPI e webhook simulado. Decidimos o formato do webhook, a resposta da borda, a regra de repetição e os fatos publicados.
+A [especificação de produto de pagamentos](/fundamentos/especificacoes/pagamentos) exige receber o resultado do provedor por webhook e publicar aprovação ou falha, sem consulta síncrona obrigatória. O [ADR-0004](./0004-decisoes-tecnicas-de-pagamentos.md) fixou Python com FastAPI e webhook simulado. Decidimos o formato do webhook, a resposta da borda, a regra de repetição e os fatos publicados.
 
 ## Decisões
 
@@ -24,4 +24,4 @@ A [especificação de produto de pagamentos](/fundamentos/especificacoes/pagamen
 
 ## Consequências
 
-A remoção compensatória é uma simplificação didática: ela preserva a repetibilidade da verificação sem introduzir outbox ou transação distribuída. O [ADR-0017](/adr/0017) prepara o terreno para o CDC que poderá substituir essa compensação no próximo degrau.
+A remoção compensatória é uma simplificação didática: ela preserva a repetibilidade da verificação sem introduzir outbox ou transação distribuída. O [ADR-0017](./0017-postgres-migracao-e-preparacao-para-cdc.md) prepara o terreno para o CDC que poderá substituir essa compensação no próximo degrau.

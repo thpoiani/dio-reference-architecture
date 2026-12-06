@@ -10,27 +10,26 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Fundamento · contrato · tempo · falha</p>
 
-## Em 30 segundos
-
-Serviços se comunicam de formas diferentes porque têm perguntas diferentes. **Síncrono** é bom quando o chamador precisa de resposta agora. **Assíncrono** é bom quando o fato pode ser propagado depois. O erro comum é usar um só estilo para tudo.
+Serviços se comunicam de formas diferentes porque têm perguntas diferentes. **Síncrono** é bom quando o chamador precisa de resposta agora. **Assíncrono** é bom quando o fato pode ser propagado depois. A escolha depende da pergunta: resposta imediata, propagação de um fato, acompanhamento de estado ou coordenação de uma cobrança. Cada estilo tem um custo diferente.
 
 ## Mapa usado no laboratório
 
 | Necessidade | Forma | Exemplo | Por quê |
 | --- | --- | --- | --- |
-| Consultar oferta | REST síncrono | Cliente → Catálogo | Leitura simples, resposta imediata. |
+| Consultar oferta | REST síncrono | Cliente → Caddy → Kong → Catálogo | Leitura simples, resposta imediata. |
 | Autorizar cobrança | gRPC unário síncrono | Pedidos → Pagamentos | Comando dirigido com prazo e resposta clara. |
-| Propagar fato | Evento Kafka | Catálogo/Pedidos/Pagamentos → Kafka | Outros interessados podem reagir sem acoplamento. |
+| Propagar fato | Evento Kafka | Catálogo/Pedidos/Pagamentos → Kafka | Outros interessados podem reagir sem acoplamento; no laboratório, com o profile `mensageria`. |
 | Acompanhar desfecho | SSE | Cliente ← Pedidos | Estado muda ao longo do tempo; polling seria pior. |
 
-## Comando x evento
+## Onde isso está no código
 
-| | Comando | Evento |
-| --- | --- | --- |
-| Intenção | “faça isso” | “isso aconteceu” |
-| Destinatário | conhecido | pode ter vários ou nenhum |
-| Resposta | esperada | não esperada diretamente |
-| Exemplo | `AutorizarPagamento` | `pedido-criado` |
+| Contrato | Arquivo |
+| --- | --- |
+| REST do catálogo | [`catalogo.controller.ts`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/catalogo/src/catalogo/infra/http/catalogo.controller.ts) |
+| REST e SSE de pedidos | [`PedidosController.java`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pedidos/src/main/java/io/dio/pedidos/infra/http/PedidosController.java) · [`RegistroStreamsPedido.java`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pedidos/src/main/java/io/dio/pedidos/infra/http/RegistroStreamsPedido.java) |
+| gRPC de autorização | [`autorizacao.proto`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pedidos/proto/autorizacao.proto) · [`servidor_autorizacao.py`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pagamentos/src/pagamentos/infra/grpc/servidor_autorizacao.py) |
+| gRPC de validação do catálogo | [`validacao.proto`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/catalogo/proto/validacao.proto) |
+| Eventos CloudEvents | [`kafka-publicador-eventos.ts`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/catalogo/src/catalogo/infra/events/kafka/kafka-publicador-eventos.ts) · [`EventoPedidoCloudEventsMapper.java`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pedidos/src/main/java/io/dio/pedidos/infra/mensageria/EventoPedidoCloudEventsMapper.java) · [`cloud_events.py`](https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pagamentos/src/pagamentos/infra/mensageria/cloud_events.py) |
 
 ## Expectativas reais
 

@@ -55,4 +55,4 @@ A topologia alvo da [abertura](/) já apontava para um lakehouse com “Iceberg 
 
 ## Consequências
 
-O laboratório ganha um Compose de analytics separado, a rede `dados-analytics`, catálogo Polaris, RustFS (S3), Trino, dbt, Airflow, Great Expectations e Superset. O custo operacional sobe: mais serviços, mais memória e mais superfície de configuração. Em troca, as consultas analíticas deixam de competir com o OLTP e o curso ganha um caminho reproduzível de engenharia de dados. A rede e os controles são detalhados no [ADR-0025](/adr/0025); a ingestão e o CDC no [ADR-0024](/adr/0024).
+O laboratório ganha um Compose de analytics separado, a rede `dados-analytics`, catálogo Polaris, RustFS (S3), Trino, dbt, Airflow, Great Expectations e Superset. O custo operacional sobe: mais serviços, mais memória e mais superfície de configuração. Em troca, as consultas analíticas deixam de competir com o OLTP e o curso ganha um caminho reproduzível de engenharia de dados. A rede e os controles são detalhados no [ADR-0025](./0025-rede-governanca-e-seguranca-do-analytics.md); a ingestão e o CDC no [ADR-0024](./0024-ingestao-cdc-e-eventos.md).

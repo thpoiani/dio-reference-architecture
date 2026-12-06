@@ -72,6 +72,26 @@ h3 {
   text-transform: uppercase;
 }
 
+.dio-author {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+}
+
+.dio-author img {
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.dio-author p {
+  margin: 0.15rem 0;
+}
+
 .fundamento {
   border: 1px solid var(--line);
   border-radius: var(--radius);

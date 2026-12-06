@@ -24,9 +24,9 @@ A Live 2 não cabe em um ADR único porque são três problemas distintos:
 
 | ADR | Pergunta | Decisão |
 | --- | --- | --- |
-| [0023](/adr/0023) | Como consultar dados sem competir com o OLTP? | Lakehouse com Iceberg, object storage, Polaris, Trino e dbt |
-| [0024](/adr/0024) | Como os dados chegam? | CDC do MySQL + eventos Kafka + snapshot opcional do Neo4j; sem CDC do PostgreSQL |
-| [0025](/adr/0025) | Como isolar, expor e governar? | Rede `dados-analytics`, rede `admin` para loopback, PII sintética e limites explícitos |
+| [0023](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0023-arquitetura-analitica-e-lakehouse.md) | Como consultar dados sem competir com o OLTP? | Lakehouse com Iceberg, object storage, Polaris, Trino e dbt |
+| [0024](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0024-ingestao-cdc-e-eventos.md) | Como os dados chegam? | CDC do MySQL + eventos Kafka + snapshot opcional do Neo4j; sem CDC do PostgreSQL |
+| [0025](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0025-rede-governanca-e-seguranca-do-analytics.md) | Como isolar, expor e governar? | Rede `dados-analytics`, rede `admin` para loopback, PII sintética e limites explícitos |
 
 ## ADR-0023 — arquitetura analítica
 

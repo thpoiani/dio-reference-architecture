@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0004](/adr/0004) fixou JSON como formato base dos eventos e o [ADR-0016](/adr/0016) nomeou os fatos publicados. Faltavam envelope, tópico, runtime e estratégia de testes. Decidimos usar CloudEvents 1.0 structured no tópico `dio.pagamentos.v1`, Python 3.14 em toda a cadeia e TDD com pytest nos casos de uso e traduções.
+O [ADR-0004](./0004-decisoes-tecnicas-de-pagamentos.md) fixou JSON como formato base dos eventos e o [ADR-0016](./0016-contrato-do-webhook-e-resultado-de-pagamentos.md) nomeou os fatos publicados. Faltavam envelope, tópico, runtime e estratégia de testes. Decidimos usar CloudEvents 1.0 structured no tópico `dio.pagamentos.v1`, Python 3.14 em toda a cadeia e TDD com pytest nos casos de uso e traduções.
 
 ## Decisões
 

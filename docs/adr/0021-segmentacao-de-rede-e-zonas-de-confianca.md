@@ -23,7 +23,7 @@ A OWASP também alerta que, quando muitas aplicações compartilham a mesma rede
 
 ## Decisões
 
-- **Zona não é segmento.** `PUBLIC`, `PRIVATE` e `ISOLATED` são zonas de confiança. Cada rede Docker Compose é um segmento dentro de uma zona. O laboratório implementa 5 segmentos internos (`interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`) e, com o [ADR-0022](/adr/0022), a rede `publica` para a borda. A apresentação usa 3 zonas para manter a leitura simples.
+- **Zona não é segmento.** `PUBLIC`, `PRIVATE` e `ISOLATED` são zonas de confiança. Cada rede Docker Compose é um segmento dentro de uma zona. O laboratório implementa 5 segmentos internos (`interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`) e, com o [ADR-0022](./0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md), a rede `publica` para a borda. A apresentação usa 3 zonas para manter a leitura simples.
 
   | Rede | Zona | `internal` | Participantes | Propósito |
   | --- | --- | --- | --- | --- |
@@ -33,9 +33,9 @@ A OWASP também alerta que, quando muitas aplicações compartilham a mesma rede
   | `ponte-pagamentos` | ISOLATED/ponte | sim | `pedidos`, `pagamentos`, `kafka` | Único caminho para comando de autorização e fatos de pagamento; não é rota pública nem rota de catálogo. |
   | `cde` | ISOLATED | sim | `pagamentos`, `postgres-pagamentos`, `provedor-stub`, `migracao-pagamentos` | Cardholder Data Environment didática: dados, segredos e provedor simulados do pagamento. |
 
-- **Entrypoint externo é definido pelo ADR-0022.** Nenhum serviço de domínio, banco, broker ou provedor publica porta no host. A rede `publica` é usada apenas pela borda/entrypoint, detalhada no [ADR-0022](/adr/0022) com TLS, WAF, autenticação, rate limiting e separação de listeners.
+- **Entrypoint externo é definido pelo ADR-0022.** Nenhum serviço de domínio, banco, broker ou provedor publica porta no host. A rede `publica` é usada apenas pela borda/entrypoint, detalhada no [ADR-0022](./0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) com TLS, WAF, autenticação, rate limiting e separação de listeners.
 
-- **Superfície exposta.** A borda expõe apenas fluxos necessários em listeners separados e não participa de `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos` nem `cde`. O mapeamento exato é decidido pelo [ADR-0022](/adr/0022).
+- **Superfície exposta.** A borda expõe apenas fluxos necessários em listeners separados e não participa de `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos` nem `cde`. O mapeamento exato é decidido pelo [ADR-0022](./0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md).
 
 - **Dados por dono.** Cada banco de dados fica em um segmento separado, acessível apenas pelo serviço dono e pela migração/rotina one-shot correspondente. Catálogo não alcança MySQL ou Postgres; pedidos não alcança Neo4j ou Postgres; pagamentos não alcança Neo4j ou MySQL.
 
@@ -85,7 +85,7 @@ A OWASP também alerta que, quando muitas aplicações compartilham a mesma rede
 
 ## Consequências
 
-A implementação cria a topologia de 5 redes internas e a rede `publica` da borda no Compose, remove portas publicadas de workloads e bancos e adiciona verificação estática. A borda/entrypoint é detalhada no [ADR-0022](/adr/0022). O README e as páginas do site passam a descrever a segmentação, o break-glass e os limites do laboratório.
+A implementação cria a topologia de 5 redes internas e a rede `publica` da borda no Compose, remove portas publicadas de workloads e bancos e adiciona verificação estática. A borda/entrypoint é detalhada no [ADR-0022](./0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md). O README e as páginas do site passam a descrever a segmentação, o break-glass e os limites do laboratório.
 
 Limites explícitos do Docker Compose: participar de uma rede não é o mesmo que política de porta ou direção; `ponte-pagamentos` permite que pedidos e pagamentos se alcancem na rede, e a política pretendida é “apenas gRPC 50052 de pedidos para pagamentos”. `internal: true` impede rota externa, mas não implementa allowlist de egress por destino. Redes compartilhadas (`interna`, `ponte-pagamentos`) simplificam a aula, mas o controle fino por porta/direção/identidade fica para L7/policy em produção, como a própria OWASP observa quando muitas aplicações compartilham rede.
 

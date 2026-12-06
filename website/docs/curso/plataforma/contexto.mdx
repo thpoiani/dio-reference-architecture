@@ -1,94 +1,125 @@
 ---
 title: Contexto da plataforma
-description: Por que esta plataforma SaaS de referência existe e como o curso usa a evolução da arquitetura como conteúdo.
+description: "Conceitos de arquitetura que sustentam a trilha: arquitetura de referência, arquitetura evolutiva, system design e decisões."
 keywords:
-  - arquitetura evolutiva
   - arquitetura de referência
+  - arquitetura evolutiva
   - system design
-  - plataforma SaaS
+  - atributos de qualidade
+  - trade-offs
+  - ADR
   - DIO
 slug: /contexto
-sidebar_position: 2
+sidebar_position: 4
 hide_table_of_contents: true
 ---
 
+import DioBookList from '@site/src/components/DioBookList';
+
 # Contexto da plataforma
 
-<p className="dio-kicker">Produto de referência · antes das decisões técnicas</p>
+<p className="dio-kicker">Conceitos · decisões · evolução</p>
 
-## Em 30 segundos
+## Três ideias centrais
 
-Esta série usa um produto SaaS de referência como laboratório de **Arquitetura Evolutiva, System Design, Arquitetura de Referência, Observabilidade e SRE**. O laboratório cresce em público, uma decisão por vez, e a evolução é o conteúdo. A arquitetura é agnóstica em relação a nuvem e fornecedores; Inteligência Artificial entra como tema de observabilidade e operação, sem implementação nesta etapa.
+A plataforma de referência existe para tornar concretas três ideias que
+aparecem em qualquer discussão de arquitetura: **Arquitetura de Referência**,
+**Arquitetura Evolutiva** e **System Design**. O laboratório não é uma receita
+de tecnologia; é um caso para comparar alternativas, registrar decisões e
+observar consequências.
 
-[Voltar à abertura](/)
+| Ideia | Pergunta central | O que você pratica |
+| --- | --- | --- |
+| **Arquitetura de Referência** | Que estrutura reutilizável descreve este domínio? | Ler componentes, responsabilidades, contratos e restrições; comparar o caso com outros sistemas. |
+| **Arquitetura Evolutiva** | Como a estrutura muda com o aprendizado? | Registrar decisões, preservar o estado por tag e avaliar o custo de cada mudança. |
+| **System Design** | Como componentes, dados e falhas se combinam? | Desenhar fluxos síncronos e assíncronos, escolher fronteiras e discutir trade-offs. |
 
-## Por que estudar um produto em evolução
+## Arquitetura de Referência
 
-<details className="fundamento">
-<summary>O que o material de arquitetura costuma omitir?</summary>
+Uma arquitetura de referência descreve componentes, responsabilidades,
+relações, contratos e restrições para um domínio. Ela serve como **ponto de
+comparação**, não como template obrigatório: o valor está em entender por que
+aquela estrutura faz sentido e o que muda quando o contexto muda.
 
-O desenho final chega pronto, mas o caminho até ele não. É nesse caminho que a arquitetura acontece, e é o que este curso reconstrói.
+No laboratório, catálogo, pedidos e pagamentos formam essa referência. Cada
+decisão registrada em um **ADR (Architecture Decision Record)** explica o que é
+específico do caso e o que é transferível para outro sistema.
 
-Aqui o rastro é o material de estudo. Um leitor sem contexto consegue apontar para uma etapa, entender a necessidade que a originou e comparar com a etapa seguinte. O diagrama final é consequência desse caminho, não o ponto de partida.
+## Arquitetura Evolutiva
 
-</details>
+Arquitetura evolutiva trata o desenho como um conjunto de decisões que se
+acumulam. A estrutura não é congelada: ela muda quando uma necessidade nova
+aparece, quando uma alternativa se prova melhor ou quando o custo de operação
+muda. O que importa é preservar o rastro — o problema, a decisão, a
+consequência e o que ficou para depois.
 
-<details className="fundamento">
-<summary>O que significa evoluir em vez de entregar pronto?</summary>
+No laboratório, cada live parte de um problema, registra a decisão, implementa,
+mede e publica uma tag. A live seguinte não apaga a anterior: ela parte do
+estado publicado e mostra o próximo passo.
 
-Significa publicar o estado atual com o que ele já sabe e com o que ainda não foi decidido. Uma tag não adianta conclusões futuras: o aluno vê apenas o que faz sentido naquele estágio. Quando uma decisão nova entra, ela vem acompanhada do motivo e do registro que a antecede.
+## System Design
 
-</details>
+System Design é decompor o sistema em componentes, definir responsabilidades,
+contratos e fluxos, e decidir como os dados circulam. Isso inclui o caminho
+síncrono, o caminho assíncrono, os limites de consistência, os modos de falha e
+a operação.
 
-## Os cinco temas do curso
-
-| Tema | O que traz para o laboratório |
-| --- | --- |
-| Arquitetura Evolutiva | Acompanhar mudanças de desenho ao longo do tempo, sem apagar o caminho percorrido. |
-| System Design | Relacionar componentes, responsabilidades e formas de colaboração. |
-| Arquitetura de Referência | Descrever uma estrutura reutilizável que sirva de ponto de comparação, não de receita engessada. |
-| Observabilidade | Fazer o comportamento do sistema ser compreensível a partir de sinais, sem depender de adivinhação. |
-| SRE | Traduzir confiabilidade em objetivos, sinais e decisões de operação. |
-
-<details className="fundamento">
-<summary>Como esses temas aparecem ao longo da série?</summary>
-
-Cada Live aprofunda uma parte do mesmo laboratório: a borda e a rede, os dados e a comunicação entre componentes, e a observabilidade com apoio de Inteligência Artificial. Os temas se sobrepõem de propósito: uma decisão de fronteira afeta operação, e uma decisão de comunicação afeta o que é possível observar.
-
-</details>
+No laboratório, essa discussão aparece em REST, gRPC, eventos, projeção local,
+fronteira PCI, segmentação de rede e no caminho analítico. A decisão não é
+“qual ferramenta usar?”, e sim “qual fronteira e qual contrato resolvem este
+problema com o menor custo de evolução?”.
 
 ## Agnosticidade é decisão de produto
 
-A plataforma é agnóstica em relação a nuvem e fornecedores para que a lição não fique presa a um produto específico. Isso é uma decisão de produto: queremos que o raciocínio sobre fronteiras, colaboração e operação seja reconhecível em qualquer organização, independentemente dos serviços que ela usa.
+A plataforma é agnóstica em relação a nuvem e fornecedor — AWS, Azure ou outra
+— para que a lição não fique presa a um produto específico. A tecnologia entra
+quando a decisão entra, com motivo. O critério é priorizar ferramentas adotadas
+pela **Cloud Native Computing Foundation (CNCF)** ou que são referências no
+mercado, não colecionar logos.
 
-<details className="fundamento">
-<summary>Agnóstico não significa sem tecnologia?</summary>
-
-Significa que a tecnologia entra quando a decisão entra, e entra com motivo. Nenhuma linguagem, banco, framework, contrato ou infraestrutura é escolhido neste documento. Quando uma escolha aparecer, ela virá depois da necessidade de produto que a justifica — e será registrada para comparação.
-
-</details>
-
-## Inteligência Artificial na observabilidade e na operação
-
-Inteligência Artificial faz parte da conversa sobre operação: um agente pode ajudar a reunir sinais, resumir um rastro e propor uma investigação. A decisão final continua com a pessoa que opera o sistema.
-
-Isto é um tema da série, não um compromisso de entrega nesta etapa: nenhum agente é implementado nesta etapa. A implementação, se existir, virá depois de registrada como decisão explícita.
-
-<details className="fundamento">
-<summary>Por que falar de IA antes de implementá-la?</summary>
-
-Porque operar com IA muda a pergunta. Não é “qual ferramenta usar?”, e sim “que informação o agente recebe, o que ele pode concluir e quem responde pela correção?”. Colocar a pergunta no documento de produto evita que a ferramenta apareça como solução antes do problema.
-
-</details>
+Isso é uma decisão de produto: queremos que o raciocínio sobre fronteiras,
+colaboração e operação seja reconhecível em qualquer organização.
 
 ## Os componentes vêm do produto
 
-O próximo documento explica a necessidade de produto por trás desses nomes: [catálogo, pedidos e pagamentos](/componentes).
+O próximo documento explica a necessidade de produto por trás desses nomes:
+[catálogo, pedidos e pagamentos](/componentes).
 
 ## Aprofundamento
 
-- [DIO](https://www.dio.me/) — onde a série acontece.
-- [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para pilares discutidos ao longo da série.
-- [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.
-- [Martin Fowler](https://martinfowler.com/) — artigos sobre decisões de arquitetura e design evolutivo.
-- [Mark Richards](https://www.developertoarchitect.com/) — material sobre padrões de arquitetura de software.
+Leituras para aprofundar os conceitos desta página.
+
+<DioBookList
+  books={[
+    {
+      title: "Fundamentals of Software Architecture",
+      authors: "Mark Richards e Neal Ford",
+      publisher: "O'Reilly Media",
+      year: "2025",
+      description:
+        "Arquitetura como disciplina: características, estilos, componentes, decisões e governança.",
+      href: "https://www.oreilly.com/library/view/fundamentals-of-software/9781098175504/",
+      cover: "https://learning.oreilly.com/library/cover/9781098175504/360w/",
+    },
+    {
+      title: "Domain-Driven Design: Tackling Complexity in the Heart of Software",
+      authors: "Eric Evans",
+      publisher: "Addison-Wesley",
+      year: "2003",
+      description:
+        "Linguagem ubíqua, bounded contexts e o modelo de domínio como resposta à complexidade.",
+      href: "https://www.oreilly.com/library/view/domain-driven-design-tackling/0321125215/",
+      cover: "https://learning.oreilly.com/library/cover/0321125215/360w/",
+    },
+    {
+      title: "Implementing Domain-Driven Design",
+      authors: "Vaughn Vernon",
+      publisher: "Addison-Wesley",
+      year: "2013",
+      description:
+        "DDD estratégico e tático: context maps, aggregates, domain events e repositórios.",
+      href: "https://www.oreilly.com/library/view/implementing-domain-driven-design/9780133039900/",
+      cover: "https://learning.oreilly.com/library/cover/9780133039900/360w/",
+    },
+  ]}
+/>

@@ -10,9 +10,7 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Sem ponto de entrada · controle disperso · risco de exceção</p>
 
-## Em 30 segundos
-
-Depois da segmentação do [ADR-0021](/adr/0021), o laboratório passou a ter redes internas e nenhum serviço publicando porta. Isso protegeu os workloads, mas deixou uma pergunta sem resposta: **como um cliente externo entra no sistema?** A ausência de uma borda definida não é só falta de proxy; é falta de um ponto único para DNS, TLS, roteamento, WAF, rate limit, autenticação, logs e negação explícita.
+Depois da segmentação do [ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md), o laboratório passou a ter redes internas e nenhum serviço publicando porta. Isso protegeu os workloads, mas deixou uma pergunta sem resposta: **como um cliente externo entra no sistema?** A ausência de uma borda definida não é só falta de proxy; é falta de um ponto único para DNS, TLS, roteamento, WAF, rate limit, autenticação, logs e negação explícita.
 
 ## O que existia antes do ADR-0022
 
@@ -41,7 +39,7 @@ Depois da segmentação do [ADR-0021](/adr/0021), o laboratório passou a ter re
 
 A borda combina componentes com responsabilidades diferentes: DNS, terminação TLS, reverse proxy, WAF, API gateway, políticas de tráfego e observabilidade. Escolher um único produto sem explicitar essas responsabilidades costuma esconder acoplamentos: WAF no lugar errado, autenticação duplicada, rate limit sem estado compartilhado ou admin exposto junto com o tráfego público.
 
-O [ADR-0022](/adr/0022) registra a decisão: **Caddy** como edge L7 com TLS/ACME, reverse proxy e Coraza/OWASP CRS; **Kong** como API gateway interno com rotas, rate limit, políticas e upstreams. Apenas a borda publica portas, e só rotas explicitamente permitidas atravessam.
+O [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) registra a decisão: **Caddy** como edge L7 com TLS/ACME, reverse proxy e Coraza/OWASP CRS; **Kong** como API gateway interno com rotas, rate limit, políticas e upstreams. Apenas a borda publica portas, e só rotas explicitamente permitidas atravessam.
 
 ## O que mudou
 

@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-A [ADR-0021](/adr/0021) definiu a segmentação interna em 5 redes e reservou a zona `PUBLIC`/entrypoint para o ADR de Edge. Com a segmentação aplicada, o laboratório ainda não tem ponto de entrada externo: nenhum serviço publica porta. Este ADR define a borda de entrada: como clientes encontram o sistema, como o tráfego entra com TLS, como é roteado e quais controles de segurança são aplicados antes de alcançar os serviços internos. A decisão é `accepted` em 2026-11-30 para orientar a implementação e a discussão da Live 1.
+A [ADR-0021](./0021-segmentacao-de-rede-e-zonas-de-confianca.md) definiu a segmentação interna em 5 redes e reservou a zona `PUBLIC`/entrypoint para o ADR de Edge. Com a segmentação aplicada, o laboratório ainda não tem ponto de entrada externo: nenhum serviço publica porta. Este ADR define a borda de entrada: como clientes encontram o sistema, como o tráfego entra com TLS, como é roteado e quais controles de segurança são aplicados antes de alcançar os serviços internos. A decisão é `accepted` em 2026-11-30 para orientar a implementação e a discussão da Live 1.
 
 ## Impacto de segurança (OWASP / AWS)
 
@@ -89,7 +89,7 @@ Limites explícitos: uma instância de borda no lab é SPOF; WAF não garante bl
 
 ## Referências
 
-- [ADR-0021 — Segmentação de rede e zonas de confiança](/adr/0021)
+- [ADR-0021 — Segmentação de rede e zonas de confiança](./0021-segmentacao-de-rede-e-zonas-de-confianca.md)
 - [ModSecurity/libmodsecurity](https://github.com/owasp-modsecurity/ModSecurity)
 - [Coraza WAF](https://coraza.io/docs/tutorials/introduction/)
 - [Coraza — OWASP CRS](https://coraza.io/docs/tutorials/coreruleset/)

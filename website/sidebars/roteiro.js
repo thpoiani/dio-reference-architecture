@@ -7,6 +7,8 @@ const roteiro = [
     label: '1. Plataforma de referência',
     items: [
       { docId: 'plataforma/abertura', label: 'Abertura', href: '/' },
+      { docId: 'plataforma/motivacao', label: 'Motivação', href: '/motivacao' },
+      { docId: 'plataforma/cronograma', label: 'Cronograma', href: '/cronograma' },
       { docId: 'plataforma/contexto', label: 'Contexto', href: '/contexto' },
       { docId: 'plataforma/componentes', label: 'Componentes', href: '/componentes' },
     ],
@@ -15,9 +17,14 @@ const roteiro = [
     label: '2. Fundamentos',
     items: [
       {
-        docId: 'fundamentos/o-que-e-adr',
-        label: 'O que é um ADR',
-        href: '/fundamentos/o-que-e-adr',
+        docId: 'fundamentos/visao-geral',
+        label: 'Visão geral',
+        href: '/fundamentos',
+      },
+      {
+        docId: 'fundamentos/architecture-decision-record',
+        label: 'Architecture Decision Record',
+        href: '/fundamentos/architecture-decision-record',
       },
       {
         docId: 'fundamentos/padroes-de-arquitetura',
@@ -29,7 +36,6 @@ const roteiro = [
         label: 'Comunicação entre serviços',
         href: '/fundamentos/comunicacao-entre-servicos',
       },
-      { docId: 'fundamentos/adrs', label: 'ADRs', href: '/fundamentos/adrs' },
       {
         label: 'Especificações de produto',
         items: [

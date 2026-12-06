@@ -1,28 +1,26 @@
 ---
-title: Catálogo — arquitetura inicial
+title: Catálogo
 description: O que passou a existir no catálogo depois das fatias de consulta, validação e eventos, ligado aos ADRs 0002 e 0020.
 slug: /arquitetura-inicial/catalogo
 sidebar_position: 2
 hide_table_of_contents: true
 ---
 
-# C4 Container — catálogo implementado
+# Catálogo
 
 <p className="dio-kicker">Estado implementado · ADR-0002 executado · ADR-0020 encerrado</p>
 
-## Em 30 segundos
-
-O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, expõe a operação gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O [ADR-0020](/adr/0020) encerrou o consumo do contrato gRPC por pedidos: a validação agora lê a projeção local em [Pedidos](/arquitetura-inicial/pedidos), enquanto o catálogo continua dono do Produto. Pagamentos roda isolado, em [Pagamentos](/arquitetura-inicial/pagamentos). A [Jornada simulada](/arquitetura-inicial/jornada-simulada) exercita os três em sequência sem alterar essas fronteiras.
+O catálogo saiu do papel. Há um serviço Node.js com NestJS que consulta Produtos e Produtos relacionados em Neo4j, expõe a operação gRPC unária de validação e publica fatos de produto no tópico `dio.catalogo.produto.v1` do Kafka como CloudEvents 1.0 em JSON. Nada disso era executável quando o ADR-0002 foi escrito; a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md) encerrou o consumo do contrato gRPC por pedidos: a validação agora lê a projeção local em [Pedidos](/arquitetura-inicial/pedidos), enquanto o catálogo continua dono do Produto. Pagamentos roda isolado, em [Pagamentos](/arquitetura-inicial/pagamentos). A [Jornada simulada](/arquitetura-inicial/jornada-simulada) exercita os três em sequência sem alterar essas fronteiras.
 
 [Voltar à abertura](/)
 
 ## O que está em execução
 
-### C4 Container — catálogo implementado
+### Diagrama de containers
 
 ```mermaid
 ---
-title: C4 Container — catálogo implementado
+title: Catálogo
 ---
 flowchart LR
   cliente["Cliente HTTP · curl"]
@@ -77,19 +75,19 @@ O ADR-0005 separou casos de uso e DTOs imutáveis na camada `api` de controllers
 docker compose --profile verificacao --profile mensageria up --build -d
 docker compose --profile verificacao wait verificacao
 docker compose --profile mensageria wait verificacao-eventos
-curl http://localhost:3000/produtos/prod-01
+curl http://localhost:8080/produtos/prod-01
 ```
 
 O caminho básico, sem profiles, executa Neo4j, as one-shots de migração e seed e o catálogo; quando as one-shots terminam, ficam rodando apenas Neo4j e catálogo. O profile `verificacao` acrescenta o cliente one-shot das bordas REST e gRPC e a instância com Neo4j inalcançável; o profile `mensageria` acrescenta o Kafka e o consumidor one-shot dos eventos.
 
-## O que ainda não existe
+## Limites desta página
 
-- **Não há integração com pagamentos nem com provedor de pagamento.** O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` continua publicado, mas [ADR-0020](/adr/0020) removeu seu consumo por pedidos; pagamentos nunca o consumiu. Pedidos passou a validar pela projeção alimentada por `dio.catalogo.produto.v1`.
-- **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA implementados.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa.
+- **Não há integração com pagamentos nem com provedor de pagamento.** O contrato `catalogo.validacao.v1.ValidacaoCatalogo/ValidarProduto` continua publicado, mas [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md) removeu seu consumo por pedidos; pagamentos nunca o consumiu. Pedidos passou a validar pela projeção alimentada por `dio.catalogo.produto.v1`.
+- **Fora do escopo desta página:** borda, autenticação, Kubernetes, observabilidade e agente de IA. A borda e a observabilidade existem na plataforma (Lives 1 e 3), mas não são pré-requisitos para o catálogo rodar; os detalhes estão em [Edge](/edge/visao-geral) e [Observabilidade](/observabilidade/visao-geral).
 
 ## Origem das decisões
 
-A escolha técnica está no [ADR-0002](/adr/0002), nascido da [especificação de produto do catálogo](/fundamentos/especificacoes/catalogo). Os detalhes executados estão nos [ADRs 0005](/adr/0005), [0006](/adr/0006), [0007](/adr/0007) e [0008](/adr/0008). Os significados de Produto, Categoria, Produto relacionado e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com pedidos e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/04-implementacao-catalogo/`.
+A escolha técnica está no [ADR-0002](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md), nascido da [especificação de produto do catálogo](/fundamentos/especificacoes/catalogo). Os detalhes executados estão nos [ADRs 0005](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0005-casos-de-uso-e-dtos-no-catalogo.md), [0006](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0006-cloudevents-e-nomenclatura-de-topicos.md), [0007](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0007-imagens-distroless.md) e [0008](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0008-estrategia-de-testes-do-catalogo.md). Os significados de Produto, Categoria, Produto relacionado e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com pedidos e pagamentos vem do [ADR-0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md). A ordem das fatias está registrada em `.scratch/plataforma/04-implementacao-catalogo/`.
 
 ## Aprofundamento
 

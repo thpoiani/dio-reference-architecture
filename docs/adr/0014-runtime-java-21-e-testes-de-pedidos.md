@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0003](/adr/0003) fixou Java 21 com Spring Boot e o [ADR-0009](/adr/0009) fixou Java 21 como estado deliberado do componente. Decidimos como esse runtime aparece no build, na imagem, na CI e nos testes, mantendo o laboratório reproduzível e o aceite no limite externo.
+O [ADR-0003](./0003-decisoes-tecnicas-de-pedidos.md) fixou Java 21 com Spring Boot e o [ADR-0009](./0009-camadas-casos-de-uso-e-java-21-em-pedidos.md) fixou Java 21 como estado deliberado do componente. Decidimos como esse runtime aparece no build, na imagem, na CI e nos testes, mantendo o laboratório reproduzível e o aceite no limite externo.
 
 ## Decisões
 

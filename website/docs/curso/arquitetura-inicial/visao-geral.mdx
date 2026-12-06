@@ -18,28 +18,26 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Síntese · três componentes · decisões registradas · comportamento observável</p>
 
-## Em 30 segundos
-
 A arquitetura inicial tem três contextos delimitados: **catálogo**, **pedidos** e **pagamentos**. Cada um tem seu dono de dado, seu runtime e sua fronteira. Eles colaboram por REST, gRPC, Kafka e SSE, mas nenhum compartilha banco nem conhece o modelo interno do outro. Esta página reúne o que já existe, por que foi decidido assim e o que esperar da comunicação ponta a ponta.
 
 ## Os três componentes
 
 | Componente | Linguagem / runtime | Framework | Persistência | Borda observável | Papel |
 | --- | --- | --- | --- | --- | --- |
-| Catálogo | Node.js 26 | NestJS | Neo4j + Liquibase | REST `:3000`, gRPC `:50051`, Kafka produtor | Expõe e mantém conhecimento de produtos. |
-| Pedidos | Java 21 | Spring Boot | MySQL 8.4 + Liquibase | REST `:8081`/profiles, SSE, Kafka produtor/consumidor | Coordena o ciclo de vida do pedido. |
-| Pagamentos | Python 3.14 | FastAPI + gRPC | Postgres 17 + Liquibase | gRPC `:50052`, REST consulta, Kafka produtor | Autoriza cobrança e registra resultado. |
+| Catálogo | Node.js 26 | NestJS | Neo4j + Liquibase | REST interno `:3000`, gRPC interno `:50051`; público via borda `:8080`; Kafka produtor | Expõe e mantém conhecimento de produtos. |
+| Pedidos | Java 21 | Spring Boot | MySQL 8.4 + Liquibase | REST interno `:8080`; público via borda `:8080`; SSE; Kafka produtor/consumidor | Coordena o ciclo de vida do pedido. |
+| Pagamentos | Python 3.14 | FastAPI + gRPC | Postgres 17 + Liquibase | gRPC interno `:50052`, REST interno `:8000`, Kafka produtor | Autoriza cobrança e registra resultado. |
 
 ## Decisões que criaram essa forma
 
 | Decisão | O que fixou | Efeito na arquitetura |
 | --- | --- | --- |
-| [ADR-0001](/adr/0001) | Papéis e fronteiras dos três contextos. | Catálogo conhece produto; pedidos coordena intenção; pagamentos reconhece resultado. |
-| [ADR-0002](/adr/0002) | Catálogo em Node/NestJS + Neo4j; REST, gRPC, Kafka. | Produto e relacionamento viram grafo; validação síncrona e fatos assíncronos coexistem. |
-| [ADR-0003](/adr/0003) | Pedidos em Java 21/Spring + MySQL; REST e Kafka. | Ciclo de vida persistido com estados explícitos e migração controlada. |
-| [ADR-0004](/adr/0004) | Pagamentos em Python/FastAPI + Postgres; isolado. | Resultado de cobrança separado de catálogo/pedidos; preparação para CDC. |
-| [ADR-0019](/adr/0019) | Comando de autorização gRPC, provedor simulado, SSE, fronteira PCI. | Pagamento deixa de entrar por webhook; cliente acompanha desfecho sem polling. |
-| [ADR-0020](/adr/0020) | Projeção local de Produto em pedidos. | Validação deixa de chamar catálogo por gRPC; passa a ler cópia local alimentada por evento. |
+| [ADR-0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md) | Papéis e fronteiras dos três contextos. | Catálogo conhece produto; pedidos coordena intenção; pagamentos reconhece resultado. |
+| [ADR-0002](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md) | Catálogo em Node/NestJS + Neo4j; REST, gRPC, Kafka. | Produto e relacionamento viram grafo; validação síncrona e fatos assíncronos coexistem. |
+| [ADR-0003](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md) | Pedidos em Java 21/Spring + MySQL; REST e Kafka. | Ciclo de vida persistido com estados explícitos e migração controlada. |
+| [ADR-0004](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md) | Pagamentos em Python/FastAPI + Postgres; isolado. | Resultado de cobrança separado de catálogo/pedidos; preparação para CDC. |
+| [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) | Comando de autorização gRPC, provedor simulado, SSE, fronteira PCI. | Pagamento deixa de entrar por webhook; cliente acompanha desfecho sem polling. |
+| [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md) | Projeção local de Produto em pedidos. | Validação deixa de chamar catálogo por gRPC; passa a ler cópia local alimentada por evento. |
 
 ## Comunicação entre componentes
 

@@ -1,0 +1,95 @@
+---
+title: Architecture Decision Record
+description: O que é Architecture Decision Record, quando usar e como este repositório registra decisões.
+slug: /fundamentos/architecture-decision-record
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# Architecture Decision Record
+
+<p className="dio-kicker">Fundamento · decisão registrada · contexto preservado</p>
+
+Um **Architecture Decision Record (ADR)** é um registro curto de uma decisão de
+arquitetura importante. Ele não é ata, não é especificação completa e não é
+backlog. Ele captura o contexto, a decisão, as alternativas consideradas e as
+consequências. O valor principal é preservar o *porquê* — para quem chega
+depois, inclusive você mesmo.
+
+## Quando escrever
+
+- Quando a decisão muda fronteira, contrato, persistência, segurança, operação ou custo de mudança.
+- Quando duas alternativas plausíveis existem e a escolha precisa ser explicável.
+- Quando a decisão terá impacto em mais de um componente ou em etapas futuras.
+
+Não escreva ADR para detalhe local reversível sem impacto arquitetural.
+
+## Estrutura de ADR desse workshop
+
+| Seção | O que responde |
+| --- | --- |
+| Status | `proposed`, `accepted`, substituído ou descontinuado. |
+| Contexto | Qual problema ou tensão exigiu decisão. |
+| Decisões | O que foi escolhido, com limites claros. |
+| Alternativas consideradas | O que foi avaliado e por que não entrou. |
+| Consequências | O que muda agora, o que fica fora e quais riscos permanecem. |
+
+## Como ler no projeto
+
+No repositório, os ADRs ficam em
+[`docs/adr/`](https://github.com/thpoiani/dio-reference-architecture/tree/main/docs/adr).
+No site, o índice está logo abaixo, nesta mesma página.
+
+Cada decisão é numerada (`0001`, `0002`, ...), tem data implícita no histórico
+do repositório e status visível. Decisões novas podem contradizer decisões
+anteriores; quando isso acontece, o ADR novo diz explicitamente o que mudou e
+por quê.
+
+## Índice de ADRs
+
+A tabela abaixo é o índice estático das decisões registradas em `docs/adr/`. O
+status importa: `accepted` significa decisão vigente; `proposed` significaria
+proposta ainda não aceita; um ADR pode ser contradito por outro mais novo, e o
+texto precisa dizer isso.
+
+| ADR | Título | Status | Resumo |
+| --- | --- | --- | --- |
+| [0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md) | Papel dos componentes no SaaS | accepted | Define fronteiras entre catálogo, pedidos e pagamentos. |
+| [0002](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md) | Decisões técnicas do catálogo | accepted | Node/NestJS, Neo4j, REST, gRPC e Kafka para o catálogo. |
+| [0003](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md) | Decisões técnicas de pedidos | accepted | Java 21/Spring, MySQL, REST e Kafka para pedidos. |
+| [0004](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md) | Decisões técnicas de pagamentos | accepted | Python/FastAPI, Postgres, isolamento e eventos de pagamento. |
+| [0005](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0005-casos-de-uso-e-dtos-no-catalogo.md) | Casos de uso e DTOs no catálogo | accepted | Separa domínio, casos de uso e bordas no catálogo. |
+| [0006](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0006-cloudevents-e-nomenclatura-de-topicos.md) | CloudEvents e nomenclatura de tópicos | accepted | Envelope CloudEvents e convenção `dio.<contexto>.<fato>.v1`. |
+| [0007](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0007-imagens-distroless.md) | Imagens distroless | accepted | Runtime de container sem shell e com superfície menor. |
+| [0008](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0008-estrategia-de-testes-do-catalogo.md) | Estratégia de testes do catálogo | accepted | TDD, fakes e verificadores one-shot por borda. |
+| [0009](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0009-camadas-casos-de-uso-e-java-21-em-pedidos.md) | Camadas, casos de uso e Java 21 em pedidos | accepted | Estrutura de pedidos e disciplina de camadas. |
+| [0010](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0010-contrato-rest-e-ciclo-de-vida-de-pedidos.md) | Contrato REST e ciclo de vida de pedidos | accepted | Estados, rotas e resposta inicial de pedidos. |
+| [0011](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0011-persistencia-mysql-e-migracao-de-pedidos.md) | Persistência MySQL e migração de pedidos | accepted | MySQL com Liquibase e esquema controlado. |
+| [0012](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0012-camada-anti-corrupção-para-validacao-grpc.md) | Camada anticorrupção para validação gRPC | accepted | Protege domínio de pedidos do contrato gRPC do catálogo. |
+| [0013](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0013-cloudevents-e-topico-de-pedidos.md) | CloudEvents e tópico de pedidos | accepted | Publica `pedido-criado` com envelope CloudEvents. |
+| [0014](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0014-runtime-java-21-e-testes-de-pedidos.md) | Runtime Java 21 e testes de pedidos | accepted | Runtime e estratégia de testes para pedidos. |
+| [0015](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0015-camadas-casos-de-uso-e-ddd-em-pagamentos.md) | Camadas, casos de uso e DDD em pagamentos | accepted | Estrutura de pagamentos e fronteiras internas. |
+| [0016](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0016-contrato-do-webhook-e-resultado-de-pagamentos.md) | Contrato do webhook e resultado de pagamentos | accepted | Webhook simulado e compensação; depois contradito pelo 0019. |
+| [0017](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0017-postgres-migracao-e-preparacao-para-cdc.md) | Postgres, migração e preparação para CDC | accepted | Postgres com WAL lógico preparado, sem CDC executado. |
+| [0018](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0018-cloudevents-runtime-e-testes-de-pagamentos.md) | CloudEvents, runtime e testes de pagamentos | accepted | Eventos de pagamento, runtime Python e testes. |
+| [0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) | Autorização de pagamento por comando e fronteira PCI | accepted | Troca webhook por comando gRPC, provedor simulado e SSE. |
+| [0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md) | Projeção de Produtos em pedidos | accepted | Substitui validação gRPC por projeção local alimentada por eventos. |
+| [0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) | Segmentação de rede e zonas de confiança | accepted | Define zonas, 6 redes, CDE, break-glass, egress por princípio e verificabilidade. |
+| [0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) | Borda de entrada, DNS, TLS e controles de segurança | accepted | Define Caddy + Coraza/CRS + Kong, rotas públicas, rate limit, auth no gateway e observabilidade/SIEM. |
+| [0023](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0023-arquitetura-analitica-e-lakehouse.md) | Arquitetura analítica e lakehouse | accepted | Define lakehouse com Iceberg, RustFS (MinIO como referência), Polaris, Trino, dbt, Airflow, Great Expectations e Superset. |
+| [0024](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0024-ingestao-cdc-e-eventos.md) | Ingestão, CDC e eventos no lakehouse | accepted | Define CDC MySQL, eventos Kafka, snapshot Neo4j, soft delete e ausência de CDC da CDE. |
+| [0025](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0025-rede-governanca-e-seguranca-do-analytics.md) | Rede, governança e segurança do analytics | accepted | Define as redes `dados-analytics` e `admin`, acesso administrativo local, PII sintética e limites de governança. |
+| [0026](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0026-observabilidade-opentelemetry-openobserve.md) | Observabilidade com OpenTelemetry e OpenObserve | accepted | Define Docker, collector gateway, logs no stdout, OpenObserve, retenção e limites de observabilidade. |
+| [0027](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0027-modelo-operacional-sre.md) | Modelo operacional de SRE no laboratório | accepted | Define SLO conceitual, incidentes, on-call, postmortem, DORA, ITSM e guardrails de agentes. |
+
+### Como manter este índice
+
+Ao criar um novo ADR em `docs/adr/`, adicione uma linha nesta tabela e atualize os testes do site. A tabela é intencionalmente estática para que a ausência de um ADR vire falha visível.
+
+## Referências
+
+- [Michael Nygard — Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
+- [Martin Fowler — Architecture Decision Record](https://martinfowler.com/bliki/ArchitectureDecisionRecord.html)
+- [AWS Prescriptive Guidance — ADR process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)
+- [Microsoft Azure Well-Architected — Maintain an architecture decision record](https://learn.microsoft.com/en-us/azure/well-architected/architect-role/architecture-decision-record)
+- [MADR — Markdown Architectural Decision Records](https://adr.github.io/madr/)

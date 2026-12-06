@@ -6,11 +6,11 @@ sidebar_position: 3
 hide_table_of_contents: true
 ---
 
+import DioBookList from '@site/src/components/DioBookList';
+
 # Catálogo, pedidos e pagamentos
 
 <p className="dio-kicker">Necessidade de produto · antes das decisões de domínio</p>
-
-## Em 30 segundos
 
 Esta série usa um produto SaaS de referência como laboratório de arquitetura. A plataforma existe para tornar o caminho das decisões de arquitetura o próprio conteúdo do curso. Catálogo, pedidos e pagamentos são capacidades reconhecíveis de SaaS e dão ao aluno um exemplo tangível: você reconhece essas funções no próprio trabalho, mesmo quando a organização usa outros nomes para elas. As próximas seções mostram por que esse conjunto foi escolhido e o que fica para depois.
 
@@ -67,12 +67,23 @@ Aqui, nenhuma linguagem, banco, framework, contrato ou evento é decidido nesta 
 
 ## Primeira decisão de arquitetura
 
-O motivo de produto vira decisão de arquitetura no [ADR-0001](/adr/0001). As especificações de produto do [catálogo](/fundamentos/especificacoes/catalogo), de [pedidos](/fundamentos/especificacoes/pedidos) e de [pagamentos](/fundamentos/especificacoes/pagamentos) detalham essas responsabilidades antes de qualquer decisão técnica.
+O motivo de produto vira decisão de arquitetura no [ADR-0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md). As especificações de produto do [catálogo](/fundamentos/especificacoes/catalogo), de [pedidos](/fundamentos/especificacoes/pedidos) e de [pagamentos](/fundamentos/especificacoes/pagamentos) detalham essas responsabilidades antes de qualquer decisão técnica.
 
 ## Aprofundamento
 
-- [DIO](https://www.dio.me/) — onde a série acontece.
-- [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para pilares discutidos ao longo da série.
-- [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.
-- [Martin Fowler](https://martinfowler.com/) — artigos sobre decisões de arquitetura e design evolutivo.
-- [Mark Richards](https://www.developertoarchitect.com/) — material sobre padrões de arquitetura de software.
+Uma leitura para conectar as capacidades de produto às decisões técnicas.
+
+<DioBookList
+  books={[
+    {
+      title: "The Product-Minded Engineer",
+      authors: "Drew Hoskins",
+      publisher: "O'Reilly Media",
+      year: "2025",
+      description:
+        "Product thinking para engenheiros: cenários, descoberta, erros, métricas e arquitetura de produto.",
+      href: "https://www.oreilly.com/library/view/the-product-minded-engineer/9781098173722/",
+      cover: "https://learning.oreilly.com/library/cover/9781098173722/360w/",
+    },
+  ]}
+/>

@@ -22,8 +22,6 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Live 2 · CDC · lakehouse · qualidade · BI</p>
 
-## Em 30 segundos
-
 A Live 1 conectou rede, borda e workloads, mas os dados operacionais continuavam presos em cada serviço. A Live 2 cria um caminho analítico separado do OLTP: o MySQL de pedidos alimenta o Kafka via CDC; o Kafka Connect grava eventos e snapshots em tabelas Iceberg no object storage; Polaris cataloga; Trino consulta; dbt transforma; Airflow orquestra; Great Expectations valida; Superset mostra o funil e a reconciliação.
 
 O objetivo não é tempo real sub-segundo. O laboratório trabalha com **near-real-time de 5 a 15 segundos** para a ingestão e **batch** para backfill, transformação e publicação.

@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0026](/adr/0026) definiu a observabilidade técnica. Este ADR registra
+O [ADR-0026](./0026-observabilidade-opentelemetry-openobserve.md) definiu a observabilidade técnica. Este ADR registra
 como o laboratório ensina e pratica o **processo** de confiabilidade: SLO,
 error budget, incidentes, on-call, postmortem, DORA e ITSM. A decisão é
 `accepted` em 2026-12-04 e deliberadamente separa o que é implementado do que é

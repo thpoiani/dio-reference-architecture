@@ -35,15 +35,6 @@ const config = {
     [
       '@docusaurus/plugin-content-docs',
       {
-        id: 'adr',
-        path: '../docs/adr',
-        routeBasePath: 'adr',
-        sidebarPath: require.resolve('./sidebars-referencia.js'),
-      },
-    ],
-    [
-      '@docusaurus/plugin-content-docs',
-      {
         id: 'product-specs',
         path: '../docs/product',
         routeBasePath: 'fundamentos/especificacoes',
@@ -176,11 +167,41 @@ const config = {
     },
     navbar: {
       title: 'DIO Reference Architecture',
-      items: [{ to: '/slides', label: 'Slides', position: 'left' }],
+      items: [],
     },
     footer: {
       style: 'dark',
-      copyright: `DIO · Arquitetura Evolutiva e System Design na Prática`,
+      links: [
+        {
+          title: 'DIO',
+          items: [
+            { label: 'Site oficial', href: 'https://www.dio.me/' },
+            {
+              label: 'GitHub da DIO',
+              href: 'https://github.com/digitalinnovationone',
+            },
+            {
+              label: 'Central de Ajuda',
+              href: 'https://help.dio.me/pt-BR/',
+            },
+          ],
+        },
+        {
+          title: 'Legal',
+          items: [
+            { label: 'Termos de Uso', href: 'https://www.dio.me/terms' },
+            {
+              label: 'Políticas de Privacidade',
+              href: 'https://www.dio.me/policies',
+            },
+            {
+              label: 'Canal LGPD',
+              href: 'mailto:lgpd@dio.me?subject=D%C3%BAvida%20LGPD',
+            },
+          ],
+        },
+      ],
+      copyright: `© ${new Date().getFullYear()} DIO. Todos os direitos reservados.`,
     },
     prism: {
       theme: prismThemes.github,

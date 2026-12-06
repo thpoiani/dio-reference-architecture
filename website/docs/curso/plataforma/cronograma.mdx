@@ -1,0 +1,109 @@
+---
+title: Cronograma
+description: Calendário do workshop, temas técnicos de cada encontro e tags do repositório por sessão.
+keywords:
+  - datas
+  - cronograma
+  - lives
+  - workshop
+  - DIO
+slug: /cronograma
+sidebar_position: 3
+hide_table_of_contents: true
+---
+
+# Cronograma
+
+<p className="dio-kicker">Calendário · quatro encontros</p>
+
+## Agenda
+
+| Encontro | Data | Tema |
+| --- | --- | --- |
+| Abertura do evento e apresentação do projeto | 08/12 às 20h | Visão geral da plataforma e da trilha |
+| Sessão 01 | 09/12 às 19h | Networking e borda |
+| Sessão 02 | 16/12 às 19h | Dados e analytics |
+| Sessão 03 | 19/12 às 10h | Observabilidade e SRE |
+
+## O que esperar de cada encontro
+
+### Abertura do evento — 08/12 às 20h
+
+Apresentação do projeto, da motivação e da arquitetura atual. É o encontro em
+que o contrato do curso fica explícito: o que será construído, o que fica como
+discussão e como cada decisão vira um ADR. Leia
+[Motivação](/motivacao) e [Contexto da plataforma](/contexto) antes da sessão.
+
+### Sessão 01 — 09/12 às 19h
+
+**Problema:** conforme a plataforma cresce, os serviços passam a se alcançar de
+formas diferentes e o banco de pagamentos precisa ficar fora do alcance comum.
+Sem controle, qualquer componente consegue falar com qualquer outro e a
+superfície de exposição cresce junto.
+
+**Decisão:** separar zonas de confiança, restringir quem alcança cada banco e
+criar uma borda explícita para o tráfego externo. A borda concentra TLS,
+políticas de segurança, limite de requisições e roteamento; o gateway decide
+quais rotas existem e o que chega aos serviços internos. As decisões estão nos
+[ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) e [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md); a evolução está em
+[Networking](/networking/visao-geral) e [Edge](/edge/visao-geral).
+
+### Sessão 02 — 16/12 às 19h
+
+**Problema:** as perguntas de negócio passam a exigir cruzamento de dados e
+consultas que não deveriam competir com o banco operacional. Consultar o OLTP
+para relatórios aumenta a latência do produto e não dá uma visão confiável do
+que já aconteceu.
+
+**Decisão:** criar um caminho analítico separado do caminho transacional. As
+mudanças e os eventos são capturados continuamente, armazenados em formato
+aberto, catalogados e transformados em camadas; a qualidade é verificada antes
+de publicar indicadores e dashboards. As decisões estão nos
+[ADR-0023](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0023-arquitetura-analitica-e-lakehouse.md), [ADR-0024](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0024-ingestao-cdc-e-eventos.md) e [ADR-0025](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0025-rede-governanca-e-seguranca-do-analytics.md); a trilha
+está em [Dados e Analytics](/analytics/visao-geral).
+
+### Sessão 03 — 19/12 às 10h
+
+**Problema:** quando uma requisição falha ou fica lenta, os sinais estão
+espalhados por vários serviços e não existe um identificador comum para ligar o
+log, a chamada de rede e o banco. A investigação vira busca manual e a operação
+depende de adivinhação.
+
+**Decisão:** instrumentar aplicações e borda, propagar o contexto entre os
+serviços e centralizar logs, traces e métricas. A partir desses sinais, a
+plataforma ganha dashboards, alertas e um modelo operacional com SLO, runbook,
+incidente e postmortem. As decisões estão nos [ADR-0026](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0026-observabilidade-opentelemetry-openobserve.md) e
+[ADR-0027](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0027-modelo-operacional-sre.md); a prática está em
+[Observabilidade](/observabilidade/visao-geral) e a discussão em
+[SRE](/sre/visao-geral).
+
+## Tags do repositório
+
+Cada sessão tem uma tag própria, para que você consiga voltar ao estado exato
+do laboratório naquele ponto da trilha.
+
+| Sessão | Tag | Conteúdo |
+| --- | --- | --- |
+| Sessão 01 | `v0.1.0+live01.networking` | Segmentação de rede e zonas de confiança |
+| Sessão 01 | `v0.2.0+live01.edge` | Borda de entrada e API gateway |
+| Sessão 02 | `v0.3.0+live02.analytics` | CDC, lakehouse e governança |
+| Sessão 03 | `v0.4.0+live03.observability` | Observabilidade e SRE |
+
+As tags guardam o repositório inteiro como ele estava no encontro, incluindo o
+site daquele momento; elas não recebem correções depois. Para acompanhar a
+versão atual, use sempre a `main` e o site publicado em
+[thpoiani.github.io/dio-reference-architecture](https://thpoiani.github.io/dio-reference-architecture/).
+
+Para inspecionar uma tag:
+
+```sh
+git checkout v0.4.0+live03.observability
+```
+
+## Como acompanhar
+
+A ordem do sidebar segue a trilha do curso. Cada seção tem uma página de
+visão geral, estado atual, conceitos, arquitetura, decisão, implementação e
+aprofundamento. Se você está começando agora, leia a
+[Motivação](/motivacao), depois o [Contexto da plataforma](/contexto) e siga
+para a primeira sessão.

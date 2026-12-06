@@ -55,4 +55,4 @@ O laboratório tem MySQL de pedidos, Neo4j de catálogo e PostgreSQL de pagament
 
 ## Consequências
 
-O MySQL de pedidos muda de configuração e ganha um usuário de replicação; o Compose ganha Kafka Connect, Debezium e o sink Iceberg; o lake passa a receber CDC e eventos. A operação ganha custo de binlog, Connect e commits do Iceberg. Em troca, o funil e a reconciliação passam a ser calculados sem consultar o OLTP, e a CDE permanece intocada. A arquitetura do lake é detalhada no [ADR-0023](/adr/0023); a rede e a governança no [ADR-0025](/adr/0025).
+O MySQL de pedidos muda de configuração e ganha um usuário de replicação; o Compose ganha Kafka Connect, Debezium e o sink Iceberg; o lake passa a receber CDC e eventos. A operação ganha custo de binlog, Connect e commits do Iceberg. Em troca, o funil e a reconciliação passam a ser calculados sem consultar o OLTP, e a CDE permanece intocada. A arquitetura do lake é detalhada no [ADR-0023](./0023-arquitetura-analitica-e-lakehouse.md); a rede e a governança no [ADR-0025](./0025-rede-governanca-e-seguranca-do-analytics.md).

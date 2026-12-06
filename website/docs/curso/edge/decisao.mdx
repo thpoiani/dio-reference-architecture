@@ -10,9 +10,7 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">ADR-0022 · accepted · Caddy + Kong</p>
 
-## Em 30 segundos
-
-O [ADR-0022](/adr/0022) aceita uma borda L7 em duas camadas: **Caddy** para entrada, TLS/ACME, reverse proxy e WAF com Coraza/OWASP CRS; **Kong** para rotas, políticas de API, rate limit, autenticação de consumidor e upstreams. Só rotas explicitamente públicas atravessam; `pagamentos`, CDE, admin e métricas ficam fora da superfície pública.
+O [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) aceita uma borda L7 em duas camadas: **Caddy** para entrada, TLS/ACME, reverse proxy e WAF com Coraza/OWASP CRS; **Kong** para rotas, políticas de API, rate limit, autenticação de consumidor e upstreams. Só rotas explicitamente públicas atravessam; `pagamentos`, CDE, admin e métricas ficam fora da superfície pública.
 
 ## O que foi decidido
 
@@ -50,5 +48,5 @@ A plataforma ganha um ponto de entrada controlado e verificável, mas também ga
 
 ## Leia as decisões completas
 
-- [ADR-0021 — Segmentação de rede e zonas de confiança](/adr/0021)
-- [ADR-0022 — Borda de entrada, DNS, TLS e controles de segurança](/adr/0022)
+- [ADR-0021 — Segmentação de rede e zonas de confiança](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md)
+- [ADR-0022 — Borda de entrada, DNS, TLS e controles de segurança](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md)

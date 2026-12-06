@@ -294,10 +294,16 @@ export const dioCourses = {
 // Mantenha no máximo três itens por página: o CTA é um convite, não um catálogo.
 export const pageCourses = {
   '/': ['devops-fundamentals', 'cybersecurity-specialist', 'bootcamp-backend-carrefour'],
+  '/motivacao': ['devops-fundamentals', 'arquiteturas-resilientes'],
+  '/cronograma': ['devops-fundamentals', 'bootcamp-backend-carrefour'],
   '/contexto': ['devops-fundamentals', 'arquiteturas-resilientes'],
   '/componentes': ['arquiteturas-resilientes', 'mensageria-java', 'sql-specialist'],
 
-  '/fundamentos/o-que-e-adr': ['api-clean-architecture', 'arquiteturas-resilientes'],
+  '/fundamentos': ['api-clean-architecture', 'arquiteturas-resilientes'],
+  '/fundamentos/architecture-decision-record': [
+    'api-clean-architecture',
+    'arquiteturas-resilientes',
+  ],
   '/fundamentos/padroes-de-arquitetura': [
     'arquiteturas-resilientes',
     'api-clean-architecture',
@@ -307,11 +313,6 @@ export const pageCourses = {
     'event-driven-kafka',
     'mensageria-java',
     'apis',
-  ],
-  '/fundamentos/adrs': [
-    'arquiteturas-resilientes',
-    'api-clean-architecture',
-    'arquitetura-mvc',
   ],
 
   '/fundamentos/especificacoes/catalogo': ['nodejs-developer', 'sql-specialist', 'apis'],

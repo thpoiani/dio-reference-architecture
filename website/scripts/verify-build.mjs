@@ -31,12 +31,10 @@ const sourceRoots = [
   path.join(website, 'package.json'),
   path.join(website, 'package-lock.json'),
   path.join(website, 'sidebars.js'),
-  path.join(website, 'sidebars-referencia.js'),
   path.join(website, 'sidebars-product.js'),
   path.join(website, 'sidebars-glossary.js'),
   path.join(website, 'sidebars'),
   path.join(website, 'plugins'),
-  path.join(website, '..', 'docs', 'adr'),
   path.join(website, '..', 'docs', 'product'),
   path.join(website, '..', 'docs', 'glossary'),
   path.join(website, '..', 'GLOSSARY.md'),
@@ -69,8 +67,12 @@ if (!buildExists || buildMtime < newestSource) {
 
 // === Leituras do build ===
 const abertura = await verifier.read(path.join(website, 'build', 'index.html'), website);
-const slides = await verifier.read(
-  path.join(website, 'build', 'slides', 'index.html'),
+const motivacao = await verifier.read(
+  path.join(website, 'build', 'motivacao', 'index.html'),
+  website,
+);
+const cronograma = await verifier.read(
+  path.join(website, 'build', 'cronograma', 'index.html'),
   website,
 );
 const contexto = await verifier.read(
@@ -79,10 +81,6 @@ const contexto = await verifier.read(
 );
 const componentes = await verifier.read(
   path.join(website, 'build', 'componentes', 'index.html'),
-  website,
-);
-const adr = await verifier.read(
-  path.join(website, 'build', 'adr', '0001', 'index.html'),
   website,
 );
 const catalogo = await verifier.read(
@@ -97,34 +95,6 @@ const pagamentos = await verifier.read(
   path.join(website, 'build', 'fundamentos', 'especificacoes', 'pagamentos', 'index.html'),
   website,
 );
-const adrCatalogo = await verifier.read(
-  path.join(website, 'build', 'adr', '0002', 'index.html'),
-  website,
-);
-const adrPedidos = await verifier.read(
-  path.join(website, 'build', 'adr', '0003', 'index.html'),
-  website,
-);
-const adrPagamentos = await verifier.read(
-  path.join(website, 'build', 'adr', '0004', 'index.html'),
-  website,
-);
-const adrCasosDeUso = await verifier.read(
-  path.join(website, 'build', 'adr', '0005', 'index.html'),
-  website,
-);
-const adrCloudEvents = await verifier.read(
-  path.join(website, 'build', 'adr', '0006', 'index.html'),
-  website,
-);
-const adrDistroless = await verifier.read(
-  path.join(website, 'build', 'adr', '0007', 'index.html'),
-  website,
-);
-const adrTestes = await verifier.read(
-  path.join(website, 'build', 'adr', '0008', 'index.html'),
-  website,
-);
 const glossario = await verifier.read(
   path.join(website, 'build', 'fundamentos', 'glossario', 'index.html'),
   website,
@@ -136,6 +106,17 @@ const catalogoImplementado = await verifier.read(
 // Diagramas Mermaid são renderizados no cliente; o build emite o conteúdo nos
 // assets JS. A verificação lê o artefato buildado, não o MDX fonte.
 const buildAssets = path.join(website, 'build', 'assets', 'js');
+const motivacaoFonte = await verifier.readBuiltAsset(
+  buildAssets,
+  [
+    'ANALYTICS · lakehouse e BI',
+    'Kafka Connect · Debezium + Iceberg sink',
+    'Great Expectations · qualidade',
+    'Superset · BI',
+  ],
+  'diagrama de analytics na motivação',
+  website,
+);
 const catalogoImplementadoFonte = await verifier.readBuiltAsset(
   buildAssets,
   ['flowchart LR', 'dio.catalogo.produto.v1', 'catálogo · Node.js 26 · NestJS'],
@@ -148,32 +129,8 @@ const pedidosImplementados = await verifier.read(
 );
 const pedidosImplementadosFonte = await verifier.readBuiltAsset(
   buildAssets,
-  ['flowchart LR', 'C4 Container — pedidos implementado', 'POST /pedidos'],
+  ['flowchart LR', 'title: Pedidos', 'POST /pedidos'],
   'diagrama de pedidos implementado no build',
-  website,
-);
-const adrPedidosCasosDeUso = await verifier.read(
-  path.join(website, 'build', 'adr', '0009', 'index.html'),
-  website,
-);
-const adrPedidosContrato = await verifier.read(
-  path.join(website, 'build', 'adr', '0010', 'index.html'),
-  website,
-);
-const adrPedidosPersistencia = await verifier.read(
-  path.join(website, 'build', 'adr', '0011', 'index.html'),
-  website,
-);
-const adrPedidosAntiCorrupcao = await verifier.read(
-  path.join(website, 'build', 'adr', '0012', 'index.html'),
-  website,
-);
-const adrPedidosEventos = await verifier.read(
-  path.join(website, 'build', 'adr', '0013', 'index.html'),
-  website,
-);
-const adrPedidosTestes = await verifier.read(
-  path.join(website, 'build', 'adr', '0014', 'index.html'),
   website,
 );
 const pagamentosImplementado = await verifier.read(
@@ -196,50 +153,6 @@ const jornadaSimuladaFonte = await verifier.readBuiltAsset(
   buildAssets,
   ['flowchart LR', 'Simulador · one-shot · foro externo', 'dio.pagamentos.v1'],
   'diagrama da jornada simulada no build',
-  website,
-);
-const adrPagamentosCamadas = await verifier.read(
-  path.join(website, 'build', 'adr', '0015', 'index.html'),
-  website,
-);
-const adrPagamentosContrato = await verifier.read(
-  path.join(website, 'build', 'adr', '0016', 'index.html'),
-  website,
-);
-const adrPagamentosPersistencia = await verifier.read(
-  path.join(website, 'build', 'adr', '0017', 'index.html'),
-  website,
-);
-const adrPagamentosEventos = await verifier.read(
-  path.join(website, 'build', 'adr', '0018', 'index.html'),
-  website,
-);
-const adrAutorizacao = await verifier.read(
-  path.join(website, 'build', 'adr', '0019', 'index.html'),
-  website,
-);
-const adrProjecao = await verifier.read(
-  path.join(website, 'build', 'adr', '0020', 'index.html'),
-  website,
-);
-const adrSegmentacao = await verifier.read(
-  path.join(website, 'build', 'adr', '0021', 'index.html'),
-  website,
-);
-const adrBorda = await verifier.read(
-  path.join(website, 'build', 'adr', '0022', 'index.html'),
-  website,
-);
-const adrAnalytics = await verifier.read(
-  path.join(website, 'build', 'adr', '0023', 'index.html'),
-  website,
-);
-const adrIngestao = await verifier.read(
-  path.join(website, 'build', 'adr', '0024', 'index.html'),
-  website,
-);
-const adrAnalyticsRede = await verifier.read(
-  path.join(website, 'build', 'adr', '0025', 'index.html'),
   website,
 );
 const networkingVisao = await verifier.read(
@@ -370,14 +283,6 @@ const sreItsm = await verifier.read(
   path.join(website, 'build', 'sre', 'itsm-e-agentes', 'index.html'),
   website,
 );
-const adrObservabilidade = await verifier.read(
-  path.join(website, 'build', 'adr', '0026', 'index.html'),
-  website,
-);
-const adrSre = await verifier.read(
-  path.join(website, 'build', 'adr', '0027', 'index.html'),
-  website,
-);
 const demoDadosSvg = await verifier.read(
   path.join(website, 'build', 'img', 'analytics', 'demo-dados.svg'),
   website,
@@ -386,12 +291,20 @@ const provaFrescorSvg = await verifier.read(
   path.join(website, 'build', 'img', 'analytics', 'prova-frescor.svg'),
   website,
 );
-const adrIndex = await verifier.read(
-  path.join(website, 'build', 'fundamentos', 'adrs', 'index.html'),
+const oQueEAdr = await verifier.read(
+  path.join(website, 'build', 'fundamentos', 'architecture-decision-record', 'index.html'),
   website,
 );
-const oQueEAdr = await verifier.read(
-  path.join(website, 'build', 'fundamentos', 'o-que-e-adr', 'index.html'),
+const fundamentosVisao = await verifier.read(
+  path.join(website, 'build', 'fundamentos', 'index.html'),
+  website,
+);
+const padroesArquitetura = await verifier.read(
+  path.join(website, 'build', 'fundamentos', 'padroes-de-arquitetura', 'index.html'),
+  website,
+);
+const comunicacaoFundamentos = await verifier.read(
+  path.join(website, 'build', 'fundamentos', 'comunicacao-entre-servicos', 'index.html'),
   website,
 );
 const customCss = await verifier.read(
@@ -455,34 +368,6 @@ const metadataSwizzle = await verifier.read(
 
 const expectedContent = [
   [abertura, 'idioma pt-BR no HTML', 'lang="pt-BR"'],
-  [adrSegmentacao, 'ADR-0021 publicado', 'ADR-0021'],
-  [adrSegmentacao, 'ADR-0021 aceito', 'accepted'],
-  [adrSegmentacao, 'ADR-0021 segmentação', 'Segmentação de rede e zonas de confiança'],
-  [adrSegmentacao, 'ADR-0021 OWASP', 'OWASP'],
-  [adrSegmentacao, 'ADR-0021 CDE', 'CDE'],
-  [adrBorda, 'ADR-0022 publicado', 'ADR-0022'],
-  [adrBorda, 'ADR-0022 aceito', 'accepted'],
-  [adrBorda, 'ADR-0022 borda', 'Borda de entrada, DNS, TLS e controles de segurança'],
-  [adrBorda, 'ADR-0022 Coraza', 'Coraza'],
-  [adrBorda, 'ADR-0022 Kong', 'Kong'],
-  [adrBorda, 'ADR-0022 aponta a Live 1', 'discussão da Live 1'],
-  [adrAnalytics, 'ADR-0023 publicado', 'ADR-0023'],
-  [adrAnalytics, 'ADR-0023 aceito', 'accepted'],
-  [adrAnalytics, 'ADR-0023 lakehouse', 'lakehouse'],
-  [adrAnalytics, 'ADR-0023 Polaris', 'Polaris'],
-  [adrAnalytics, 'ADR-0023 Trino', 'Trino'],
-  [adrAnalytics, 'ADR-0023 Great Expectations', 'Great Expectations'],
-  [adrIngestao, 'ADR-0024 publicado', 'ADR-0024'],
-  [adrIngestao, 'ADR-0024 aceito', 'accepted'],
-  [adrIngestao, 'ADR-0024 binlog', 'binlog'],
-  [adrIngestao, 'ADR-0024 CloudEvents', 'CloudEvents'],
-  [adrIngestao, 'ADR-0024 sem CDC do Postgres', 'PostgreSQL de pagamentos fora do CDC'],
-  [adrIngestao, 'ADR-0024 soft delete', '__deleted'],
-  [adrAnalyticsRede, 'ADR-0025 publicado', 'ADR-0025'],
-  [adrAnalyticsRede, 'ADR-0025 aceito', 'accepted'],
-  [adrAnalyticsRede, 'ADR-0025 rede', 'dados-analytics'],
-  [adrAnalyticsRede, 'ADR-0025 sem porta de dados', 'Nenhuma porta de dados no host'],
-  [adrAnalyticsRede, 'ADR-0025 PII sintética', 'PII sintética'],
   [networkingVisao, 'Networking visão geral', 'Networking — Visão geral'],
   [networkingSeguranca, 'Networking segurança', 'Break-glass'],
   [networkingSeguranca, 'Networking egress', 'Egress e exfiltração'],
@@ -570,23 +455,149 @@ const expectedContent = [
   [sreDora, 'SRE DORA', 'Deployment frequency'],
   [sreItsm, 'SRE ITSM', 'ITSM'],
   [sreItsm, 'SRE MCP', 'MCP'],
-  [adrObservabilidade, 'ADR-0026 publicado', 'ADR-0026'],
-  [adrObservabilidade, 'ADR-0026 aceito', 'accepted'],
-  [adrObservabilidade, 'ADR-0026 OpenTelemetry', 'OpenTelemetry'],
-  [adrSre, 'ADR-0027 publicado', 'ADR-0027'],
-  [adrSre, 'ADR-0027 aceito', 'accepted'],
-  [adrSre, 'ADR-0027 SLO', 'SLO'],
-  [adrIndex, 'índice ADR inclui 0021', '0021'],
-  [adrIndex, 'índice ADR inclui 0022', '0022'],
-  [adrIndex, 'índice ADR inclui 0023', '0023'],
-  [adrIndex, 'índice ADR inclui 0024', '0024'],
-  [adrIndex, 'índice ADR inclui 0025', '0025'],
-  [adrIndex, 'índice ADR inclui 0026', '0026'],
-  [adrIndex, 'índice ADR inclui 0027', '0027'],
+  [oQueEAdr, 'índice ADR inclui 0021', '0021'],
+  [oQueEAdr, 'índice ADR inclui 0022', '0022'],
+  [oQueEAdr, 'índice ADR inclui 0023', '0023'],
+  [oQueEAdr, 'índice ADR inclui 0024', '0024'],
+  [oQueEAdr, 'índice ADR inclui 0025', '0025'],
+  [oQueEAdr, 'índice ADR inclui 0026', '0026'],
+  [oQueEAdr, 'índice ADR inclui 0027', '0027'],
+  [oQueEAdr, 'índice ADR linka o arquivo 0001 no GitHub', 'https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md'],
+  [fundamentosVisao, 'página inicial de fundamentos', 'Fundamentos'],
+  [fundamentosVisao, 'fundamentos explica a seção', 'Por que esta seção existe'],
+  [
+    fundamentosVisao,
+    'fundamentos linka o ADR',
+    'href="/dio-reference-architecture/fundamentos/architecture-decision-record"',
+  ],
+  [
+    fundamentosVisao,
+    'fundamentos linka os padrões',
+    'href="/dio-reference-architecture/fundamentos/padroes-de-arquitetura"',
+  ],
+  [
+    fundamentosVisao,
+    'fundamentos linka comunicação',
+    'href="/dio-reference-architecture/fundamentos/comunicacao-entre-servicos"',
+  ],
+  [
+    fundamentosVisao,
+    'fundamentos linka o glossário',
+    'href="/dio-reference-architecture/fundamentos/glossario"',
+  ],
   [oQueEAdr, 'fundamento ADR', 'Architecture Decision Record'],
+  [oQueEAdr, 'ADR tem índice na própria página', 'Índice de ADRs'],
+  [oQueEAdr, 'ADR mantém o índice', 'Como manter este índice'],
+  [oQueEAdr, 'estrutura de ADR do workshop', 'Estrutura de ADR desse workshop'],
+  [
+    oQueEAdr,
+    'ADR linka a pasta docs/adr no repositório',
+    'https://github.com/thpoiani/dio-reference-architecture/tree/main/docs/adr',
+  ],
+  [
+    oQueEAdr,
+    'ADR aponta o índice público correto',
+    'No site, o índice está logo abaixo',
+  ],
+  [padroesArquitetura, 'padrões discutidos no workshop', 'Padrões discutidos nesse workshop'],
+  [padroesArquitetura, 'padrão Bounded Context', 'Bounded Context'],
+  [padroesArquitetura, 'padrão Layered Architecture', 'Layered Architecture'],
+  [
+    padroesArquitetura,
+    'padrão Architecture Characteristics',
+    'Architecture Characteristics',
+  ],
+  [padroesArquitetura, 'padrão Trade-offs', 'Trade-offs'],
+  [padroesArquitetura, 'padrão Anti-Corruption Layer', 'Anti-Corruption Layer'],
+  [padroesArquitetura, 'padrão Event-Driven Architecture', 'Event-Driven Architecture'],
+  [
+    padroesArquitetura,
+    'padrão Architecture Fitness Functions',
+    'Architecture Fitness Functions',
+  ],
+  [
+    padroesArquitetura,
+    'padrão Orchestration vs. Choreography',
+    'Orchestration vs. Choreography',
+  ],
+  [
+    padroesArquitetura,
+    'padrão Fallacies of Distributed Computing',
+    'Fallacies of Distributed Computing',
+  ],
+  [
+    padroesArquitetura,
+    'link Bounded Context',
+    'https://developertoarchitect.com/lessons/lesson125.html',
+  ],
+  [
+    padroesArquitetura,
+    'link Layered Architecture',
+    'https://developertoarchitect.com/lessons/lesson158.html',
+  ],
+  [
+    padroesArquitetura,
+    'link Architecture Characteristics',
+    'https://developertoarchitect.com/lessons/lesson102.html',
+  ],
+  [
+    padroesArquitetura,
+    'link Trade-offs',
+    'https://developertoarchitect.com/lessons/lesson145.html',
+  ],
+  [
+    padroesArquitetura,
+    'link Anti-Corruption Layer',
+    'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/acl.html',
+  ],
+  [padroesArquitetura, 'aprofundamento General Architecture', 'General Architecture Lessons'],
+  [padroesArquitetura, 'aprofundamento Microservices', 'Microservices Lessons'],
+  [
+    padroesArquitetura,
+    'aprofundamento Event-Driven Architecture',
+    'Event-Driven Architecture Lessons',
+  ],
+  [padroesArquitetura, 'aprofundamento Soft Skills', 'Soft Skills Lessons'],
+  [padroesArquitetura, 'aprofundamento Integration Architecture', 'Integration Architecture Lessons'],
+  [padroesArquitetura, 'aprofundamento Enterprise Architecture', 'Enterprise Architecture Lessons'],
+  [comunicacaoFundamentos, 'mapa de comunicação', 'Mapa usado no laboratório'],
+  [
+    comunicacaoFundamentos,
+    'comunicação depende da pergunta',
+    'A escolha depende da pergunta',
+  ],
+  [
+    comunicacaoFundamentos,
+    'mapa inclui a borda no caminho REST',
+    'Cliente → Caddy → Kong → Catálogo',
+  ],
+  [
+    comunicacaoFundamentos,
+    'contrato REST do catálogo',
+    'https://github.com/thpoiani/dio-reference-architecture/blob/main/services/catalogo/src/catalogo/infra/http/catalogo.controller.ts',
+  ],
+  [
+    comunicacaoFundamentos,
+    'contrato REST e SSE de pedidos',
+    'https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pedidos/src/main/java/io/dio/pedidos/infra/http/PedidosController.java',
+  ],
+  [
+    comunicacaoFundamentos,
+    'contrato gRPC de autorização',
+    'https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pedidos/proto/autorizacao.proto',
+  ],
+  [
+    comunicacaoFundamentos,
+    'contrato gRPC de validação',
+    'https://github.com/thpoiani/dio-reference-architecture/blob/main/services/catalogo/proto/validacao.proto',
+  ],
+  [
+    comunicacaoFundamentos,
+    'contrato CloudEvents de pagamentos',
+    'https://github.com/thpoiani/dio-reference-architecture/blob/main/services/pagamentos/src/pagamentos/infra/mensageria/cloud_events.py',
+  ],
   [catalogo, 'sidebar em especificações de produto', 'theme-doc-sidebar'],
   [glossario, 'sidebar no glossário', 'theme-doc-sidebar'],
-  [adr, 'sidebar nos ADRs', 'theme-doc-sidebar'],
   [networkingVisao, 'badge LIVE 1 no sidebar de networking', 'sidebar-live-1'],
   [edgeVisao, 'badge LIVE 1 no sidebar de edge', 'sidebar-live-1'],
   [analyticsVisao, 'badge LIVE 2 no sidebar de analytics', 'sidebar-live-2'],
@@ -631,6 +642,17 @@ const expectedContent = [
     'página avançada de edge no roteiro',
     "href: '/edge/avancado'",
   ],
+  [
+    roteiroSidebar,
+    'URL da motivação no roteiro',
+    "href: '/motivacao'",
+  ],
+  [
+    roteiroSidebar,
+    'URL do cronograma no roteiro',
+    "href: '/cronograma'",
+  ],
+  [roteiroSidebar, 'rótulo Cronograma no sidebar', "label: 'Cronograma'"],
   [
     roteiroSidebar,
     'URL da visão geral de analytics no roteiro',
@@ -699,63 +721,197 @@ const expectedContent = [
   ],
   [
     abertura,
-    'título completo da série na abertura',
-    'Arquitetura Evolutiva e System Design na Prática: Como projetar, proteger e observar uma plataforma SaaS com arquitetura agnóstica e Inteligência Artificial',
+    'título SEO da série na abertura',
+    'Plataforma de Referência: Arquitetura Evolutiva e System Design na Prática — DIO',
   ],
-  [abertura, 'resumo de 30 segundos na abertura', 'Em 30 segundos'],
-  [abertura, 'abertura usa projeção local', 'valida a referência pela projeção local'],
+  [abertura, 'seção de introdução na abertura', 'Introdução'],
+  [abertura, 'introdução do curso na abertura', 'Bem-vindo ao curso'],
   [
     abertura,
-    'abertura descreve a borda como implementada',
-    'a borda de rede e o caminho de dados já estão implementados',
+    'nome completo do curso na abertura',
+    'Plataforma de Referência: Arquitetura Evolutiva e System Design na Prática',
   ],
+  [abertura, 'abertura apresenta o workshop', 'Neste workshop, vamos guiar você'],
+  [abertura, 'abertura usa Architecture Decision Record', 'Architecture Decision Record'],
+  [abertura, 'seção sobre mim na abertura', 'Sobre mim'],
+  [abertura, 'foto do GitHub do autor', 'github.com/thpoiani.png'],
+  [abertura, 'autor Thiago Poiani', 'Thiago Poiani'],
+  [abertura, 'cargo do autor', 'Principal Software Engineer at Skip'],
+  [abertura, 'LinkedIn do autor', 'linkedin.com/in/thpoiani'],
+  [abertura, 'data da abertura', '08/12 às 20h'],
+  [abertura, 'data da sessão 01', '09/12 às 19h'],
+  [abertura, 'data da sessão 02', '16/12 às 19h'],
+  [abertura, 'data da sessão 03', '19/12 às 10h'],
+  [abertura, 'rodapé com site da DIO', 'href="https://www.dio.me/"'],
   [
     abertura,
-    'abertura descreve o caminho de dados como implementado',
-    'A Live 2 adiciona o caminho analítico',
+    'rodapé com GitHub da DIO',
+    'href="https://github.com/digitalinnovationone"',
   ],
+  [abertura, 'rodapé com central de ajuda', 'href="https://help.dio.me/pt-BR/"'],
+  [abertura, 'rodapé com termos de uso', 'href="https://www.dio.me/terms"'],
   [
     abertura,
-    'nota da topologia alvo da abertura',
-    'a aresta de validação síncrona no diagrama representa a topologia alvo',
+    'rodapé com políticas de privacidade',
+    'href="https://www.dio.me/policies"',
   ],
+  [abertura, 'rodapé com canal LGPD', 'mailto:lgpd@dio.me'],
+  [abertura, 'rodapé com copyright', 'Todos os direitos reservados'],
   [abertura, 'sidebar do curso', 'theme-doc-sidebar'],
-  [abertura, 'fundamento recolhível na abertura', '<details'],
-  [abertura, 'topologia alvo em notação C4 na abertura', 'C4 Context'],
-  [abertura, 'referência DIO na abertura', 'dio.me'],
-  [abertura, 'referência AWS Well-Architected na abertura', 'Well-Architected'],
-  [abertura, 'referência CNCF na abertura', 'landscape.cncf.io'],
-  [abertura, 'referência Martin Fowler na abertura', 'martinfowler.com'],
-  [abertura, 'referência Mark Richards na abertura', 'developertoarchitect.com'],
+  [
+    abertura,
+    'link da abertura para a motivação',
+    'href="/dio-reference-architecture/motivacao"',
+  ],
+  [
+    abertura,
+    'link da abertura para o cronograma',
+    'href="/dio-reference-architecture/cronograma"',
+  ],
   [
     abertura,
     'link da abertura para a página de contexto',
     'href="/dio-reference-architecture/contexto"',
   ],
+  [motivacao, 'página de motivação', 'Motivação'],
+  [motivacao, 'motivação explica a plataforma de referência', 'Por que uma plataforma de referência'],
+  [motivacao, 'motivação estuda produto em evolução', 'Por que estudar um produto em evolução'],
+  [motivacao, 'motivação fala para estudantes', 'Estudante e início de carreira'],
+  [motivacao, 'motivação fala para júniores', 'Júnior e pleno em início de carreira'],
+  [motivacao, 'motivação fala para sêniores', 'Sênior'],
+  [motivacao, 'motivação fala para staff e principal', 'Staff, Principal +'],
+  [motivacao, 'motivação organiza o repositório', 'Como este repositório está organizado'],
+  [motivacao, 'motivação descreve services', 'services/'],
+  [motivacao, 'motivação descreve platform', 'platform/'],
+  [motivacao, 'motivação descreve ADRs', 'docs/adr/'],
+  [motivacao, 'motivação descreve scratch', '.scratch/plataforma/'],
+  [motivacao, 'motivação descreve scripts', 'scripts/'],
   [
-    abertura,
-    'link da abertura para o catálogo implementado',
-    'href="/dio-reference-architecture/arquitetura-inicial/catalogo"',
+    motivacao,
+    'motivação linka o repositório',
+    'https://github.com/thpoiani/dio-reference-architecture',
   ],
-  [slides, 'página de slides', 'Slides'],
+  [
+    motivacao,
+    'motivação linka a pasta website',
+    'https://github.com/thpoiani/dio-reference-architecture/tree/main/website',
+  ],
+  [
+    motivacao,
+    'motivação linka a pasta services',
+    'https://github.com/thpoiani/dio-reference-architecture/tree/main/services',
+  ],
+  [
+    motivacao,
+    'motivação linka a pasta platform',
+    'https://github.com/thpoiani/dio-reference-architecture/tree/main/platform',
+  ],
+  [
+    motivacao,
+    'motivação linka a pasta docs/adr',
+    'https://github.com/thpoiani/dio-reference-architecture/tree/main/docs/adr',
+  ],
+  [
+    motivacao,
+    'motivação linka a pasta .scratch',
+    'https://github.com/thpoiani/dio-reference-architecture/tree/main/.scratch/plataforma',
+  ],
+  [
+    motivacao,
+    'motivação linka a pasta scripts',
+    'https://github.com/thpoiani/dio-reference-architecture/tree/main/scripts',
+  ],
+  [motivacao, 'motivação cita SDD', 'Spec Driven Development'],
+  [motivacao, 'motivação cita a sigla SDD', 'SDD'],
+  [
+    motivacao,
+    'motivação linka o curso de SDD',
+    'https://github.com/thpoiani/dio-spec-driven-development',
+  ],
+  [motivacao, 'motivação narra a evolução', 'Como a plataforma evoluiu'],
+  [motivacao, 'evolução começa em pagamentos', 'Pagamentos e fronteira PCI'],
+  [motivacao, 'evolução passa por segmentação', 'Segmentação de rede'],
+  [motivacao, 'evolução passa por borda', 'Borda e API gateway'],
+  [motivacao, 'evolução passa por analytics', 'Dados e analytics'],
+  [motivacao, 'evolução chega em observabilidade', 'Observabilidade e SRE'],
+  [motivacao, 'motivação mostra C4 atual', 'C4 Context'],
+  [motivacao, 'C4 atual da plataforma', 'arquitetura atual da plataforma'],
+  [motivacao, 'C4 inclui PostgreSQL', 'PostgreSQL'],
+  [motivacao, 'C4 inclui Fluent Bit', 'Fluent Bit'],
+  [
+    motivacaoFonte,
+    'diagrama de motivação inclui analytics',
+    'ANALYTICS · lakehouse e BI',
+  ],
+  [motivacao, 'referência DIO', 'dio.me'],
+  [motivacao, 'referência AWS Well-Architected', 'Well-Architected'],
+  [motivacao, 'referência CNCF', 'landscape.cncf.io'],
+  [motivacao, 'referência Martin Fowler', 'martinfowler.com'],
+  [motivacao, 'referência Mark Richards', 'developertoarchitect.com'],
+  [cronograma, 'página de cronograma', 'Cronograma'],
+  [cronograma, 'cronograma repete a abertura', '08/12 às 20h'],
+  [cronograma, 'cronograma repete a sessão 01', '09/12 às 19h'],
+  [cronograma, 'cronograma repete a sessão 02', '16/12 às 19h'],
+  [cronograma, 'cronograma repete a sessão 03', '19/12 às 10h'],
+  [cronograma, 'cronograma descreve networking e borda', 'Networking e borda'],
+  [cronograma, 'cronograma descreve dados e analytics', 'Dados e analytics'],
+  [cronograma, 'cronograma descreve observabilidade e SRE', 'Observabilidade e SRE'],
+  [cronograma, 'sessão 01 explica o problema de exposição', 'superfície de exposição cresce'],
+  [cronograma, 'sessão 01 explica a decisão de zonas', 'separar zonas de confiança'],
+  [cronograma, 'sessão 02 explica o problema do OLTP', 'competir com o banco operacional'],
+  [cronograma, 'sessão 02 explica o caminho analítico', 'caminho analítico separado'],
+  [cronograma, 'sessão 03 explica o problema de investigação', 'sinais estão'],
+  [cronograma, 'sessão 03 explica a centralização', 'centralizar logs, traces e métricas'],
+  [cronograma, 'cronograma lista a tag da Live 01', 'v0.1.0+live01.networking'],
+  [cronograma, 'cronograma lista a tag da Live 02', 'v0.3.0+live02.analytics'],
+  [cronograma, 'cronograma lista a tag da Live 03', 'v0.4.0+live03.observability'],
+  [
+    cronograma,
+    'link do cronograma para observabilidade',
+    'href="/dio-reference-architecture/observabilidade/visao-geral"',
+  ],
+  [
+    cronograma,
+    'link do cronograma para SRE',
+    'href="/dio-reference-architecture/sre/visao-geral"',
+  ],
   [contexto, 'página de contexto', 'Contexto da plataforma'],
   [contexto, 'tema Arquitetura Evolutiva', 'Arquitetura Evolutiva'],
   [contexto, 'tema System Design', 'System Design'],
   [contexto, 'tema Arquitetura de Referência', 'Arquitetura de Referência'],
-  [contexto, 'tema Observabilidade', 'Observabilidade'],
-  [contexto, 'tema SRE', 'SRE'],
-  [contexto, 'evolução como conteúdo', 'evolução é o conteúdo'],
+  [contexto, 'referência é ponto de comparação', 'Ela serve como'],
+  [contexto, 'referência cita ADR', 'Architecture Decision Record'],
   [
     contexto,
     'agnosticidade como decisão de produto',
     'Agnosticidade é decisão de produto',
   ],
-  [contexto, 'agnosticidade em relação a nuvem e fornecedores', 'nuvem e fornecedores'],
-  [contexto, 'IA como tema de observabilidade e operação', 'tema de observabilidade e operação'],
+  [contexto, 'agnosticidade em relação a nuvem e fornecedor', 'nuvem e fornecedor'],
+  [contexto, 'agnosticidade cita CNCF', 'Cloud Native Computing Foundation (CNCF)'],
   [
     contexto,
-    'nenhuma implementação de IA prometida nesta etapa',
-    'nenhum agente é implementado nesta etapa',
+    'contexto recomenda Fundamentals of Software Architecture',
+    'Fundamentals of Software Architecture',
+  ],
+  [
+    contexto,
+    'contexto recomenda Domain-Driven Design',
+    'Domain-Driven Design: Tackling Complexity',
+  ],
+  [
+    contexto,
+    'contexto recomenda Implementing Domain-Driven Design',
+    'Implementing Domain-Driven Design',
+  ],
+  [
+    contexto,
+    'contexto linka Fundamentals no O’Reilly',
+    'https://www.oreilly.com/library/view/fundamentals-of-software/9781098175504/',
+  ],
+  [
+    contexto,
+    'contexto exibe capa de Fundamentals',
+    'https://learning.oreilly.com/library/cover/9781098175504/360w/',
   ],
   [
     contexto,
@@ -772,6 +928,22 @@ const expectedContent = [
     componentes,
     'link de volta ao contexto',
     'href="/dio-reference-architecture/contexto"',
+  ],
+  [
+    componentes,
+    'componentes recomendam The Product-Minded Engineer',
+    'The Product-Minded Engineer',
+  ],
+  [componentes, 'componentes citam Drew Hoskins', 'Drew Hoskins'],
+  [
+    componentes,
+    'componentes linkam o livro no O’Reilly',
+    'https://www.oreilly.com/library/view/the-product-minded-engineer/9781098173722/',
+  ],
+  [
+    componentes,
+    'componentes exibem a capa do livro',
+    'https://learning.oreilly.com/library/cover/9781098173722/360w/',
   ],
   [
     componentes,
@@ -810,72 +982,8 @@ const expectedContent = [
   [
     componentes,
     'link da necessidade dos componentes para o ADR-0001',
-    'href="/dio-reference-architecture/adr/0001"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md"',
   ],
-  [adr, 'ADR-0001 publicado', 'ADR-0001'],
-  [adr, 'papel dos componentes', 'Papel dos componentes no SaaS'],
-  [
-    adr,
-    'motivo de produto do ADR linkado à página anterior',
-    'href="/dio-reference-architecture/componentes">necessidade de produto dos três componentes',
-  ],
-  [
-    adr,
-    'papel do catálogo',
-    'expõe e mantém conhecimento de produtos',
-  ],
-  [
-    adr,
-    'papel dos pedidos',
-    'coordena o ciclo de vida do pedido',
-  ],
-  [
-    adr,
-    'papel dos pagamentos',
-    'reconcilia o resultado do provedor',
-  ],
-  [adr, 'fronteira do catálogo', 'Catálogo não coordena a compra'],
-  [
-    adr,
-    'outra fronteira do catálogo',
-    'não guarda estado de pedido',
-  ],
-  [
-    adr,
-    'fronteira dos pedidos',
-    'Pedidos não guarda o conhecimento de produtos',
-  ],
-  [
-    adr,
-    'outra fronteira dos pedidos',
-    'não reconcilia o resultado do provedor',
-  ],
-  [
-    adr,
-    'fronteira dos pagamentos',
-    'Pagamentos não decide se o pedido é válido',
-  ],
-  [
-    adr,
-    'outra fronteira dos pagamentos',
-    'não substitui o catálogo como fonte do que é oferecido',
-  ],
-  [adr, 'colaboração em termos de papel', 'Colaboração por papel'],
-  [
-    adr,
-    'colaboração sem sintaxe de contrato ou tecnologia',
-    'sem definir sintaxe de contrato, eventos ou tecnologias',
-  ],
-  [adr, 'linguagem ubíqua', 'linguagem ubíqua'],
-  [adr, 'termo Produto no contexto Catálogo', 'Produto — contexto Catálogo'],
-  [adr, 'termo Pedido no contexto Pedidos', 'Pedido — contexto Pedidos'],
-  [adr, 'termo Pagamento no contexto Pagamentos', 'Pagamento — contexto Pagamentos'],
-  [
-    adr,
-    'decisões técnicas reservadas',
-    'Decisões técnicas detalhadas de stack, contrato, evento e persistência ficam explicitamente reservadas para os ADRs de domínio',
-  ],
-  [adr, 'nenhum componente implementado', 'Nenhum componente é implementado'],
   [
     componentes,
     'link da necessidade dos componentes para a especificação do catálogo',
@@ -884,7 +992,7 @@ const expectedContent = [
   [
     catalogo,
     'especificação de produto do catálogo',
-    'Especificação de produto — catálogo',
+    'Catálogo |',
   ],
   [
     catalogo,
@@ -954,7 +1062,7 @@ const expectedContent = [
   [
     pedidos,
     'especificação de produto de pedidos',
-    'Especificação de produto — pedidos',
+    'Pedidos |',
   ],
   [
     pedidos,
@@ -1034,7 +1142,7 @@ const expectedContent = [
   [
     pedidos,
     'origem da projeção no ADR-0020',
-    'href="/dio-reference-architecture/adr/0020"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md"',
   ],
   [
     pedidos,
@@ -1059,7 +1167,7 @@ const expectedContent = [
   [
     pagamentos,
     'especificação de produto de pagamentos',
-    'Especificação de produto — pagamentos',
+    'Pagamentos |',
   ],
   [
     pagamentos,
@@ -1119,296 +1227,17 @@ const expectedContent = [
   [
     catalogo,
     'link da especificação do catálogo para o ADR-0002',
-    'href="/dio-reference-architecture/adr/0002"',
-  ],
-  [adrCatalogo, 'ADR-0002 publicado', 'ADR-0002'],
-  [
-    adrCatalogo,
-    'título das decisões técnicas do catálogo',
-    'Decisões técnicas do catálogo',
-  ],
-  [
-    adrCatalogo,
-    'origem na especificação de produto',
-    'href="/dio-reference-architecture/fundamentos/especificacoes/catalogo">especificação de produto do catálogo',
-  ],
-  [adrCatalogo, 'Node.js com NestJS', 'Node.js com NestJS'],
-  [
-    adrCatalogo,
-    'Neo4j como resposta ao relacionamento',
-    'persiste em Neo4j',
-  ],
-  [
-    adrCatalogo,
-    'motivo de Node.js com NestJS',
-    'sem exigir a mesma linguagem dos outros domínios',
-  ],
-  [
-    adrCatalogo,
-    'justificativa do grafo',
-    'o grafo mantém o relacionamento como parte do modelo',
-  ],
-  [
-    adrCatalogo,
-    'REST como decisão de consulta',
-    'consulta de produtos é exposta em REST',
-  ],
-  [
-    adrCatalogo,
-    'gRPC como decisão de validação',
-    'validação para pedidos é exposta em gRPC como chamada unária de validação',
-  ],
-  [
-    adrCatalogo,
-    'Kafka como decisão de eventos',
-    'eventos de produto são publicados no Kafka',
-  ],
-  [adrCatalogo, 'JSON como formato base', 'JSON como formato base'],
-  [
-    adrCatalogo,
-    'Avro como discussão futura',
-    'Avro com registro de schemas fica como discussão futura',
-  ],
-  [adrCatalogo, 'alternativa de banco relacional', 'Banco relacional'],
-  [
-    adrCatalogo,
-    'motivo da rejeição do banco relacional',
-    'não adotado porque as consultas de relacionamento',
-  ],
-  [
-    adrCatalogo,
-    'alternativa de formato de evento com motivo',
-    '<strong>Outro formato de evento:</strong> Avro com registro de schemas não foi adotado agora porque o laboratório prioriza legibilidade e baixo atrito',
-  ],
-  [
-    adrCatalogo,
-    'Liquibase como mecanismo único de migração',
-    'Liquibase é o mecanismo único de migração',
-  ],
-  [
-    adrCatalogo,
-    'extensão Neo4j mantida pela comunidade',
-    'extensão mantida pela comunidade',
-  ],
-  [
-    adrCatalogo,
-    'imagem com a extensão instalada',
-    'a imagem do banco precisa incluir essa extensão',
-  ],
-  [
-    adrCatalogo,
-    'padrão de domínio adotado',
-    'Domain-Driven Design tático',
-  ],
-  [
-    adrCatalogo,
-    'sem biblioteca de domínio compartilhada',
-    'sem biblioteca de domínio compartilhada',
-  ],
-  [
-    adrCatalogo,
-    'nenhum artefato criado',
-    'Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md"',
   ],
   [
     pedidos,
     'link da especificação de pedidos para o ADR-0003',
-    'href="/dio-reference-architecture/adr/0003"',
-  ],
-  [adrPedidos, 'ADR-0003 publicado', 'ADR-0003'],
-  [
-    adrPedidos,
-    'título das decisões técnicas de pedidos',
-    'Decisões técnicas de pedidos',
-  ],
-  [
-    adrPedidos,
-    'origem na especificação de produto',
-    'href="/dio-reference-architecture/fundamentos/especificacoes/pedidos">especificação de produto de pedidos',
-  ],
-  [adrPedidos, 'Java 21 com Spring Boot', 'Java 21 com Spring Boot'],
-  [adrPedidos, 'MySQL como persistência', 'persiste em MySQL'],
-  [
-    adrPedidos,
-    'justificativa do ciclo de vida',
-    'O ciclo de vida do pedido é sequencial',
-  ],
-  [
-    adrPedidos,
-    'contrato REST de criação',
-    'A criação de pedido é exposta em REST por <code>POST /pedidos</code>',
-  ],
-  [
-    adrPedidos,
-    'contrato REST de consulta',
-    'a consulta é exposta em REST por <code>GET /pedidos/{id}</code>, com o estado atual do ciclo de vida',
-  ],
-  [
-    adrPedidos,
-    'chamada gRPC unary ao catálogo',
-    'A chamada é gRPC unary ao catálogo',
-  ],
-  [
-    adrPedidos,
-    'validação síncrona e camada anti-corrupção',
-    'usada como validação síncrona e camada anti-corrupção',
-  ],
-  [adrPedidos, 'prazo explícito', 'O prazo é de 2 segundos'],
-  [
-    adrPedidos,
-    'códigos de status explícitos',
-    'OK, NOT_FOUND, FAILED_PRECONDITION e UNAVAILABLE',
-  ],
-  [
-    adrPedidos,
-    'evento de pedido criado no Kafka',
-    'O evento pedido criado é publicado no Kafka',
-  ],
-  [adrPedidos, 'JSON como formato base', 'JSON como formato base'],
-  [
-    adrPedidos,
-    'alternativa de banco de documentos com motivo',
-    '<strong>Banco de documentos:</strong> não adotado porque as transições do ciclo de vida',
-  ],
-  [
-    adrPedidos,
-    'alternativa de validação assíncrona com motivo',
-    '<strong>Validação assíncrona por evento:</strong> não adotada porque o pedido precisa da resposta do catálogo',
-  ],
-  [
-    adrPedidos,
-    'padrão de domínio adotado',
-    'Domain-Driven Design tático',
-  ],
-  [
-    adrPedidos,
-    'sem biblioteca de domínio compartilhada',
-    'sem biblioteca de domínio compartilhada',
-  ],
-  [
-    adrPedidos,
-    'nenhum artefato criado',
-    'Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado',
-  ],
-  [
-    adrPedidos,
-    'efeito do prazo na disponibilidade do catálogo',
-    'O prazo de 2 segundos faz da disponibilidade da validação no catálogo parte do contrato entre os dois contextos',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md"',
   ],
   [
     pagamentos,
     'link da especificação de pagamentos para o ADR-0004',
-    'href="/dio-reference-architecture/adr/0004"',
-  ],
-  [adrPagamentos, 'ADR-0004 publicado', 'ADR-0004'],
-  [
-    adrPagamentos,
-    'título das decisões técnicas de pagamentos',
-    'Decisões técnicas de pagamentos',
-  ],
-  [
-    adrPagamentos,
-    'origem na especificação de produto',
-    'href="/dio-reference-architecture/fundamentos/especificacoes/pagamentos">especificação de produto de pagamentos',
-  ],
-  [
-    adrPagamentos,
-    'Python com FastAPI e webhook simulado',
-    'Python com FastAPI e webhook simulado',
-  ],
-  [
-    adrPagamentos,
-    'motivo do Python com FastAPI e do webhook simulado',
-    'A necessidade é receber e reconhecer a confirmação ou a falha da cobrança sem depender de um provedor real; FastAPI mantém esse ponto de entrada pequeno e direto',
-  ],
-  [
-    adrPagamentos,
-    'eventos publicados no Kafka em JSON',
-    '<strong>Pagamento aprovado</strong> e <strong>Pagamento falhado</strong> são publicados no Kafka com JSON como formato base',
-  ],
-  [
-    adrPagamentos,
-    'conteúdo dos eventos',
-    'Cada evento carrega o identificador do pedido e o resultado reconhecido',
-  ],
-  [
-    adrPagamentos,
-    'escopo didático sem regras financeiras complexas',
-    'Regras financeiras complexas ficam fora de escopo por decisão didática',
-  ],
-  [
-    adrPagamentos,
-    'alternativa de linguagem diferente com motivo',
-    '<strong>Linguagem diferente:</strong> não adotada porque o laboratório não precisa adotar a estrutura dos outros serviços',
-  ],
-  [
-    adrPagamentos,
-    'alternativa de integração real com motivo',
-    '<strong>Integração real com provedor:</strong> não adotada porque o laboratório precisa de um resultado controlável e repetível',
-  ],
-  [
-    adrPagamentos,
-    'padrão de domínio adotado',
-    'Domain-Driven Design tático',
-  ],
-  [
-    adrPagamentos,
-    'sem biblioteca de domínio compartilhada',
-    'sem biblioteca de domínio compartilhada',
-  ],
-  [
-    adrPagamentos,
-    'nenhum artefato criado',
-    'Nenhum código, contrato versionado, migração aplicada ou infraestrutura é criado',
-  ],
-  [
-    adrPagamentos,
-    'efeito do webhook simulado no laboratório',
-    'O webhook simulado torna a forma do resultado do provedor parte do laboratório',
-  ],
-  [adrCasosDeUso, 'ADR-0005 publicado', 'Casos de uso e DTOs no catálogo'],
-  [
-    adrCasosDeUso,
-    'casos de uso independentes de HTTP',
-    'Cada operação didática de escrita é um caso de uso com',
-  ],
-  [adrCloudEvents, 'ADR-0006 publicado', 'CloudEvents e nomenclatura de tópicos'],
-  [
-    adrCloudEvents,
-    'tópico do catálogo',
-    'dio.catalogo.produto.v1',
-  ],
-  [adrDistroless, 'ADR-0007 publicado', 'Imagens distroless dos runtimes'],
-  [
-    adrDistroless,
-    'runtime Node distroless nonroot',
-    'gcr.io/distroless/nodejs26-debian13:nonroot',
-  ],
-  [
-    adrDistroless,
-    'runtime Java distroless nonroot',
-    'gcr.io/distroless/java21-debian13:nonroot',
-  ],
-  [
-    adrDistroless,
-    'runtime Python distroless nonroot',
-    'gcr.io/distroless/python3-debian13:nonroot',
-  ],
-  [
-    adrDistroless,
-    'Python 3.14 preservado na imagem distroless',
-    'copia o interpretador 3.14, <code>libpython3.14</code> e a stdlib',
-  ],
-  [adrTestes, 'ADR-0008 publicado', 'Estratégia de testes do catálogo'],
-  [
-    adrTestes,
-    'seams acordados',
-    'testados por <code>Input</code>/<code>Output</code> com fakes em memória',
-  ],
-  [
-    abertura,
-    'link da abertura para o glossário',
-    'href="/dio-reference-architecture/fundamentos/glossario"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md"',
   ],
   [glossario, 'glossário publicado', 'Glossário da linguagem ubíqua'],
   [
@@ -1451,47 +1280,52 @@ const expectedContent = [
   [
     glossario,
     'origem no catálogo',
-    'href="/dio-reference-architecture/fundamentos/especificacoes/catalogo">Especificação de produto — catálogo',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/catalogo">Catálogo',
   ],
   [
     glossario,
     'origem nos pedidos',
-    'href="/dio-reference-architecture/fundamentos/especificacoes/pedidos">Especificação de produto — pedidos',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pedidos">Pedidos',
   ],
   [
     glossario,
     'origem nos pagamentos',
-    'href="/dio-reference-architecture/fundamentos/especificacoes/pagamentos">Especificação de produto — pagamentos',
+    'href="/dio-reference-architecture/fundamentos/especificacoes/pagamentos">Pagamentos',
   ],
   [
     glossario,
     'origem no ADR-0001',
-    'href="/dio-reference-architecture/adr/0001">ADR-0001 — Papel dos componentes no SaaS',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md"',
   ],
   [
     glossario,
     'origem no ADR-0002',
-    'href="/dio-reference-architecture/adr/0002">ADR-0002 — Decisões técnicas do catálogo',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md"',
   ],
   [
     glossario,
     'origem no ADR-0003',
-    'href="/dio-reference-architecture/adr/0003">ADR-0003 — Decisões técnicas de pedidos',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md"',
   ],
   [
     glossario,
     'origem no ADR-0004',
-    'href="/dio-reference-architecture/adr/0004">ADR-0004 — Decisões técnicas de pagamentos',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md"',
   ],
   [
     catalogoImplementado,
-    'página do catálogo implementado em notação C4',
-    'C4 Container',
+    'título da página de catálogo',
+    '<h1>Catálogo</h1>',
   ],
   [
     catalogoImplementado,
-    'resumo de 30 segundos do catálogo implementado',
-    'Em 30 segundos',
+    'limites da página de catálogo implementado',
+    'Limites desta página',
+  ],
+  [
+    catalogoImplementado,
+    'exemplo do catálogo usa a borda',
+    'http://localhost:8080/produtos/prod-01',
   ],
   [
     catalogoImplementado,
@@ -1546,27 +1380,27 @@ const expectedContent = [
   [
     catalogoImplementado,
     'origem no ADR-0002',
-    'href="/dio-reference-architecture/adr/0002"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md"',
   ],
   [
     catalogoImplementado,
     'origem no ADR-0005',
-    'href="/dio-reference-architecture/adr/0005"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0005-casos-de-uso-e-dtos-no-catalogo.md"',
   ],
   [
     catalogoImplementado,
     'origem no ADR-0006',
-    'href="/dio-reference-architecture/adr/0006"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0006-cloudevents-e-nomenclatura-de-topicos.md"',
   ],
   [
     catalogoImplementado,
     'origem no ADR-0007',
-    'href="/dio-reference-architecture/adr/0007"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0007-imagens-distroless.md"',
   ],
   [
     catalogoImplementado,
     'origem no ADR-0008',
-    'href="/dio-reference-architecture/adr/0008"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0008-estrategia-de-testes-do-catalogo.md"',
   ],
   [
     catalogoImplementado,
@@ -1594,24 +1428,29 @@ const expectedContent = [
     'dio.catalogo.produto.v1',
   ],
   [
-    abertura,
-    'link da abertura para a página de pedidos implementados',
+    motivacao,
+    'link da motivação para a página de pedidos implementados',
     'href="/dio-reference-architecture/arquitetura-inicial/pedidos"',
   ],
   [
-    abertura,
-    'link da abertura para a página de pagamentos implementados',
+    motivacao,
+    'link da motivação para a página de pagamentos implementados',
     'href="/dio-reference-architecture/arquitetura-inicial/pagamentos"',
   ],
   [
     pedidosImplementados,
-    'página de pedidos implementados em notação C4',
-    'C4 Container',
+    'título da página de pedidos',
+    '<h1>Pedidos</h1>',
   ],
   [
     pedidosImplementados,
-    'resumo de 30 segundos de pedidos implementados',
-    'Em 30 segundos',
+    'limites da página de pedidos implementados',
+    'Limites desta página',
+  ],
+  [
+    pedidosImplementados,
+    'exemplo de pedidos usa a borda',
+    'http://localhost:8080/pedidos',
   ],
   [
     pedidosImplementados,
@@ -1666,7 +1505,7 @@ const expectedContent = [
   [
     pedidosImplementados,
     'porta que publica eventos',
-    'http://localhost:8083/pedidos',
+    'http://localhost:8080/pedidos',
   ],
   [
     pedidosImplementados,
@@ -1676,47 +1515,47 @@ const expectedContent = [
   [
     pedidosImplementados,
     'origem no ADR-0003',
-    'href="/dio-reference-architecture/adr/0003"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0009',
-    'href="/dio-reference-architecture/adr/0009"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0009-camadas-casos-de-uso-e-java-21-em-pedidos.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0010',
-    'href="/dio-reference-architecture/adr/0010"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0010-contrato-rest-e-ciclo-de-vida-de-pedidos.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0011',
-    'href="/dio-reference-architecture/adr/0011"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0011-persistencia-mysql-e-migracao-de-pedidos.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0012',
-    'href="/dio-reference-architecture/adr/0012"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0012-camada-anti-corrup%C3%A7%C3%A3o-para-validacao-grpc.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0013',
-    'href="/dio-reference-architecture/adr/0013"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0013-cloudevents-e-topico-de-pedidos.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0014',
-    'href="/dio-reference-architecture/adr/0014"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0014-runtime-java-21-e-testes-de-pedidos.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0019',
-    'href="/dio-reference-architecture/adr/0019"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md"',
   ],
   [
     pedidosImplementados,
     'origem no ADR-0020',
-    'href="/dio-reference-architecture/adr/0020"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md"',
   ],
   [
     pedidosImplementados,
@@ -1748,27 +1587,15 @@ const expectedContent = [
     'diagrama de pedidos implementado contém borda SSE',
     'POST /pedidos e SSE',
   ],
-  [adrPedidosCasosDeUso, 'ADR-0009 publicado', 'ADR-0009'],
-  [adrPedidosCasosDeUso, 'camadas e Java 21 no ADR-0009', 'Java 21 de propósito'],
-  [adrPedidosContrato, 'ADR-0010 publicado', 'ADR-0010'],
-  [adrPedidosContrato, 'contrato REST no ADR-0010', 'POST /pedidos'],
-  [adrPedidosPersistencia, 'ADR-0011 publicado', 'ADR-0011'],
-  [adrPedidosPersistencia, 'migração única no ADR-0011', 'Liquibase 5.0.4'],
-  [adrPedidosAntiCorrupcao, 'ADR-0012 publicado', 'ADR-0012'],
-  [adrPedidosAntiCorrupcao, 'porta de validação no ADR-0012', 'ReferenciaValidator'],
-  [adrPedidosEventos, 'ADR-0013 publicado', 'ADR-0013'],
-  [adrPedidosEventos, 'tópico de pedidos no ADR-0013', 'dio.pedidos.v1'],
-  [adrPedidosTestes, 'ADR-0014 publicado', 'ADR-0014'],
-  [adrPedidosTestes, 'runtime fixado no ADR-0014', 'java.version=21'],
   [
     pagamentosImplementado,
-    'página de pagamentos implementados em notação C4',
-    'C4 Container',
+    'título da página de pagamentos',
+    '<h1>Pagamentos</h1>',
   ],
   [
     pagamentosImplementado,
-    'resumo de 30 segundos de pagamentos implementados',
-    'Em 30 segundos',
+    'limites da página de pagamentos implementados',
+    'Limites desta página',
   ],
   [
     pagamentosImplementado,
@@ -1838,32 +1665,32 @@ const expectedContent = [
   [
     pagamentosImplementado,
     'origem no ADR-0004',
-    'href="/dio-reference-architecture/adr/0004"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md"',
   ],
   [
     pagamentosImplementado,
     'origem no ADR-0015',
-    'href="/dio-reference-architecture/adr/0015"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0015-camadas-casos-de-uso-e-ddd-em-pagamentos.md"',
   ],
   [
     pagamentosImplementado,
     'origem no ADR-0016',
-    'href="/dio-reference-architecture/adr/0016"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0016-contrato-do-webhook-e-resultado-de-pagamentos.md"',
   ],
   [
     pagamentosImplementado,
     'origem no ADR-0017',
-    'href="/dio-reference-architecture/adr/0017"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0017-postgres-migracao-e-preparacao-para-cdc.md"',
   ],
   [
     pagamentosImplementado,
     'origem no ADR-0018',
-    'href="/dio-reference-architecture/adr/0018"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0018-cloudevents-runtime-e-testes-de-pagamentos.md"',
   ],
   [
     pagamentosImplementado,
     'origem no ADR-0019',
-    'href="/dio-reference-architecture/adr/0019"',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md"',
   ],
   [
     pagamentosImplementado,
@@ -1890,66 +1717,15 @@ const expectedContent = [
     'diagrama de pagamentos implementado contém tópico',
     'Kafka · dio.pagamentos.v1',
   ],
-  [adrPagamentosCamadas, 'ADR-0015 publicado', 'ADR-0015'],
   [
-    adrPagamentosCamadas,
-    'camadas e DDD tático no ADR-0015',
-    'Casos de uso independentes de framework',
-  ],
-  [adrPagamentosContrato, 'ADR-0016 publicado', 'ADR-0016'],
-  [
-    adrPagamentosContrato,
-    'contrato do webhook no ADR-0016',
-    'POST /webhooks/pagamentos',
-  ],
-  [adrPagamentosPersistencia, 'ADR-0017 publicado', 'ADR-0017'],
-  [
-    adrPagamentosPersistencia,
-    'preparação para CDC no ADR-0017',
-    'wal_level=logical',
-  ],
-  [adrPagamentosEventos, 'ADR-0018 publicado', 'ADR-0018'],
-  [
-    adrPagamentosEventos,
-    'runtime fixado no ADR-0018',
-    '3.14',
-  ],
-  [adrAutorizacao, 'ADR-0019 publicado', 'ADR-0019'],
-  [
-    adrAutorizacao,
-    'comando de autorização no ADR-0019',
-    'AutorizarPagamento',
-  ],
-  [
-    adrAutorizacao,
-    'fronteira PCI no ADR-0019',
-    'O laboratório continua sem certificados reais',
-  ],
-  [
-    adrAutorizacao,
-    'contradições registradas no ADR-0019',
-    'Contradiz o ADR-0004',
-  ],
-  [adrProjecao, 'ADR-0020 publicado', 'ADR-0020'],
-  [
-    adrProjecao,
-    'projeção local no ADR-0020',
-    'Projeção local substitui a chamada gRPC de validação',
-  ],
-  [
-    adrProjecao,
-    'contradições registradas no ADR-0020',
-    'Contradiz o ADR-0001',
-  ],
-  [
-    abertura,
-    'link da abertura para a jornada simulada',
+    motivacao,
+    'link da motivação para a jornada simulada',
     'href="/dio-reference-architecture/arquitetura-inicial/jornada-simulada"',
   ],
   [
-    abertura,
-    'origem no ADR-0019 na abertura',
-    'href="/dio-reference-architecture/adr/0019"',
+    motivacao,
+    'origem no ADR-0019 na motivação',
+    'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md"',
   ],
   [
     catalogoImplementado,
@@ -1966,8 +1742,8 @@ const expectedContent = [
     'link de pagamentos implementado para a jornada simulada',
     'href="/dio-reference-architecture/arquitetura-inicial/jornada-simulada"',
   ],
-  [jornadaSimulada, 'título C4 da jornada simulada', 'C4 Container — jornada simulada'],
-  [jornadaSimulada, 'resumo de 30 segundos na jornada simulada', 'Em 30 segundos'],
+  [jornadaSimulada, 'título da jornada simulada', '<h1>Jornada simulada</h1>'],
+  [jornadaSimulada, 'limites da jornada simulada', 'Limites desta página'],
   [jornadaSimulada, 'fundamento recolhível na jornada simulada', '<details'],
   [
     jornadaSimulada,
@@ -2004,13 +1780,13 @@ const expectedContent = [
     'link da jornada para pagamentos implementado',
     'href="/dio-reference-architecture/arquitetura-inicial/pagamentos"',
   ],
-  [jornadaSimulada, 'origem no ADR-0001', 'href="/dio-reference-architecture/adr/0001"'],
-  [jornadaSimulada, 'origem no ADR-0004', 'href="/dio-reference-architecture/adr/0004"'],
-  [jornadaSimulada, 'origem no ADR-0012', 'href="/dio-reference-architecture/adr/0012"'],
-  [jornadaSimulada, 'origem no ADR-0013', 'href="/dio-reference-architecture/adr/0013"'],
-  [jornadaSimulada, 'origem no ADR-0018', 'href="/dio-reference-architecture/adr/0018"'],
-  [jornadaSimulada, 'origem no ADR-0019', 'href="/dio-reference-architecture/adr/0019"'],
-  [jornadaSimulada, 'origem no ADR-0020', 'href="/dio-reference-architecture/adr/0020"'],
+  [jornadaSimulada, 'origem no ADR-0001', 'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md"'],
+  [jornadaSimulada, 'origem no ADR-0004', 'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md"'],
+  [jornadaSimulada, 'origem no ADR-0012', 'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0012-camada-anti-corrup%C3%A7%C3%A3o-para-validacao-grpc.md"'],
+  [jornadaSimulada, 'origem no ADR-0013', 'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0013-cloudevents-e-topico-de-pedidos.md"'],
+  [jornadaSimulada, 'origem no ADR-0018', 'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0018-cloudevents-runtime-e-testes-de-pagamentos.md"'],
+  [jornadaSimulada, 'origem no ADR-0019', 'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md"'],
+  [jornadaSimulada, 'origem no ADR-0020', 'href="https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md"'],
   [
     jornadaSimulada,
     'laboratório não é certificado PCI',
@@ -2024,7 +1800,7 @@ const expectedContent = [
   [
     jornadaSimulada,
     'expectativa de propagação antes da validação',
-    'aguarda o fato no tópico e a propagação para a projeção de pedidos',
+    'concede uma pausa para a propagação até a projeção de pedidos',
   ],
   [
     jornadaSimulada,
@@ -2072,7 +1848,7 @@ const expectedContent = [
   [
     abertura,
     'título SEO da home',
-    'Curso de Arquitetura Evolutiva e System Design na Prática — DIO',
+    'Plataforma de Referência: Arquitetura Evolutiva e System Design na Prática — DIO',
   ],
   [
     abertura,
@@ -2113,7 +1889,6 @@ const expectedContent = [
   [sitemap, 'sitemap contém networking', '/networking/visao-geral'],
   // Links antigos da DIO não podem voltar: /trilhas e /bootcamps respondem 404.
   [abertura, 'link válido de bootcamps da DIO', 'https://www.dio.me/bootcamp'],
-  [slides, 'slides marcados como noindex', 'noindex'],
 ];
 
 // === Conteúdo esperado ===
@@ -2391,7 +2166,52 @@ for (const route of Object.keys(pageCourses)) {
 }
 
 verifier.forbid(glossario, 'glossário sem CTA de curso', 'data-dio-course-cta');
-verifier.forbid(slides, 'slides sem CTA de curso', 'data-dio-course-cta');
+verifier.forbid(contexto, 'contexto sem resumo de 30 segundos', 'Em 30 segundos');
+verifier.forbid(
+  comunicacaoFundamentos,
+  'comunicação sem resumo de 30 segundos',
+  'Em 30 segundos',
+);
+verifier.forbid(
+  comunicacaoFundamentos,
+  'comunicação não deve chamar um estilo único de erro',
+  'O erro comum é usar um só estilo',
+);
+verifier.forbid(
+  comunicacaoFundamentos,
+  'comunicação não deve ter a seção Comando x evento',
+  'Comando x evento',
+);
+verifier.forbid(oQueEAdr, 'ADR sem resumo de 30 segundos', 'Em 30 segundos');
+verifier.forbid(catalogoImplementado, 'catálogo não deve usar a porta interna no exemplo', 'http://localhost:3000');
+verifier.forbid(pedidosImplementados, 'pedidos não deve usar a porta errada no exemplo', 'http://localhost:8083');
+verifier.forbid(
+  catalogoImplementado,
+  'catálogo sem título C4 Container',
+  'C4 Container',
+);
+verifier.forbid(
+  pedidosImplementados,
+  'pedidos sem título C4 Container',
+  'C4 Container',
+);
+verifier.forbid(
+  pagamentosImplementado,
+  'pagamentos sem título C4 Container',
+  'C4 Container',
+);
+verifier.forbid(
+  jornadaSimulada,
+  'jornada simulada sem título C4 Container',
+  'C4 Container',
+);
+verifier.forbid(
+  padroesArquitetura,
+  'padrões sem resumo de 30 segundos',
+  'Em 30 segundos',
+);
+verifier.forbid(padroesArquitetura, 'padrões sem C4 Model', 'C4 Model');
+verifier.forbid(padroesArquitetura, 'padrões sem CQRS', 'CQRS');
 for (const [page, label] of [
   [catalogo, 'especificação do catálogo'],
   [pedidos, 'especificação de pedidos'],
@@ -2431,11 +2251,6 @@ verifier.forbid(
   'abertura não pode voltar a validar no catálogo',
   'valida a referência no catálogo',
 );
-verifier.forbid(
-  adrBorda,
-  'ADR-0022 não pode chamar a borda de Live 2',
-  'discussão da Live 2',
-);
 
 // Um único item de navegação deve representar a página atual. Categorias
 // ancestrais podem aparecer expandidas/ativas, mas não podem criar um segundo
@@ -2463,7 +2278,6 @@ verifier.forbid(glossario, 'glossário sem sumário lateral', 'theme-doc-toc');
 
 // Cada termo do glossário pertence a um domínio e traz sua definição.
 for (const [term, domain, definition] of [
-  ['Contexto delimitado', 'Catálogo, pedidos e pagamentos', 'Fronteira explícita de responsabilidade'],
   ['Produto', 'Catálogo', 'A oferta que a empresa disponibiliza'],
   ['Categoria', 'Catálogo', 'O agrupamento que organiza produtos'],
   ['Produto relacionado', 'Catálogo', 'Outro produto conectado a um produto'],
@@ -2499,7 +2313,7 @@ for (const [term, domain, definition] of [
 // descreve o que existe agora, sem tecnologias reservadas aos outros contextos.
 for (const [pages, terms, label] of [
   [
-    [componentes, adr],
+    [componentes],
     ['Neo4j', 'Spring Boot', 'FastAPI', 'MySQL', 'Kafka'],
     'nenhuma escolha técnica de domínio antecipada',
   ],
@@ -2519,37 +2333,6 @@ for (const [pages, terms, label] of [
       verifier.forbid(page, label, forbidden);
     }
   }
-}
-
-// Cada ADR de domínio não antecipa as decisões dos outros contextos.
-for (const forbidden of ['MySQL', 'Spring Boot', 'FastAPI', 'webhook']) {
-  verifier.forbid(adrCatalogo, 'nenhuma decisão de outro domínio antecipada', forbidden);
-}
-for (const forbidden of [
-  'Neo4j',
-  'NestJS',
-  'Node.js',
-  'Liquibase',
-  'FastAPI',
-  'webhook',
-  'modelo de grafo',
-]) {
-  verifier.forbid(adrPedidos, 'nenhuma decisão de outro domínio antecipada', forbidden);
-}
-for (const forbidden of [
-  'Neo4j',
-  'Node.js',
-  'NestJS',
-  'Liquibase',
-  'modelo de grafo',
-  'MySQL',
-  'Java 21',
-  'Spring Boot',
-  'REST',
-  'gRPC',
-  'camada anti-corrupção',
-]) {
-  verifier.forbid(adrPagamentos, 'nenhuma decisão de outro domínio antecipada', forbidden);
 }
 
 // O glossário é linguagem de domínio: não apresenta estruturas ainda não escritas
@@ -2720,6 +2503,23 @@ for (const [page, label] of [
   }
 }
 
+verifier.check(
+  !fs.existsSync(path.join(website, 'build', 'fundamentos', 'adrs', 'index.html')),
+  'página separada de ADRs não deve existir',
+);
+verifier.check(
+  !fs.existsSync(path.join(website, 'build', 'adr')),
+  'páginas de ADR não devem ser geradas no site',
+);
+for (const file of fs.readdirSync(path.join(website, 'build'), { recursive: true })) {
+  if (typeof file !== 'string' || !file.endsWith('.html')) continue;
+  const html = fs.readFileSync(path.join(website, 'build', file), 'utf8');
+  verifier.check(
+    !html.includes('href="/dio-reference-architecture/adr/') && !html.includes('href="/adr/'),
+    `${file}: link de ADR não deve apontar para o site`,
+  );
+}
+
 verifier.finish(
-  'Build verificado: abertura, fundamentos, arquitetura inicial, networking, edge, analytics, observabilidade, SRE, ADRs 0001 a 0027, especificações, glossário, referências e slides presentes.',
+  'Build verificado: abertura, motivação, cronograma, fundamentos, arquitetura inicial, networking, edge, analytics, observabilidade, SRE, ADRs 0001 a 0027, especificações, glossário e referências presentes.',
 );

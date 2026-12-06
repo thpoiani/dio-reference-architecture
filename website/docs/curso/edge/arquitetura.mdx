@@ -10,8 +10,6 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">DNS · Caddy · Kong · redes · controles</p>
 
-## Em 30 segundos
-
 A borda tem duas camadas L7. O **Caddy** recebe a conexão pública, termina TLS, aplica WAF com Coraza/CRS e encaminha apenas rotas explícitas para o **Kong**. O Kong é interno, aplica políticas de API e escolhe o serviço de destino. Nenhum serviço, banco, broker ou CDE publica porta no host.
 
 ## Componentes
@@ -67,4 +65,4 @@ O Compose usa a rede `publica` para a entrada e a rede `interna` para a conversa
 | DDoS | Fora de escopo | CDN/provedor com proteção L3/L4 |
 | SIEM | Logs estruturados locais | Encaminhamento para SIEM com retenção e alertas |
 
-Os conceitos de reverse proxy, load balancer, API gateway, WAF e SIEM estão em [Conceitos](/edge/conceitos). A decisão registrada está no [ADR-0022](/adr/0022) e a implementação concreta em [Implementação](/edge/implementacao).
+Os conceitos de reverse proxy, load balancer, API gateway, WAF e SIEM estão em [Conceitos](/edge/conceitos). A decisão registrada está no [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) e a implementação concreta em [Implementação](/edge/implementacao).

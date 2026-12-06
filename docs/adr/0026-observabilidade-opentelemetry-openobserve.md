@@ -5,8 +5,8 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0021](/adr/0021) definiu a segmentação de rede, o [ADR-0022](/adr/0022)
-a borda e o [ADR-0025](/adr/0025) a governança do analytics. A Live 3 adiciona
+O [ADR-0021](./0021-segmentacao-de-rede-e-zonas-de-confianca.md) definiu a segmentação de rede, o [ADR-0022](./0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md)
+a borda e o [ADR-0025](./0025-rede-governanca-e-seguranca-do-analytics.md) a governança do analytics. A Live 3 adiciona
 telemetria sem criar rede nova e sem ampliar a CDE. Este ADR registra o caminho
 de logs, traces e métricas, o runtime do log driver e os limites explícitos da
 observabilidade do laboratório. A decisão é `accepted` em 2026-12-04.

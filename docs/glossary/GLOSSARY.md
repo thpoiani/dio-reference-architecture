@@ -18,7 +18,6 @@ Os termos abaixo têm significado único nas especificações de produto e nos A
 
 | Termo | Domínio | Definição |
 | --- | --- | --- |
-| Contexto delimitado | Catálogo, pedidos e pagamentos | Fronteira explícita de responsabilidade e linguagem; cada contexto possui seus dados. |
 | Produto | Catálogo | A oferta que a empresa disponibiliza e que pode ser descoberta. |
 | Categoria | Catálogo | O agrupamento que organiza produtos e permite navegação. |
 | Produto relacionado | Catálogo | Outro produto conectado a um produto, usado para recomendar ou complementar a oferta. |
@@ -51,11 +50,11 @@ Os termos abaixo têm significado único nas especificações de produto e nos A
 
 ## Origem dos termos
 
-- [Especificação de produto — catálogo](/fundamentos/especificacoes/catalogo)
-- [Especificação de produto — pedidos](/fundamentos/especificacoes/pedidos)
-- [Especificação de produto — pagamentos](/fundamentos/especificacoes/pagamentos)
-- [ADR-0001 — Papel dos componentes no SaaS](/adr/0001)
-- [ADR-0002 — Decisões técnicas do catálogo](/adr/0002)
-- [ADR-0003 — Decisões técnicas de pedidos](/adr/0003)
-- [ADR-0004 — Decisões técnicas de pagamentos](/adr/0004)
-- [ADR-0020 — Projeção de Produtos em pedidos](/adr/0020)
+- [Catálogo](/fundamentos/especificacoes/catalogo)
+- [Pedidos](/fundamentos/especificacoes/pedidos)
+- [Pagamentos](/fundamentos/especificacoes/pagamentos)
+- [ADR-0001 — Papel dos componentes no SaaS](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md)
+- [ADR-0002 — Decisões técnicas do catálogo](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md)
+- [ADR-0003 — Decisões técnicas de pedidos](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md)
+- [ADR-0004 — Decisões técnicas de pagamentos](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md)
+- [ADR-0020 — Projeção de Produtos em pedidos](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md)

@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0002](/adr/0002) decidiu publicar eventos de produto no Kafka com JSON como formato base. Mantemos o JSON, mas passamos a usar o envelope CloudEvents 1.0 em modo structured e uma convenção explícita para nomes de tópicos e tipos. Isso dá identidade, origem e tempo a cada fato sem introduzir registro de schemas.
+O [ADR-0002](./0002-decisoes-tecnicas-do-catalogo.md) decidiu publicar eventos de produto no Kafka com JSON como formato base. Mantemos o JSON, mas passamos a usar o envelope CloudEvents 1.0 em modo structured e uma convenção explícita para nomes de tópicos e tipos. Isso dá identidade, origem e tempo a cada fato sem introduzir registro de schemas.
 
 ## Decisões
 

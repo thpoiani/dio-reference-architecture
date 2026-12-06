@@ -1,0 +1,179 @@
+---
+title: Motivação
+description: Por que a plataforma de referência existe, para quem o material foi escrito e como a arquitetura evoluiu até o estado atual.
+keywords:
+  - motivação
+  - arquitetura evolutiva
+  - arquitetura de referência
+  - system design
+  - spec driven development
+  - SDD
+  - DIO
+slug: /motivacao
+sidebar_position: 2
+hide_table_of_contents: true
+---
+
+# Motivação
+
+<p className="dio-kicker">Por que uma plataforma de referência</p>
+
+## Por que estudar um produto em evolução
+
+Material de arquitetura costuma entregar o desenho final: os componentes, as conexões entre eles e as tecnologias. O que não aparece é o caminho até ele — as necessidades
+que originaram cada escolha, as alternativas descartadas e as consequências que
+só aparecem quando o sistema roda. É nesse caminho que a arquitetura acontece.
+
+Aqui a evolução é o conteúdo. Cada etapa publica o estado atual, o problema que
+o motivou, o Architecture Decision Record que o justifica e o que ainda não foi
+decidido. O diagrama final é consequência desse rastro, não o ponto de partida.
+
+## Para quem este material foi escrito
+
+| Perfil | O que este material acrescenta |
+| --- | --- |
+| **Estudante e início de carreira** | Mostra como uma decisão de arquitetura nasce de uma necessidade de produto, não de uma tecnologia. Você aprende a ler ADRs, reconhecer trade-offs e usar o laboratório como referência para os primeiros projetos. |
+| **Júnior e pleno em início de carreira** | Dá repertório para justificar escolhas, comparar alternativas e entender o impacto de uma decisão em rede, dados, segurança e operação. O código e os testes entram como evidência, não como receita. |
+| **Sênior** | Pratica a costura entre domínio e plataforma: fronteiras, contratos, confiabilidade, custo e evolução. O material ajuda a discutir o que faria diferente e como validar a decisão. |
+| **Staff, Principal +** | Oferece um caso completo para conversas de padrões, governança, ADRs, trade-offs organizacionais e evolução de plataforma. Serve como base para decisões de longo prazo e para comunicar arquitetura com evidência. |
+
+O laboratório não é um tutorial de framework. O código existe para provar que
+as decisões rodam; o foco é o raciocínio que conecta problema, decisão,
+implementação e operação.
+
+## Como este repositório está organizado
+
+O código-fonte está em
+[thpoiani/dio-reference-architecture](https://github.com/thpoiani/dio-reference-architecture).
+Cada pasta abaixo aponta para a árvore correspondente na branch `main`.
+
+| Caminho | O que contém |
+| --- | --- |
+| [`website/`](https://github.com/thpoiani/dio-reference-architecture/tree/main/website) | Este site: curso, ADRs, especificações de produto e glossário. |
+| [`services/`](https://github.com/thpoiani/dio-reference-architecture/tree/main/services) | Os três serviços de domínio: [catálogo](/arquitetura-inicial/catalogo), [pedidos](/arquitetura-inicial/pedidos) e [pagamentos](/arquitetura-inicial/pagamentos). |
+| [`platform/`](https://github.com/thpoiani/dio-reference-architecture/tree/main/platform) | Borda, mensageria, analytics e observabilidade: [Networking](/networking/visao-geral), [Edge](/edge/visao-geral), [Dados e Analytics](/analytics/visao-geral) e [Observabilidade](/observabilidade/visao-geral). |
+| [`docs/adr/`](https://github.com/thpoiani/dio-reference-architecture/tree/main/docs/adr) | As decisões de arquitetura, com contexto, alternativas e consequências. O índice está na página [Architecture Decision Record](/fundamentos/architecture-decision-record). |
+| [`.scratch/plataforma/`](https://github.com/thpoiani/dio-reference-architecture/tree/main/.scratch/plataforma) | Especificações, tickets e o mapa de evolução usados para conduzir cada live. |
+| [`scripts/`](https://github.com/thpoiani/dio-reference-architecture/tree/main/scripts) | Verificações reproduzíveis de rede, borda, analytics e observabilidade. |
+
+Os componentes foram desenvolvidos com **Spec Driven Development (SDD)**: a
+especificação, os critérios de aceite e os tickets vêm antes do código, e a
+implementação é a materialização dessa intenção. Isso foi uma escolha
+deliberada: o ponto central do workshop é a **evolução da arquitetura**, não
+como cada serviço foi escrito linha a linha. O código é acompanhado de spec,
+ADR, teste e evidência de runtime para que a decisão possa ser verificada.
+
+Se você quer se aprofundar no método, o material do curso
+**Spec Driven Development (SDD)** está em
+[thpoiani/dio-spec-driven-development](https://github.com/thpoiani/dio-spec-driven-development).
+A [Jornada simulada](/arquitetura-inicial/jornada-simulada) mostra os três
+serviços em sequência, sem mudar as fronteiras.
+
+## Como a plataforma evoluiu
+
+A arquitetura atual não nasceu pronta. Ela foi construída por problemas
+concretos, cada um com uma decisão registrada:
+
+| Etapa | Problema | Decisão | ADR |
+| --- | --- | --- | --- |
+| **1. Pagamentos e fronteira PCI** | Autorizar cobrança sem expor dado de cartão e sem acoplar o domínio ao provedor. | Comando gRPC, provedor simulado, PostgreSQL e eventos de pagamento. | [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) |
+| **2. Segmentação de rede** | Isolar bancos e a CDE, controlar o tráfego entre zonas e reduzir o raio de exposição. | Zonas de confiança, redes privadas, CDE e `ponte-pagamentos`. | [ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) |
+| **3. Borda e API gateway** | Expor apenas o necessário, com TLS, WAF, rate limit e roteamento central. | Caddy + Coraza/CRS, Kong como API gateway e rotas explícitas. | [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) |
+| **4. Dados e analytics** | Consultar e cruzar dados sem competir com o OLTP. | CDC do MySQL, Kafka Connect, Iceberg, Polaris, Trino, dbt, Airflow, GX e Superset. | [ADR-0023](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0023-arquitetura-analitica-e-lakehouse.md), [ADR-0024](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0024-ingestao-cdc-e-eventos.md), [ADR-0025](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0025-rede-governanca-e-seguranca-do-analytics.md) |
+| **5. Observabilidade e SRE** | Investigar uma requisição ponta a ponta e operar com evidência. | OpenTelemetry, Fluent Bit, OpenObserve, traces, logs, métricas, dashboards, alertas e MCP. | [ADR-0026](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0026-observabilidade-opentelemetry-openobserve.md), [ADR-0027](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0027-modelo-operacional-sre.md) |
+
+### C4 Context — arquitetura atual da plataforma
+
+```mermaid
+---
+title: C4 Context — arquitetura atual da plataforma
+---
+flowchart LR
+  subgraph publico["PUBLIC · cliente"]
+    cliente["Cliente web/mobile"]
+  end
+
+  subgraph edge["EDGE · ingress e API gateway"]
+    caddy["Caddy · TLS · WAF Coraza"]
+    kong["Kong · API gateway · rate limit"]
+  end
+
+  subgraph privado["PRIVATE · workloads"]
+    pedidos["pedidos · Java 21 · Spring"]
+    catalogo["catalogo · Node.js · NestJS"]
+    mysql[("MySQL · pedidos")]
+    neo4j[("Neo4j · catálogo")]
+    kafka["Kafka · eventos"]
+  end
+
+  subgraph analytics["ANALYTICS · lakehouse e BI"]
+    connect["Kafka Connect · Debezium + Iceberg sink"]
+    objectStore[("Object storage · S3")]
+    polaris["Polaris · catálogo"]
+    trino["Trino · consulta"]
+    dbt["dbt · bronze → silver → gold"]
+    airflow["Airflow · orquestração"]
+    gx["Great Expectations · qualidade"]
+    dataDocs["Data Docs"]
+    superset["Superset · BI"]
+  end
+
+  subgraph isolado["ISOLATED · sem rota externa"]
+    pagamentos["pagamentos · Python · FastAPI · gRPC"]
+    postgres[("PostgreSQL · pagamentos")]
+    provedor["Provedor de pagamento simulado"]
+  end
+
+  subgraph observabilidade["OBSERVABILIDADE · telemetria"]
+    otel["OpenTelemetry · apps, Caddy e Kong"]
+    fluent["Fluent Bit · logs JSON"]
+    collector["OTel Collector"]
+    observe["OpenObserve · logs, traces, métricas, dashboards e alertas"]
+    agente["MCP + skill · troubleshooting"]
+    pessoa["Pessoa decide a correção"]
+  end
+
+  cliente --> caddy --> kong
+  kong --> pedidos
+  kong --> catalogo
+
+  pedidos --> mysql
+  catalogo --> neo4j
+  pedidos -->|autorização por comando| pagamentos
+  pagamentos --> postgres
+  pagamentos -->|chamada ao provedor| provedor
+
+  mysql -. "CDC via Kafka Connect" .-> kafka
+  pedidos -. "pedido-criado" .-> kafka
+  pagamentos -. "pagamento-aprovado/falhado" .-> kafka
+
+  kafka --> connect
+  connect --> objectStore
+  connect --> polaris
+  polaris --> objectStore
+  trino --> polaris
+  trino --> objectStore
+  dbt --> trino
+  airflow --> dbt
+  airflow --> gx
+  gx --> trino
+  gx --> dataDocs
+  superset --> trino
+
+  otel -. "OTLP" .-> collector
+  fluent --> collector
+  collector --> observe --> agente --> pessoa
+```
+
+## Aprofundamento
+
+- [DIO](https://www.dio.me/) — a plataforma onde a série acontece.
+- [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para os pilares usados na discussão de rede e segurança.
+- [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.
+- [Martin Fowler](https://martinfowler.com/) — artigos sobre decisões de arquitetura e design evolutivo.
+- [Mark Richards](https://www.developertoarchitect.com/) — material sobre padrões de arquitetura de software.
+
+## Trilhas na DIO
+
+- [Bootcamps da DIO](https://www.dio.me/bootcamp) — trilhas guiadas com cursos, projetos e desafios.
+- [Cursos da DIO](https://www.dio.me/) — catálogo completo de cursos e formações.

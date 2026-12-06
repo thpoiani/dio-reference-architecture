@@ -10,7 +10,7 @@ O estado atual e a ordem dos esforços ficam no [mapa da plataforma](.scratch/pl
 
 ## Estado atual
 
-Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado, uma retrospectiva final. O mapa da plataforma é a fonte única da ordem das fatias e do que já pode ser observado em cada serviço; as páginas do site descrevem o estado implementado de catálogo, pedidos e pagamentos. A Live 1 abre a discussão de networking: o [ADR-0021](/adr/0021) registra a segmentação em 3 zonas e 5 redes internas, CDE isolada, bancos por dono, break-glass sem porta publicada e egress por princípio. A borda de entrada é definida pelo [ADR-0022](/adr/0022): Caddy + Coraza/CRS + Kong, com apenas a borda publicando portas. A Live 2 adiciona o caminho analítico: os [ADR-0023](/adr/0023), [ADR-0024](/adr/0024) e [ADR-0025](/adr/0025) definem lakehouse com Iceberg/Polaris/Trino/dbt, CDC do MySQL e a rede `dados-analytics`, com Airflow, Great Expectations e Superset em profiles administrativos.
+Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado, uma retrospectiva final. O mapa da plataforma é a fonte única da ordem das fatias e do que já pode ser observado em cada serviço; as páginas do site descrevem o estado implementado de catálogo, pedidos e pagamentos. A Live 1 abre a discussão de networking: o [ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) registra a segmentação em 3 zonas e 5 redes internas, CDE isolada, bancos por dono, break-glass sem porta publicada e egress por princípio. A borda de entrada é definida pelo [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md): Caddy + Coraza/CRS + Kong, com apenas a borda publicando portas. A Live 2 adiciona o caminho analítico: os [ADR-0023](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0023-arquitetura-analitica-e-lakehouse.md), [ADR-0024](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0024-ingestao-cdc-e-eventos.md) e [ADR-0025](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0025-rede-governanca-e-seguranca-do-analytics.md) definem lakehouse com Iceberg/Polaris/Trino/dbt, CDC do MySQL e a rede `dados-analytics`, com Airflow, Great Expectations e Superset em profiles administrativos. A Live 3 fecha a trilha com os [ADR-0026](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0026-observabilidade-opentelemetry-openobserve.md) e [ADR-0027](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0027-modelo-operacional-sre.md): OpenTelemetry, OpenObserve, SLO, runbooks, incidentes e postmortems.
 
 ## Encontros
 
@@ -50,7 +50,7 @@ Na raiz do repositório, um único comando confere as convenções de layout e r
 npm test
 ```
 
-Há seis workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos.yml`, `rede.yml` e `simulador.yml`. Todos usam apenas permissão de leitura e não publicam nada. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
+Há seis workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos.yml`, `rede.yml` e `simulador.yml`. Os workflows de serviço usam apenas permissão de leitura e não publicam nada. O `site.yml` builda e verifica o site em qualquer push e pull request; apenas na `main` ele publica no GitHub Pages. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
 
 ### Gotchas locais
 
@@ -185,8 +185,8 @@ O profile `simulacao` também habilita as instâncias de pedidos e pagamentos qu
 
 ## Estrutura
 
-- `website/` — site Docusaurus com docs, ADRs, especificações, glossário e slides.
-- `website/docs/curso/` — conteúdo narrativo do curso: plataforma, fundamentos, arquitetura inicial e networking.
+- `website/` — site Docusaurus com o conteúdo do curso, especificações de produto e glossário.
+- `website/docs/curso/` — conteúdo narrativo do curso: plataforma, fundamentos, arquitetura inicial, networking, edge, analytics, observabilidade e SRE.
 - `compose.yaml` — ponto de entrada do laboratório; inclui as composições de plataforma e de serviço.
 - `platform/` — Neo4j, migração, seed e verificação one-shot.
 - `platform/mensageria/` — Kafka, operação didática de escrita e verificação dos eventos.
@@ -204,4 +204,6 @@ O conteúdo didático é escrito em português. Nomes técnicos, comandos e cód
 
 ## Publicação
 
-O repositório fica privado durante a construção e será aberto antes de ativar o GitHub Pages. Nenhum remote é criado e nada é publicado automaticamente.
+O site é publicado no GitHub Pages a cada push na `main`, pelo workflow `site.yml`, em <https://thpoiani.github.io/dio-reference-architecture/>. Em pull requests o build e a verificação rodam, mas nada é publicado.
+
+As tags do repositório (`v0.1.0+live01.networking`, `v0.2.0+live01.edge`, `v0.3.0+live02.analytics` e `v0.4.0+live03.observability`) são fotografias históricas do laboratório e do site naquele ponto. Elas não recebem correções depois, então o site dentro de uma tag pode estar desatualizado. A versão canônica é sempre a da `main` e a do site publicado.

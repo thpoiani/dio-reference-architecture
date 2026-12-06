@@ -1,28 +1,26 @@
 ---
-title: Jornada simulada — arquitetura inicial
+title: Jornada simulada
 description: Um simulador one-shot cria Produto, aguarda a projeção, cria Pedido, abre SSE, pede autorização e correlaciona os três fatos no Kafka sem transformar o laboratório em promessa de conformidade PCI.
 slug: /arquitetura-inicial/jornada-simulada
 sidebar_position: 5
 hide_table_of_contents: true
 ---
 
-# C4 Container — jornada simulada
+# Jornada simulada
 
 <p className="dio-kicker">Verificação one-shot · comando de autorização · desfecho por SSE</p>
 
-## Em 30 segundos
-
-O simulador dirige a jornada pelas bordas públicas: cria um Produto no catálogo, aguarda o fato no tópico e a propagação para a projeção de pedidos, cria um Pedido (`202` com `Location`), abre o stream SSE e só então pede a validação. A validação lê a projeção local; em seguida pedidos envia um Comando de autorização a pagamentos, que chama o provedor simulado, registra o Pagamento e publica o fato. O cliente vê o Pedido passar de `Criado` para `Validado` e terminar em `Concluído` (ou `Cancelado` quando o token começa com `recusar-`), sem polling. Os três tópicos do Kafka continuam sendo lidos para correlacionar `produto-criado`, `pedido-criado` e `pagamento-aprovado`. Nenhum dado de cartão aparece no comando, no evento, no log ou no SSE: o laboratório demonstra a fronteira PCI, não conformidade certificada. Compare com [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos) e [Pagamentos](/arquitetura-inicial/pagamentos).
+O simulador dirige a jornada pelas bordas públicas: cria um Produto no catálogo, aguarda o fato no tópico e concede uma pausa para a propagação até a projeção de pedidos, cria um Pedido (`202` com `Location`), abre o stream SSE e só então pede a validação. A validação lê a projeção local; em seguida pedidos envia um Comando de autorização a pagamentos, que chama o provedor simulado, registra o Pagamento e publica o fato. O cliente vê o Pedido passar de `Criado` para `Validado` e terminar em `Concluído` (ou `Cancelado` quando o token começa com `recusar-`), sem polling. Os três tópicos do Kafka continuam sendo lidos para correlacionar `produto-criado`, `pedido-criado` e `pagamento-aprovado`. Nenhum dado de cartão aparece no comando, no evento, no log ou no SSE: o laboratório demonstra a fronteira PCI, não conformidade certificada. Compare com [Catálogo](/arquitetura-inicial/catalogo), [Pedidos](/arquitetura-inicial/pedidos) e [Pagamentos](/arquitetura-inicial/pagamentos).
 
 [Voltar à abertura](/)
 
 ## A jornada
 
-### C4 Container — jornada simulada
+### Diagrama de containers
 
 ```mermaid
 ---
-title: C4 Container — jornada simulada
+title: Jornada simulada
 ---
 flowchart LR
   simulador["Simulador · one-shot · foro externo"]
@@ -47,7 +45,7 @@ flowchart LR
   kafka -. "leitura dos três fatos" .-> simulador
 ```
 
-Linha contínua é chamada dirigida; linha tracejada é evento publicado ou leitura de tópico. O simulador não chama gRPC, não abre webhook, não consulta `GET /pagamentos/{id}` e não publica portas. O [ADR-0019](/adr/0019) contradiz o [ADR-0004](/adr/0004) e o [ADR-0016](/adr/0016): a cobrança agora começa com um comando de pedidos, e o provedor é chamado por pagamentos. A validação passou a ler a projeção local conforme o [ADR-0020](/adr/0020), que contradiz o [ADR-0012](/adr/0012).
+Linha contínua é chamada dirigida; linha tracejada é evento publicado ou leitura de tópico. O simulador não chama gRPC, não abre webhook, não consulta `GET /pagamentos/{id}` e não publica portas. O [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) contradiz o [ADR-0004](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md) e o [ADR-0016](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0016-contrato-do-webhook-e-resultado-de-pagamentos.md): a cobrança agora começa com um comando de pedidos, e o provedor é chamado por pagamentos. A validação passou a ler a projeção local conforme o [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md), que contradiz o [ADR-0012](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0012-camada-anti-corrupção-para-validacao-grpc.md).
 
 <details className="fundamento">
 <summary>Por que o stream é aberto antes da validação?</summary>
@@ -66,7 +64,7 @@ Antes o simulador enviava o Resultado do provedor para `POST /webhooks/pagamento
 <details className="fundamento">
 <summary>O que o simulador lê no Kafka?</summary>
 
-Três tópicos, com envelopes CloudEvents 1.0 em JSON: `dio.catalogo.produto.v1` traz `produto-criado` com o `produtoId` e o nome do Produto; `dio.pedidos.v1` traz `pedido-criado` com o mesmo `produtoId` e o `pedidoId` do Pedido; `dio.pagamentos.v1` traz `pagamento-aprovado` com esse `pedidoId` e o `pagamentoId` recebido pelo SSE. O verificador exige conjuntos exatos de campos nos três fatos e no stream, para que nenhum `token`, `valor` ou dado de cartão apareça onde não deve. O [ADR-0006](/adr/0006) fixou a nomenclatura, o [ADR-0013](/adr/0013) o contrato de pedidos e o [ADR-0018](/adr/0018) o de pagamentos.
+Três tópicos, com envelopes CloudEvents 1.0 em JSON: `dio.catalogo.produto.v1` traz `produto-criado` com o `produtoId` e o nome do Produto; `dio.pedidos.v1` traz `pedido-criado` com o mesmo `produtoId` e o `pedidoId` do Pedido; `dio.pagamentos.v1` traz `pagamento-aprovado` com esse `pedidoId` e o `pagamentoId` recebido pelo SSE. O verificador exige conjuntos exatos de campos nos três fatos e no stream, para que nenhum `token`, `valor` ou dado de cartão apareça onde não deve. O [ADR-0006](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0006-cloudevents-e-nomenclatura-de-topicos.md) fixou a nomenclatura, o [ADR-0013](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0013-cloudevents-e-topico-de-pedidos.md) o contrato de pedidos e o [ADR-0018](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0018-cloudevents-runtime-e-testes-de-pagamentos.md) o de pagamentos.
 
 </details>
 
@@ -80,7 +78,7 @@ A CDE é restrita a pagamentos, seu Postgres, ao `provedor-stub` e aos segredos 
 <details className="fundamento">
 <summary>O simulador é um quarto serviço da plataforma?</summary>
 
-Não. Ele é infraestrutura de verificação, fora dos três contextos delimitados e sob o profile `simulacao`. Não possui banco, não conhece código dos serviços, não chama gRPC diretamente, não publica portas e termina depois da jornada. A projeção de Produtos em pedidos foi decidida no [ADR-0020](/adr/0020) e é alimentada por um consumidor dedicado; o simulador apenas espera a propagação pela borda REST, sem consultar Kafka nem banco de pedidos.
+Não. Ele é infraestrutura de verificação, fora dos três contextos delimitados e sob o profile `simulacao`. Não possui banco, não conhece código dos serviços, não chama gRPC diretamente, não publica portas e termina depois da jornada. A projeção de Produtos em pedidos foi decidida no [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md) e é alimentada por um consumidor dedicado; o simulador apenas espera a propagação pela borda REST, sem consultar Kafka nem banco de pedidos.
 
 </details>
 
@@ -93,15 +91,15 @@ docker compose --profile simulacao run --rm --build simulador
 
 O profile `simulacao` sobe o simulador e, por dependência, o catálogo, a instância de pedidos que publica no Kafka, a instância de pagamentos que publica no Kafka, o `provedor-stub` e o broker. O verificador de pagamentos usa o mesmo provedor simulado: um `token` com prefixo `recusar-` produz `pagamento-falhado` e o Pedido termina em `Cancelado`. Para ver os demais caminhos, use os profiles `verificacao` e `mensageria` com os verificadores one-shot. A saída da jornada traz os identificadores e a confirmação dos três fatos correlacionados.
 
-## O que ainda não existe
+## Limites desta página
 
 - **Não há provedor externo real, PAN, CVV, certificado, mTLS ou conformidade PCI.** O `token` é fictício e o laboratório não declara conformidade com PCI DSS.
-- **Não há borda de rede, autenticação, Kubernetes, observabilidade com OpenTelemetry nem agente de IA prontos.** Esses temas aparecem na topologia alvo, não nesta etapa.
-- **Não há remote, tag de versão, mudança de visibilidade, GitHub Pages nem publicação de imagem.** A publicação continua sob decisão humana explícita.
+- **Fora do escopo desta página:** borda, autenticação, Kubernetes, observabilidade e agente de IA. A borda e a observabilidade existem na plataforma; os detalhes estão em [Edge](/edge/visao-geral) e [Observabilidade](/observabilidade/visao-geral).
+- **Não há remote publicado, pipeline de publicação nem GitHub Pages.** As tags locais existem; a publicação continua sob decisão humana explícita.
 
 ## Origem das decisões
 
-A jornada usa as fronteiras e contratos dos [ADRs 0001](/adr/0001), [0002](/adr/0002), [0003](/adr/0003), [0004](/adr/0004), [0006](/adr/0006), [0013](/adr/0013), [0018](/adr/0018), [0019](/adr/0019) e [0020](/adr/0020). O roteiro desta evolução está em `.scratch/plataforma/07-simulador/`, `.scratch/plataforma/08-autorizacao-de-pagamento/` e `.scratch/plataforma/09-projecao-de-produtos/`; os significados de Produto, Pedido, Pagamento, Evento e Comando vêm do [glossário](/fundamentos/glossario).
+A jornada usa as fronteiras e contratos dos [ADRs 0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md), [0002](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md), [0003](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md), [0004](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0004-decisoes-tecnicas-de-pagamentos.md), [0006](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0006-cloudevents-e-nomenclatura-de-topicos.md), [0013](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0013-cloudevents-e-topico-de-pedidos.md), [0018](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0018-cloudevents-runtime-e-testes-de-pagamentos.md), [0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) e [0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md). O roteiro desta evolução está em `.scratch/plataforma/07-simulador/`, `.scratch/plataforma/08-autorizacao-de-pagamento/` e `.scratch/plataforma/09-projecao-de-produtos/`; os significados de Produto, Pedido, Pagamento, Evento e Comando vêm do [glossário](/fundamentos/glossario).
 
 ## Aprofundamento
 

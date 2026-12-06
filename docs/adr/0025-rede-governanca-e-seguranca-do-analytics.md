@@ -5,7 +5,7 @@ status: accepted
 hide_table_of_contents: true
 ---
 
-O [ADR-0021](/adr/0021) definiu a segmentação da plataforma e o [ADR-0022](/adr/0022) a borda de entrada. A Live 02 adiciona um conjunto de serviços analíticos que precisa alcançar Kafka, MySQL e Neo4j sem abrir uma rota pública nem ampliar a CDE. Este ADR registra a evolução de rede, o acesso administrativo e os limites de governança e segurança do analytics. A decisão é `accepted` em 2026-12-02 para orientar a implementação da Live 02.
+O [ADR-0021](./0021-segmentacao-de-rede-e-zonas-de-confianca.md) definiu a segmentação da plataforma e o [ADR-0022](./0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) a borda de entrada. A Live 02 adiciona um conjunto de serviços analíticos que precisa alcançar Kafka, MySQL e Neo4j sem abrir uma rota pública nem ampliar a CDE. Este ADR registra a evolução de rede, o acesso administrativo e os limites de governança e segurança do analytics. A decisão é `accepted` em 2026-12-02 para orientar a implementação da Live 02.
 
 ## Impacto e critérios
 

@@ -8,14 +8,12 @@ const SECTIONS = [
     url: '/fundamentos/especificacoes/catalogo',
   },
   { prefix: '/fundamentos/glossario', name: 'Glossário', url: '/fundamentos/glossario' },
-  { prefix: '/adr', name: 'ADRs', url: '/fundamentos/adrs' },
   { prefix: '/arquitetura-inicial', name: 'Arquitetura inicial', url: '/arquitetura-inicial/visao-geral' },
   { prefix: '/networking', name: 'Networking', url: '/networking/visao-geral' },
   { prefix: '/edge', name: 'Edge', url: '/edge/visao-geral' },
-  { prefix: '/fundamentos', name: 'Fundamentos', url: '/fundamentos/o-que-e-adr' },
+  { prefix: '/fundamentos', name: 'Fundamentos', url: '/fundamentos' },
   { prefix: '/contexto', name: 'Plataforma de referência', url: '/' },
   { prefix: '/componentes', name: 'Plataforma de referência', url: '/' },
-  { prefix: '/slides', name: 'Slides', url: '/slides' },
 ];
 
 export function stripBaseUrl(permalink, baseUrl = '/') {

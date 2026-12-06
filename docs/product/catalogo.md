@@ -1,5 +1,5 @@
 ---
-title: Especificação de produto — catálogo
+title: Catálogo
 description: "Especificação de produto do catálogo: responsabilidades, informações possuídas, contratos REST e gRPC e eventos de produto."
 keywords:
   - catálogo
@@ -12,11 +12,9 @@ domain: Catálogo
 hide_table_of_contents: true
 ---
 
-## Em 30 segundos
-
 Catálogo é um contexto delimitado, com linguagem própria para o conhecimento que possui. O catálogo expõe e mantém o conhecimento de produtos para que a oferta da empresa possa ser descoberta e validada por outros contextos. Fora da responsabilidade ficam a coordenação da compra, o estado do pedido e a reconciliação de cobranças. O domínio possui produtos, categorias e produtos relacionados; deve oferecer consulta e validação síncrona, além de publicar eventos de produto no Kafka como comunicação assíncrona. Nenhuma linguagem, banco ou framework é decidido aqui.
 
-[Ver ADR-0001](/adr/0001)
+[Ver ADR-0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md)
 
 ## Informação possuída
 
@@ -58,7 +56,7 @@ Um fato que já aconteceu no catálogo. Quem precisar reagir a ele decide o que 
 
 ## O que não é decidido aqui
 
-Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0002](/adr/0002).
+Nenhuma linguagem, banco ou framework é decidido aqui. Também não há escolha de contrato versionado, esquema de mensagem, migração ou infraestrutura. Estas são exigências de produto; as decisões técnicas vêm no [ADR-0002](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0002-decisoes-tecnicas-do-catalogo.md).
 
 <details className="fundamento">
 <summary>Então o Kafka é uma decisão técnica?</summary>
@@ -69,7 +67,7 @@ Não neste documento: a comunicação assíncrona é uma exigência do produto e
 
 ## Aprofundamento
 
-- [ADR-0001 — Papel dos componentes no SaaS](/adr/0001)
+- [ADR-0001 — Papel dos componentes no SaaS](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md)
 - [DIO](https://www.dio.me/) — onde a série acontece.
 - [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para os pilares discutidos ao longo da série.
 - [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.

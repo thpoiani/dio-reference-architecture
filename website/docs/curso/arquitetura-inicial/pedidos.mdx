@@ -1,16 +1,14 @@
 ---
-title: Pedidos — arquitetura inicial
+title: Pedidos
 description: O que passou a existir em pedidos depois das fatias de criação, projeção, autorização e SSE, ligado aos ADRs 0019 e 0020.
 slug: /arquitetura-inicial/pedidos
 sidebar_position: 3
 hide_table_of_contents: true
 ---
 
-# C4 Container — pedidos implementado
+# Pedidos
 
 <p className="dio-kicker">Estado implementado · ADR-0003, ADR-0019 e ADR-0020 executados</p>
-
-## Em 30 segundos
 
 Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consulta pedidos em MySQL, confirma a referência em uma projeção local alimentada por `dio.catalogo.produto.v1`, envia o Comando de autorização a pagamentos e publica o fato `pedido-criado` no tópico `dio.pedidos.v1` do Kafka como CloudEvents 1.0 em JSON. A criação devolve `202` com `Location`, e o cliente acompanha o desfecho por SSE: `Criado`, `Validado` e `Concluído` ou `Cancelado`, sem polling. Nada disso era executável quando o ADR-0003 foi escrito: a página mostra o que já pode ser observado no laboratório, não a topologia alvo da série. O catálogo continua sendo o dono do Produto; pedidos guarda só uma cópia local para validar a referência e conhece um `token` opaco definido fora dele. A decisão é síncrona sobre um dado propagado de forma assíncrona, sem ordenação ou entrega garantidas. Pagamentos publica seus próprios fatos em `dio.pagamentos.v1`, sem consumir `pedido-criado`, em [Pagamentos](/arquitetura-inicial/pagamentos). A [Jornada simulada](/arquitetura-inicial/jornada-simulada) liga Produto, Pedido e Pagamento em uma sequência verificável.
 
@@ -18,11 +16,11 @@ Pedidos saiu do papel. Há um serviço Java 21 com Spring Boot que cria e consul
 
 ## O que está em execução
 
-### C4 Container — pedidos implementado
+### Diagrama de containers
 
 ```mermaid
 ---
-title: C4 Container — pedidos implementado
+title: Pedidos
 ---
 flowchart LR
   cliente["Cliente HTTP · curl"]
@@ -53,28 +51,28 @@ Linha contínua indica chamada síncrona ou acesso ao banco. Linha tracejada ind
 <details className="fundamento">
 <summary>O que mudou entre a decisão e a execução?</summary>
 
-O ADR-0003 escolheu Java 21 com Spring Boot, MySQL, REST, Kafka em JSON e DDD tático; o [ADR-0019](/adr/0019) acrescentou o comando de autorização e o SSE; o [ADR-0020](/adr/0020) substituiu a validação gRPC por uma projeção local de Produto. A execução transformou cada escolha em algo que pode ser chamado: `POST /pedidos` devolve `202` com `id`, `produtoId`, `estado: Criado` e header `Location`; `GET /pedidos/{id}` devolve o estado atual ou `404`; `POST /pedidos/{id}/validacao` consulta a projeção e, quando aceita, autoriza a cobrança, devolvendo `Concluído`, `Cancelado` ou `503` sem alterar o estado quando o provedor de pagamento está indisponível. `GET /pedidos/{id}/eventos` transmite o estado atual e cada transição até o desfecho.
+O ADR-0003 escolheu Java 21 com Spring Boot, MySQL, REST, Kafka em JSON e DDD tático; o [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) acrescentou o comando de autorização e o SSE; o [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md) substituiu a validação gRPC por uma projeção local de Produto. A execução transformou cada escolha em algo que pode ser chamado: `POST /pedidos` devolve `202` com `id`, `produtoId`, `estado: Criado` e header `Location`; `GET /pedidos/{id}` devolve o estado atual ou `404`; `POST /pedidos/{id}/validacao` consulta a projeção e, quando aceita, autoriza a cobrança, devolvendo `Concluído`, `Cancelado` ou `503` sem alterar o estado quando o provedor de pagamento está indisponível. `GET /pedidos/{id}/eventos` transmite o estado atual e cada transição até o desfecho.
 
 </details>
 
 <details className="fundamento">
 <summary>Por que os estados aparecem em português na borda?</summary>
 
-O glossário fixou `Criado`, `Validado`, `Concluído` e `Cancelado` como termos de pedidos, e o ADR-0010 levou esses nomes para a resposta JSON. No código a enumeração usa `CREATED`, `VALIDATED`, `COMPLETED` e `CANCELLED`, com conversão explícita na camada HTTP. O [ADR-0019](/adr/0019) deu uma rota real ao desfecho: **a aprovação leva `Validado → Concluído` e a falha leva `Validado → Cancelado`**. Indisponibilidade do provedor não inventa aprovação e mantém o Pedido em `Validado`. O cliente vê essas transições no SSE, que traz apenas `pedidoId`, `estado` e `pagamentoId` no evento terminal.
+O glossário fixou `Criado`, `Validado`, `Concluído` e `Cancelado` como termos de pedidos, e o ADR-0010 levou esses nomes para a resposta JSON. No código a enumeração usa `CREATED`, `VALIDATED`, `COMPLETED` e `CANCELLED`, com conversão explícita na camada HTTP. O [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) deu uma rota real ao desfecho: **a aprovação leva `Validado → Concluído` e a falha leva `Validado → Cancelado`**. Indisponibilidade do provedor não inventa aprovação e mantém o Pedido em `Validado`. O cliente vê essas transições no SSE, que traz apenas `pedidoId`, `estado` e `pagamentoId` no evento terminal.
 
 </details>
 
 <details className="fundamento">
 <summary>Como pedidos conhece o Produto sem depender do catálogo?</summary>
 
-O [ADR-0020](/adr/0020) removeu o contrato `catalogo.validacao.v1` e o cliente gRPC de pedidos. O catálogo publica `produto-criado` e `produto-atualizado` em `dio.catalogo.produto.v1`; uma instância dedicada, `pedidos-projecao`, consome o tópico, traduz o CloudEvents em um `FatoProdutoProjetado` e mescla os campos presentes em `produto_projetado`. O mapper escolhe a ação pelo campo `data.fato`, não pelo sufixo do `type`. A porta `ReferenciaValidator` continua no domínio e devolve `ACCEPTED`, `REJECTED`, `MISSING_REFERENCE` ou `DEPENDENCY_UNAVAILABLE`, mas o adaptador agora lê a projeção local. Evento repetido ou mais antigo não reverte a projeção; não há ordenação, entrega exatamente uma vez, dead-letter ou outbox. A validação é síncrona sobre um dado propagado de forma assíncrona, sem chamada ao dono do Produto.
+O [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md) removeu o contrato `catalogo.validacao.v1` e o cliente gRPC de pedidos. O catálogo publica `produto-criado` e `produto-atualizado` em `dio.catalogo.produto.v1`; uma instância dedicada, `pedidos-projecao`, consome o tópico, traduz o CloudEvents em um `FatoProdutoProjetado` e mescla os campos presentes em `produto_projetado`. O mapper escolhe a ação pelo campo `data.fato`, não pelo sufixo do `type`. A porta `ReferenciaValidator` continua no domínio e devolve `ACCEPTED`, `REJECTED`, `MISSING_REFERENCE` ou `DEPENDENCY_UNAVAILABLE`, mas o adaptador agora lê a projeção local. Evento repetido ou mais antigo não reverte a projeção; não há ordenação, entrega exatamente uma vez, dead-letter ou outbox. A validação é síncrona sobre um dado propagado de forma assíncrona, sem chamada ao dono do Produto.
 
 </details>
 
 <details className="fundamento">
 <summary>O que pedidos sabe sobre pagamento?</summary>
 
-Muito pouco, por decisão: uma porta no domínio recebe `pedidoId`, `valor`, `moeda` e um `token` opaco, e o adaptador gRPC em `infra` aplica prazo de 3 segundos e traduz apenas `UNAVAILABLE` e `DEADLINE_EXCEEDED` para indisponibilidade. Nenhum PAN, CVV ou valor de cartão entra no contrato, no evento ou no SSE; o `token` é definido pelo laboratório fora de pedidos. A borda não expõe `motivo` do provedor. A validação da referência passou a usar a projeção local decidida no [ADR-0020](/adr/0020); pagamentos segue sem consumir eventos de produto.
+Muito pouco, por decisão: uma porta no domínio recebe `pedidoId`, `valor`, `moeda` e um `token` opaco, e o adaptador gRPC em `infra` aplica prazo de 3 segundos e traduz apenas `UNAVAILABLE` e `DEADLINE_EXCEEDED` para indisponibilidade. Nenhum PAN, CVV ou valor de cartão entra no contrato, no evento ou no SSE; o `token` é definido pelo laboratório fora de pedidos. A borda não expõe `motivo` do provedor. A validação da referência passou a usar a projeção local decidida no [ADR-0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md); pagamentos segue sem consumir eventos de produto.
 
 </details>
 
@@ -91,21 +89,23 @@ O ADR-0011 decidiu que o esquema é definido por Liquibase, não por `hibernate.
 docker compose --profile mensageria up --build -d
 docker compose --profile mensageria wait verificacao-pedidos
 docker compose --profile mensageria wait verificacao-eventos-pedidos
-curl -X POST http://localhost:8083/pedidos \
+curl -X POST http://localhost:8080/pedidos \
   -H 'content-type: application/json' \
-  -d '{"produtoId":"prod-01","valor":120.50,"moeda":"BRL"}'
+  -d '{"produtoId":"prod-01"}'
 ```
 
-O caminho básico, sem profile, usa publicador no-op e não depende do Kafka. O profile `mensageria` adiciona broker, o publicador real, a instância com broker inalcançável e os verificadores one-shot. As portas são configuráveis por variável de ambiente para evitar conflito com o catálogo na 3000.
+O caminho básico, sem profile, usa publicador no-op e não depende do Kafka. O profile `mensageria` adiciona broker, o publicador real, a instância com broker inalcançável e os verificadores one-shot. O `pedidos` não publica porta no host; o acesso público passa pela borda em `http://localhost:8080` e o acesso interno usa `pedidos:8080`.
 
-## O que ainda não existe
+O `curl` acima usa a instância base atrás da borda, que mantém o publicador no-op. Para exercitar a publicação real, os verificadores one-shot usam `pedidos-mensageria`; a [Jornada simulada](/arquitetura-inicial/jornada-simulada) também usa essa instância.
 
-- **Não há consumidor de `pagamento-aprovado` ou `pagamento-falhado` em pedidos.** O desfecho do Pedido vem da resposta do comando de autorização, não de um evento. Os fatos de pagamento existem em `dio.pagamentos.v1` para extensibilidade e auditoria, como registrado no [ADR-0019](/adr/0019).
-- **Não há autenticação, borda de rede, Kubernetes, observabilidade com OpenTelemetry nem agente de IA em execução.** Esses temas aparecem na topologia alvo e nos encontros da abertura, mas nenhum deles está pronto nesta etapa. O contrato gRPC do catálogo continua publicado, mas pedidos já não depende dele para validar o Produto.
+## Limites desta página
+
+- **Não há consumidor de `pagamento-aprovado` ou `pagamento-falhado` em pedidos.** O desfecho do Pedido vem da resposta do comando de autorização, não de um evento. Os fatos de pagamento existem em `dio.pagamentos.v1` para extensibilidade e auditoria, como registrado no [ADR-0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md).
+- **Fora do escopo desta página:** autenticação, borda, Kubernetes, observabilidade e agente de IA. A borda e a observabilidade existem na plataforma; os detalhes estão em [Edge](/edge/visao-geral) e [Observabilidade](/observabilidade/visao-geral). O contrato gRPC do catálogo continua publicado, mas pedidos já não depende dele para validar o Produto.
 
 ## Origem das decisões
 
-A escolha técnica está no [ADR-0003](/adr/0003), nascido da [especificação de produto de pedidos](/fundamentos/especificacoes/pedidos). Os detalhes executados estão nos [ADRs 0009](/adr/0009), [0010](/adr/0010), [0011](/adr/0011), [0012](/adr/0012), [0013](/adr/0013), [0014](/adr/0014), [0019](/adr/0019) e [0020](/adr/0020). Os significados de Pedido, Ciclo de vida do pedido e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](/adr/0001). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
+A escolha técnica está no [ADR-0003](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0003-decisoes-tecnicas-de-pedidos.md), nascido da [especificação de produto de pedidos](/fundamentos/especificacoes/pedidos). Os detalhes executados estão nos [ADRs 0009](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0009-camadas-casos-de-uso-e-java-21-em-pedidos.md), [0010](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0010-contrato-rest-e-ciclo-de-vida-de-pedidos.md), [0011](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0011-persistencia-mysql-e-migracao-de-pedidos.md), [0012](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0012-camada-anti-corrupção-para-validacao-grpc.md), [0013](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0013-cloudevents-e-topico-de-pedidos.md), [0014](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0014-runtime-java-21-e-testes-de-pedidos.md), [0019](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md) e [0020](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0020-projecao-de-produtos-em-pedidos.md). Os significados de Pedido, Ciclo de vida do pedido e Evento vêm do [glossário](/fundamentos/glossario); a fronteira com catálogo e pagamentos vem do [ADR-0001](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md). A ordem das fatias está registrada em `.scratch/plataforma/05-implementacao-pedidos/` e `.scratch/plataforma/08-autorizacao-de-pagamento/`.
 
 ## Aprofundamento
 
