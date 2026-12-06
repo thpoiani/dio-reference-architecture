@@ -50,7 +50,7 @@ Na raiz do repositório, um único comando confere as convenções de layout e r
 npm test
 ```
 
-Há seis workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos.yml`, `rede.yml` e `simulador.yml`. Os workflows de serviço usam apenas permissão de leitura e não publicam nada. O `site.yml` builda e verifica o site em qualquer push e pull request; apenas na `main` ele publica no GitHub Pages. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
+Há sete workflows de CI: `site.yml`, `catalogo.yml`, `pedidos.yml`, `pagamentos.yml`, `rede.yml`, `simulador.yml` e `publicar-imagens.yml`. Os workflows de serviço usam apenas permissão de leitura e não publicam nada. O `site.yml` builda e verifica o site em qualquer push e pull request; apenas na `main` ele publica no GitHub Pages. O `publicar-imagens.yml` publica as imagens do laboratório no GHCR a partir da `main`. O workflow do site também dispara quando ADRs, especificações de produto ou glossário mudam, porque esses arquivos entram no build do Docusaurus.
 
 ### Gotchas locais
 
@@ -65,6 +65,26 @@ Docker é o runtime principal do laboratório (Docker Desktop + Docker Compose 2
 docker compose up --build -d
 docker compose ps
 ```
+
+### Rodando sem buildar
+
+As imagens do caminho principal e dos profiles `mensageria`, `simulacao` e `verificacao` são publicadas no GitHub Container Registry a cada push na `main`:
+
+```bash
+docker compose -f compose.yaml -f compose.publicado.yaml pull
+docker compose -f compose.yaml -f compose.publicado.yaml up -d --no-build
+```
+
+Para usar as imagens de uma tag específica:
+
+```bash
+DIO_IMAGE_TAG=v0.4.0-live03.observability \
+  docker compose -f compose.yaml -f compose.publicado.yaml pull
+DIO_IMAGE_TAG=v0.4.0-live03.observability \
+  docker compose -f compose.yaml -f compose.publicado.yaml up -d --no-build
+```
+
+Acrescente `--profile` do mesmo jeito que no caminho local, por exemplo `--profile simulacao`. Os profiles de analytics (`core`, `orchestration`, `quality` e `bi`) continuam construindo localmente, porque o Kafka Connect depende do runtime do Iceberg gerado no host. As imagens ficam em `ghcr.io/thpoiani/dio-reference-architecture/<serviço>`.
 
 Com ADR-0021/0022, **apenas a borda Caddy publica portas** (`8080`, `127.0.0.1:8081`). Kong fica interno; workloads, bancos, broker e provedor não publicam portas no host.
 

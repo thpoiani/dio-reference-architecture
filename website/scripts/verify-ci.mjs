@@ -39,6 +39,10 @@ const workflows = {
     path.join(root, '.github', 'workflows', 'simulador.yml'),
     root,
   ),
+  imagens: await verifier.read(
+    path.join(root, '.github', 'workflows', 'publicar-imagens.yml'),
+    root,
+  ),
 };
 
 const expectations = [
@@ -68,8 +72,23 @@ for (const [label, needle] of expectations) {
   verifier.expect(workflow, label, needle);
 }
 
-verifier.expect(readme, 'README lista os seis workflows', 'Há seis workflows');
+verifier.expect(readme, 'README lista os sete workflows', 'Há sete workflows');
 verifier.expect(readme, 'README inclui rede.yml', 'rede.yml');
+verifier.expect(workflows.imagens, 'workflow de imagens publica no GHCR', 'ghcr.io');
+verifier.expect(
+  workflows.imagens,
+  'workflow de imagens tem permissão de pacotes',
+  'packages: write',
+);
+const publicado = await verifier.read(
+  path.join(root, 'compose.publicado.yaml'),
+  root,
+);
+verifier.expect(
+  publicado,
+  'override publicado usa o GHCR',
+  'ghcr.io/thpoiani/dio-reference-architecture',
+);
 
 const rede = workflows.rede;
 verifier.expect(rede, 'workflow de rede dispara em mudanças de Compose', 'compose.yaml');
