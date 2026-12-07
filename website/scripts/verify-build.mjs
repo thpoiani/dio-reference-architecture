@@ -1324,6 +1324,31 @@ const expectedContent = [
   ],
   [
     catalogoImplementado,
+    'imagem publicada do catálogo',
+    'ghcr.io/thpoiani/dio-reference-architecture/catalogo:latest',
+  ],
+  [
+    catalogoImplementado,
+    'link do catálogo no GHCR',
+    'packages/container/package/dio-reference-architecture%2Fcatalogo',
+  ],
+  [
+    catalogoImplementado,
+    'subida do catálogo com a imagem publicada',
+    'compose.inicial.yaml',
+  ],
+  [
+    catalogoImplementado,
+    'conteúdo do compose na página do catálogo',
+    'pull_policy',
+  ],
+  [
+    catalogoImplementado,
+    'consulta direta do catálogo sem borda',
+    'http://localhost:3000/produtos/prod-01',
+  ],
+  [
+    catalogoImplementado,
     'exemplo do catálogo usa a borda',
     'http://localhost:8080/produtos/prod-01',
   ],
@@ -1446,6 +1471,36 @@ const expectedContent = [
     pedidosImplementados,
     'limites da página de pedidos implementados',
     'Limites desta página',
+  ],
+  [
+    pedidosImplementados,
+    'imagem publicada de pedidos',
+    'ghcr.io/thpoiani/dio-reference-architecture/pedidos:latest',
+  ],
+  [
+    pedidosImplementados,
+    'link de pedidos no GHCR',
+    'packages/container/package/dio-reference-architecture%2Fpedidos',
+  ],
+  [
+    pedidosImplementados,
+    'token de pagamento no compose de pedidos',
+    'PAGAMENTO_TOKEN',
+  ],
+  [
+    pedidosImplementados,
+    'consulta direta de pedidos sem borda',
+    'http://localhost:8083/pedidos',
+  ],
+  [
+    pedidosImplementados,
+    'subida de pedidos com o compose da etapa inicial',
+    'compose.inicial.yaml',
+  ],
+  [
+    pedidosImplementados,
+    'conteúdo do compose na página de pedidos',
+    'pull_policy',
   ],
   [
     pedidosImplementados,
@@ -1596,6 +1651,31 @@ const expectedContent = [
     pagamentosImplementado,
     'limites da página de pagamentos implementados',
     'Limites desta página',
+  ],
+  [
+    pagamentosImplementado,
+    'imagem publicada de pagamentos',
+    'ghcr.io/thpoiani/dio-reference-architecture/pagamentos:latest',
+  ],
+  [
+    pagamentosImplementado,
+    'link de pagamentos no GHCR',
+    'packages/container/package/dio-reference-architecture%2Fpagamentos',
+  ],
+  [
+    pagamentosImplementado,
+    'consulta interna de pagamentos',
+    'http://localhost:8000/health',
+  ],
+  [
+    pagamentosImplementado,
+    'subida de pagamentos com o compose da etapa inicial',
+    'compose.inicial.yaml',
+  ],
+  [
+    pagamentosImplementado,
+    'conteúdo do compose na página de pagamentos',
+    'pull_policy',
   ],
   [
     pagamentosImplementado,
@@ -2183,8 +2263,6 @@ verifier.forbid(
   'Comando x evento',
 );
 verifier.forbid(oQueEAdr, 'ADR sem resumo de 30 segundos', 'Em 30 segundos');
-verifier.forbid(catalogoImplementado, 'catálogo não deve usar a porta interna no exemplo', 'http://localhost:3000');
-verifier.forbid(pedidosImplementados, 'pedidos não deve usar a porta errada no exemplo', 'http://localhost:8083');
 verifier.forbid(
   catalogoImplementado,
   'catálogo sem título C4 Container',
