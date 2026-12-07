@@ -19,6 +19,7 @@ on:
       - 'GLOSSARY.md'
       - '.scratch/plataforma/**'
       - '.github/workflows/site.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
