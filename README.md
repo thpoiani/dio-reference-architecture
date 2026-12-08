@@ -14,14 +14,14 @@ Cada esforço mantém sua `spec.md`, seus tickets em `issues/` e, quando fechado
 
 ## Encontros
 
-Datas previstas no artefato de referência, ainda a confirmar:
+Datas confirmadas:
 
 | Encontro | Data | Tema |
 | --- | --- | --- |
-| Apresentação | 07/12 | Visão geral da plataforma |
-| Live 1 | 08/12, às 19h | Rede e borda |
-| Live 2 | 14/12, às 19h | Dados em tempo real |
-| Live 3 | 16/12, às 19h | Observabilidade e agente de IA |
+| Abertura do evento e apresentação do projeto | 08/12, às 20h | Visão geral da plataforma e da trilha |
+| Sessão 01 | 09/12, às 19h | Networking e borda |
+| Sessão 02 | 16/12, às 19h | Dados e analytics |
+| Sessão 03 | 19/12, às 10h | Observabilidade e SRE |
 
 ## Rodando o site localmente
 
