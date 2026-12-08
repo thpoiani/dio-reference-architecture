@@ -172,6 +172,19 @@ verifier.check(
     ),
   'config: Organization em JSON-LD global',
 );
+verifier.check(
+  Array.isArray(config.headTags) &&
+    config.headTags.some(
+      (tag) =>
+        tag.tagName === 'script' &&
+        tag.attributes?.src ===
+          'https://static.cloudflareinsights.com/beacon.min.js' &&
+        tag.attributes?.['data-cf-beacon']?.includes(
+          '1da93f2b13b340ad83741d7f81137c36',
+        ),
+    ),
+  'config: Cloudflare Web Analytics configurado',
+);
 
 for (const forbidden of [
   'actions-gh-pages',

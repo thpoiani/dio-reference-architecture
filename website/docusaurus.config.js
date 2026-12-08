@@ -92,6 +92,16 @@ const config = {
     {
       tagName: 'script',
       attributes: {
+        type: 'module',
+        src: 'https://static.cloudflareinsights.com/beacon.min.js',
+        'data-cf-beacon': JSON.stringify({
+          token: '1da93f2b13b340ad83741d7f81137c36',
+        }),
+      },
+    },
+    {
+      tagName: 'script',
+      attributes: {
         type: 'application/ld+json',
       },
       innerHTML: JSON.stringify({
