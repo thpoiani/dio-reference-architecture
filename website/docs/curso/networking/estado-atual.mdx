@@ -33,7 +33,7 @@ O compose abaixo sobe catálogo, pedidos, pagamentos e bancos no mesmo projeto, 
 # Demo didática: rede plana, sem segmentação.
 # Todos os serviços caem na rede default do projeto.
 # Não use como referência de produção; o desenho segmentado está no compose.yaml raiz.
-name: dio-demo-rede-plana
+name: dio-live01-demo-network
 services:
   neo4j:
     build:
@@ -274,17 +274,17 @@ volumes:
 
 </details>
 
-Salve o conteúdo acima como `compose.demo-rede-plana.yaml` na raiz do repositório e rode:
+Salve o conteúdo acima como `compose.live01.demo-network.yaml` na raiz do repositório e rode:
 
 ```bash
-docker compose -f compose.demo-rede-plana.yaml up -d
+docker compose -f compose.live01.demo-network.yaml up -d
 
-CAT=$(docker compose -f compose.demo-rede-plana.yaml ps -q catalogo)
+CAT=$(docker compose -f compose.live01.demo-network.yaml ps -q catalogo)
 docker run --rm --network container:$CAT alpine:3.20 nc -z -w2 mysql 3306
 docker run --rm --network container:$CAT -e MYSQL_PWD=pedidos-lab mysql:8.4 \
   mysql --protocol=TCP -h mysql -u pedidos pedidos -e "show tables;"
 
-docker compose -f compose.demo-rede-plana.yaml down -v
+docker compose -f compose.live01.demo-network.yaml down -v
 ```
 
 O `nc` mostra que o catálogo alcança o MySQL; o client MySQL roda no namespace de rede do catálogo e lê a tabela `pedido`. É o problema que a segmentação resolve.

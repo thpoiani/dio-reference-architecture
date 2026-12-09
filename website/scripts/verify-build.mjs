@@ -439,7 +439,7 @@ const expectedContent = [
   [
     networkingEstadoAtual,
     'estado atual cita o compose demo',
-    'compose.demo-rede-plana.yaml',
+    'compose.live01.demo-network.yaml',
   ],
   [
     networkingEstadoAtual,
