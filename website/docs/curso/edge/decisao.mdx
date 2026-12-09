@@ -33,14 +33,43 @@ O [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/do
 | Kong | Rotas/services, plugins de rate limit, auth, IP restriction, upstreams e health checks com configuração declarativa. | WAF/CRS não tem integração nativa equivalente à do Caddy. |
 | Divisão em camadas | Cada componente faz o que é bom, com responsabilidades explícitas. | Mais um salto e mais um componente para operar. |
 
-## Alternativas consideradas
+## Alternativas por camada
 
-- **Publicar portas diretamente nos serviços:** rejeitada. Contradiz o ADR-0021, amplia a superfície e não cria ponto central de política.
+A escolha do laboratório não é a única possível. O que importa é separar as camadas: proxy de entrada/TLS/WAF e API gateway/política de API.
+
+### Proxy de borda, TLS e WAF (alternativas ao Caddy)
+
+| Alternativa | Força | Limite | Quando considerar |
+| --- | --- | --- | --- |
+| **Traefik** | Descoberta dinâmica, providers Docker/Kubernetes, ACME e middlewares. | WAF não é nativo; exige plugin/componente extra e outro encaixe para Coraza/CRS. | Ambientes com muitos serviços dinâmicos ou orquestrador. |
+| **NGINX** | Maturidade, performance, ecossistema amplo; ModSecurity e NGINX App Protect. | Configuração mais manual para ACME/WAF; App Protect é comercial. | Times com experiência em NGINX e requisitos de performance. |
+| **Apache HTTP Server** | Maduro, `mod_proxy`, `mod_ssl` e `mod_security`; configuração conhecida. | Mais verboso e menos comum como borda de alta escala; ACME via certbot. | Legado Apache ou operação já padronizada em Apache. |
+| **HAProxy** | Excelente L4/L7, ACLs, health checks e performance. | Não é API gateway nem WAF completo. | Balanceamento e proxy de alto desempenho. |
+| **Envoy** | Data plane L7, xDS, mTLS e observabilidade. | Exige control plane; sozinho não é um gateway de API completo. | Malha/service proxy ou data plane de um gateway. |
+
+### API gateway (alternativas ao Kong)
+
+| Alternativa | Força | Limite | Quando considerar |
+| --- | --- | --- | --- |
+| **Envoy Gateway / Emissary-ingress / Gloo Gateway** | Envoy como data plane, xDS, mTLS e política L7; opções Kubernetes-native. | Mais peças e CRDs; recursos de API management variam por produto. | Kubernetes, Envoy já adotado ou política L7 central. |
+| **Apache APISIX** | Gateway dinâmico, plugins, etcd e bom desempenho. | Operar etcd e ecossistema de plugins; menos comum que Kong. | Alternativa open source com configuração dinâmica. |
+| **Tyk** | API management, portal, analytics e quotas. | Recursos avançados tendem a enterprise/licença. | Portal e gestão de APIs para times de produto. |
+| **KrakenD** | Stateless, performance e composição de APIs. | Menos plugins/portal que Kong; foco em agregação. | Gateway stateless de alta performance. |
+| **Gravitee** | API management completo, portal e policies. | Mais pesado para o laboratório. | Governança de APIs em escala. |
+| **Cloud API Gateway** | Gerenciado, integração com IAM, escala e proteção do provedor. | Lock-in, custo e menos agnóstico. | Produção cloud-native. |
+
+Apache aparece em duas camadas: **Apache HTTP Server** como proxy/TLS/WAF e **Apache APISIX** como API gateway. São projetos diferentes.
+
+**Envoy sozinho não substitui o Kong inteiro.** Ele é o data plane; para ter rotas, políticas, catálogo e controle, use um control plane como Envoy Gateway, Emissary-ingress ou Gloo Gateway.
+
+### O que foi rejeitado nesta etapa
+
+- **Publicar portas diretamente nos serviços:** rejeitado. Contradiz o ADR-0021, amplia a superfície e não cria ponto central de política.
 - **Só Caddy:** simples, mas insuficiente para consumidores, quotas, rate limit e políticas de API mais ricas.
 - **Só Kong:** forte em gateway, mas deixa TLS/ACME e WAF/CRS menos diretos no desenho didático.
-- **Traefik:** alternativa válida, especialmente em orquestradores; não foi o padrão inicial por causa do encaixe com Coraza/CRS.
-- **Nginx/HAProxy/Envoy:** maduros, mas exigem mais composição para o mesmo conjunto de TLS + WAF + gateway.
 - **WAF gerenciado de nuvem:** ótimo em produção, mas não é reproduzível localmente nem agnóstico de provedor no lab.
+
+Nenhuma das alternativas acima é “errada”. A escolha do laboratório prioriza **Caddy + Coraza/CRS + Kong** por didática, encaixe com o WAF e clareza entre as camadas. Em produção, operação, custo, escala e ecossistema pesam mais.
 
 ## Consequências e limites
 

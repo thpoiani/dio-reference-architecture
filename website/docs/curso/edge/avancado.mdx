@@ -1,10 +1,15 @@
 ---
 title: Edge — Avançado
-description: Auth, WAF tuning, SIEM, API gateway, service proxy e próximos degraus da borda.
+description: Auth, WAF tuning, SIEM, API gateway, AI Gateway, service proxy e próximos degraus da borda.
 keywords:
   - WAF tuning
   - SIEM
   - API gateway
+  - AI Gateway
+  - LLM
+  - guardrails
+  - PII masking
+  - LiteLLM
   - service proxy
   - OAuth
   - mTLS
@@ -18,7 +23,7 @@ hide_table_of_contents: true
 
 # Avançado
 
-<p className="dio-kicker">Próximos passos · auth · WAF · SIEM · gateway</p>
+<p className="dio-kicker">Próximos passos · auth · WAF · SIEM · gateway · IA</p>
 
 O ADR-0022 fecha a borda inicial, não o assunto. Os próximos degraus são endurecer identidade, transformar WAF de detecção em bloqueio com tuning, levar eventos para SIEM, evoluir políticas de API e escolher conscientemente entre proxy, gateway, mesh e CDN. Egress e identidade interna continuam na trilha de [Networking > Avançado](/networking/avancado).
 
@@ -31,6 +36,7 @@ O ADR-0022 fecha a borda inicial, não o assunto. Os próximos degraus são endu
 | WAF tuning | Quando sair de detecção para bloqueio? | Baseline de falsos positivos, exceções versionadas, modo block por rota. |
 | SIEM | Como correlacionar borda, WAF, auth e aplicação? | Encaminhar logs estruturados, definir retenção, alarmes e runbooks. |
 | API gateway | Quais políticas pertencem ao gateway? | Quotas, rate limit, transforms, versionamento e catálogo de APIs. |
+| AI Gateway | Como controlar acesso, custo e segurança de LLMs? | Kong AI Gateway, LiteLLM, guardrails, PII masking e quotas por token. |
 | Service proxy | Qual data plane usar? | Caddy, Envoy, HAProxy, NGINX ou Traefik conforme operação e ecossistema. |
 | TLS/DNS | Como automatizar certificados e nomes? | ACME HTTP-01/DNS-01, wildcard, rotação e monitoramento de expiração. |
 | DDoS | Como absorver volume? | CDN/provedor com proteção L3/L4; WAF/rate limit para abuso L7. |
@@ -49,7 +55,7 @@ Coraza é a engine em Go compatível com SecLang/CRS usada no Caddy. ModSecurity
 
 ## SIEM e resposta
 
-SIEM centraliza e correlaciona eventos de borda, WAF, gateway, auth e aplicação. Para que isso funcione, os logs precisam de campos consistentes: timestamp, request id/trace id, rota, status, latência, IP confiável, consumidor e ação (allow/block/challenge/rate-limit). Segredos, tokens e dados sensíveis não devem ser logados.
+**SIEM** significa **Security Information and Event Management**. É a plataforma que centraliza, correlaciona, retém e alerta sobre eventos de segurança. Para que isso funcione, os logs precisam de campos consistentes: timestamp, request id/trace id, rota, status, latência, IP confiável, consumidor e ação (allow/block/challenge/rate-limit). Segredos, tokens e dados sensíveis não devem ser logados.
 
 Alarmes mínimos: pico de `4xx/5xx`, aumento anormal de `429`, bloqueios WAF, falha de health check, expiração de certificado e mudança de configuração. O SIEM não previne o ataque; ele encurta detecção e resposta.
 
@@ -57,12 +63,43 @@ Alarmes mínimos: pico de `4xx/5xx`, aumento anormal de `429`, bloqueios WAF, fa
 
 | Categoria | Exemplos | Quando faz sentido |
 | --- | --- | --- |
-| **API gateway** | Kong, Emissary-ingress, Tyk, AWS API Gateway | Políticas de API, consumidores, quotas, rate limit, catálogo e observabilidade por operação. |
-| **Service proxy / data plane** | Envoy, HAProxy, NGINX, Traefik, Caddy | Terminação TLS, roteamento, retries, timeouts, balanceamento e inspeção L7. |
+| **API gateway** | Kong, Envoy Gateway/Emissary-ingress/Gloo, Apache APISIX, Tyk, KrakenD, Gravitee, AWS API Gateway | Políticas de API, consumidores, quotas, rate limit, catálogo e observabilidade por operação. |
+| **AI Gateway** | Kong AI Gateway, LiteLLM | Credenciais, quotas por token, guardrails, PII masking, cache e observabilidade de LLMs. |
+| **Service proxy / data plane** | Envoy, HAProxy, NGINX, Apache HTTP Server, Traefik, Caddy | Terminação TLS, roteamento, retries, timeouts, balanceamento e inspeção L7. |
 | **Service mesh** | Istio, Linkerd, Cilium Mesh | Identidade mTLS e política L7 entre serviços, não entrada pública de API. |
 | **CDN/edge gerenciado** | CloudFront, Cloudflare, Akamai | Cache, absorção de DDoS, TLS gerenciado e distribuição global. |
 
 Traefik é uma alternativa válida ao Caddy, especialmente em ambientes com orquestradores e descoberta dinâmica. Kong continua forte quando o problema é política de API. A combinação Caddy + Kong foi escolhida para o laboratório por tornar explícita a diferença entre edge proxy/WAF e API gateway; ela pode ser consolidada ou trocada se a complexidade operacional não se justificar.
+
+Envoy sozinho é data plane; para uma experiência de gateway, use Envoy Gateway, Emissary-ingress ou Gloo. Apache HTTP Server (proxy) e Apache APISIX (gateway) são projetos diferentes, apesar do nome parecido.
+
+## AI Gateway
+
+Um **AI Gateway** fica entre a aplicação e os provedores de LLM (OpenAI, Anthropic, Bedrock, Azure OpenAI ou modelos self-hosted). Ele aplica políticas de borda ao tráfego de IA: credenciais, quotas de token, roteamento, fallback, cache, observabilidade de custo e inspeção de prompt/resposta.
+
+| Capacidade | O que faz | Por que importa |
+| --- | --- | --- |
+| **Guardrails e sanitização** | Bloqueia prompt injection/jailbreak, conteúdo proibido e saída insegura; normaliza entrada e saída. | Reduz abuso e respostas perigosas, mas não é determinístico. |
+| **PII masking** | Detecta e mascara/redige dados pessoais no prompt, na resposta e nos logs. | Evita vazar dado sensível para o provedor ou para o log. |
+| **Credenciais** | Guarda e rotaciona chaves do provedor; a aplicação não carrega a chave. | Reduz exposição e facilita revogação. |
+| **Quotas por token** | Limita tokens/minuto, requisições e orçamento por consumidor/time. | Contém custo e abuso (unbounded consumption). |
+| **Roteamento e fallback** | Escolhe modelo/provedor por custo, latência, região ou disponibilidade. | Evita lock-in e melhora resiliência. |
+| **Cache semântico** | Reaproveita respostas para prompts equivalentes. | Reduz custo e latência. |
+| **Observabilidade** | Tokens, custo, latência, modelo, status e trace por requisição. | Permite operar e auditar sem logar segredo/PII. |
+| **Allowlist de modelos** | Define quais modelos/provedores cada time pode usar. | Reduz shadow AI e superfície de exposição. |
+
+**Kong AI Gateway** oferece plugins para AI Proxy, rate limiting, prompt guard, PII sanitization, semantic cache, transformations e observabilidade. **LiteLLM** é um proxy OpenAI-compatible para vários provedores, com virtual keys, budgets, fallback, load balancing, caching e guardrails.
+
+Cuidados:
+
+- Guardrail é probabilístico; não substitui validação de aplicação, DLP e autorização.
+- PII masking precisa cobrir prompt, resposta e logs; mascarar só um lado deixa vazamento.
+- Prompt injection e exfiltração via prompt continuam riscos; o gateway reduz, não elimina.
+- Custo de token é parte do blast radius: quota, budget e alerta são controles de segurança.
+- O gateway entra no caminho crítico; precisa de HA, timeout e fallback.
+- Não logar prompt/resposta sem política de retenção e redaction.
+
+O [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) ajuda a organizar o risco: prompt injection (LLM01), output handling inseguro (LLM02), exposição de informação sensível (LLM06) e consumo ilimitado (LLM10) são os mais diretamente ligados a um AI Gateway.
 
 ## Referências selecionadas
 
@@ -75,8 +112,20 @@ Traefik é uma alternativa válida ao Caddy, especialmente em ambientes com orqu
 - [Caddy Automatic HTTPS](https://caddyserver.com/docs/automatic-https)
 - [Let's Encrypt](https://letsencrypt.org/how-it-works/)
 - [Envoy](https://www.envoyproxy.io/)
+- [Envoy Gateway](https://gateway.envoyproxy.io/)
+- [Emissary-ingress](https://www.getambassador.io/docs/emissary)
+- [Gloo Gateway](https://docs.solo.io/gloo-gateway/)
+- [Apache APISIX](https://apisix.apache.org/)
+- [Apache HTTP Server](https://httpd.apache.org/)
+- [Tyk](https://tyk.io/docs/)
+- [KrakenD](https://www.krakend.io/docs/)
+- [Gravitee](https://documentation.gravitee.io/)
 - [HAProxy](https://www.haproxy.org/)
 - [NGINX](https://nginx.org/)
+- [Kong AI Gateway](https://developer.konghq.com/ai-gateway/)
+- [Kong AI Prompt Guard](https://developer.konghq.com/plugins/ai-prompt-guard/)
+- [LiteLLM](https://docs.litellm.ai/)
+- [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/)
 - [AWS API Gateway Security Best Practices](https://docs.aws.amazon.com/apigateway/latest/developerguide/security-best-practices.html)
 - [AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html)
 - [CNCF Cloud Native Landscape Guide](https://landscape.cncf.io/guide)
