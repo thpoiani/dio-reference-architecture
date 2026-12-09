@@ -1,0 +1,77 @@
+name: pedidos-primeiro-contato
+
+services:
+  mysql:
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: pedidos-lab
+      MYSQL_DATABASE: pedidos
+      MYSQL_USER: pedidos
+      MYSQL_PASSWORD: pedidos-lab
+    command:
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
+      - --server-id=1
+      - --binlog-expire-logs-seconds=86400
+      - --innodb-buffer-pool-size=128M
+      - --performance-schema=OFF
+    volumes:
+      - pedidos-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -ppedidos-lab > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  migracao-pedidos:
+    build:
+      context: services/pedidos/liquibase
+    image: dio-liquibase-pedidos:local
+    volumes:
+      - ./services/pedidos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      LIQUIBASE_COMMAND_USERNAME: pedidos
+      LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command: [update]
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  pedidos:
+    image: ghcr.io/thpoiani/dio-reference-architecture/pedidos:${DIO_IMAGE_TAG:-latest}
+    pull_policy: always
+    environment:
+      PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      OTEL_SDK_DISABLED: "true"
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    ports:
+      - "127.0.0.1:8083:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - -cp
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  pedidos-mysql-data:
+

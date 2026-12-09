@@ -1,0 +1,240 @@
+# Demo didática: rede plana, sem segmentação.
+# Todos os serviços caem na rede default do projeto.
+# Não use como referência de produção; o desenho segmentado está no compose.yaml raiz.
+name: dio-live01-demo-network
+services:
+  neo4j:
+    build:
+      context: platform/liquibase
+      dockerfile: Dockerfile
+      target: neo4j
+    image: dio-neo4j:local
+    environment:
+      NEO4J_AUTH: neo4j/neo4j-lab
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - cypher-shell -a bolt://localhost:7687 -u neo4j -p neo4j-lab 'RETURN 1' > /dev/null
+      interval: 10s
+      timeout: 30s
+      retries: 24
+      start_period: 90s
+  migracao:
+    build:
+      context: platform/liquibase
+      dockerfile: Dockerfile
+      target: liquibase
+    image: dio-liquibase:local
+    volumes:
+      - ./platform/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:neo4j:bolt://neo4j:7687
+      LIQUIBASE_COMMAND_USERNAME: neo4j
+      LIQUIBASE_COMMAND_PASSWORD: neo4j-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    depends_on:
+      neo4j:
+        condition: service_healthy
+  seed:
+    build:
+      context: platform/liquibase
+      dockerfile: Dockerfile
+      target: liquibase
+    image: dio-liquibase:local
+    volumes:
+      - ./platform/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:neo4j:bolt://neo4j:7687
+      LIQUIBASE_COMMAND_USERNAME: neo4j
+      LIQUIBASE_COMMAND_PASSWORD: neo4j-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: seed.yaml
+    command:
+      - update
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+  catalogo:
+    image: ghcr.io/thpoiani/dio-reference-architecture/catalogo:${DIO_IMAGE_TAG:-latest}
+    pull_policy: always
+    environment:
+      NEO4J_URL: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: neo4j-lab
+      KAFKA_BROKER: kafka:19092
+      PORT: '3000'
+      OTEL_SDK_DISABLED: 'true'
+    ports:
+      - 127.0.0.1:3000:3000
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - healthcheck.mjs
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mysql:
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: pedidos-lab
+      MYSQL_DATABASE: pedidos
+      MYSQL_USER: pedidos
+      MYSQL_PASSWORD: pedidos-lab
+    command:
+      - '--log-bin=mysql-bin'
+      - '--binlog-format=ROW'
+      - '--binlog-row-image=FULL'
+      - '--server-id=1'
+      - '--binlog-expire-logs-seconds=86400'
+      - '--innodb-buffer-pool-size=128M'
+      - '--performance-schema=OFF'
+    volumes:
+      - pedidos-mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -ppedidos-lab > /dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+  migracao-pedidos:
+    build:
+      context: services/pedidos/liquibase
+    image: dio-liquibase-pedidos:local
+    volumes:
+      - ./services/pedidos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      LIQUIBASE_COMMAND_USERNAME: pedidos
+      LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    depends_on:
+      mysql:
+        condition: service_healthy
+  pedidos:
+    image: ghcr.io/thpoiani/dio-reference-architecture/pedidos:${DIO_IMAGE_TAG:-latest}
+    pull_policy: always
+    environment:
+      PORT: '8080'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      OTEL_SDK_DISABLED: 'true'
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    ports:
+      - 127.0.0.1:8083:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - '-cp'
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_DB: pagamentos
+      POSTGRES_USER: pagamentos
+      POSTGRES_PASSWORD: pagamentos-lab
+    command:
+      - postgres
+      - '-c'
+      - wal_level=logical
+      - '-c'
+      - max_replication_slots=10
+      - '-c'
+      - max_wal_senders=10
+    volumes:
+      - pagamentos-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U pagamentos -d pagamentos
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+  migracao-pagamentos:
+    build:
+      context: services/pagamentos/liquibase
+    image: dio-liquibase-pagamentos:local
+    volumes:
+      - ./services/pagamentos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres:5432/pagamentos
+      LIQUIBASE_COMMAND_USERNAME: pagamentos
+      LIQUIBASE_COMMAND_PASSWORD: pagamentos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    depends_on:
+      postgres:
+        condition: service_healthy
+  pagamentos:
+    image: ghcr.io/thpoiani/dio-reference-architecture/pagamentos:${DIO_IMAGE_TAG:-latest}
+    pull_policy: always
+    environment:
+      PORT: '8000'
+      DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+      PROVEDOR_URL: http://provedor-stub:8080
+      GRPC_PORT: '50052'
+      OTEL_SDK_DISABLED: 'true'
+    ports:
+      - 127.0.0.1:8000:8000
+    depends_on:
+      migracao-pagamentos:
+        condition: service_completed_successfully
+      provedor-stub:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - healthcheck.py
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+  provedor-stub:
+    build:
+      context: platform/provedor-stub
+    image: dio-provedor-stub:local
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - healthcheck.mjs
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+volumes:
+  neo4j-data: null
+  pedidos-mysql-data: null
+  pagamentos-postgres-data: null

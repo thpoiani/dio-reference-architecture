@@ -1,0 +1,66 @@
+name: pagamentos-primeiro-contato
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_DB: pagamentos
+      POSTGRES_USER: pagamentos
+      POSTGRES_PASSWORD: pagamentos-lab
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_wal_senders=10
+    volumes:
+      - pagamentos-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pagamentos -d pagamentos"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  migracao-pagamentos:
+    build:
+      context: services/pagamentos/liquibase
+    image: dio-liquibase-pagamentos:local
+    volumes:
+      - ./services/pagamentos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres:5432/pagamentos
+      LIQUIBASE_COMMAND_USERNAME: pagamentos
+      LIQUIBASE_COMMAND_PASSWORD: pagamentos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command: [update]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  pagamentos:
+    image: ghcr.io/thpoiani/dio-reference-architecture/pagamentos:${DIO_IMAGE_TAG:-latest}
+    pull_policy: always
+    environment:
+      PORT: "8000"
+      DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+      PROVEDOR_URL: http://provedor-stub:8080
+      GRPC_PORT: "50052"
+      OTEL_SDK_DISABLED: "true"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migracao-pagamentos:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  pagamentos-postgres-data:
+

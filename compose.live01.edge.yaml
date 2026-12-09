@@ -1,0 +1,32 @@
+name: dio-live01-edge
+
+# O arquivo raiz apenas compõe responsabilidades. Cada arquivo incluído
+# resolve seus próprios caminhos relativos ao seu diretório.
+include:
+  - path: platform/borda/compose.yaml
+  - path: platform/compose.yaml
+  - path: platform/mensageria/compose.yaml
+  - path: services/catalogo/compose.yaml
+  - path: services/pedidos/compose.yaml
+  - path: services/pagamentos/compose.yaml
+
+# ADR-0021/0022: zonas de confiança e borda de entrada.
+# A participação em rede não substitui política fina de porta/direção.
+networks:
+  publica:
+    name: dio-publica
+  interna:
+    name: dio-interna
+    internal: true
+  dados-catalogo:
+    name: dio-dados-catalogo
+    internal: true
+  dados-pedidos:
+    name: dio-dados-pedidos
+    internal: true
+  ponte-pagamentos:
+    name: dio-ponte-pagamentos
+    internal: true
+  cde:
+    name: dio-cde
+    internal: true
