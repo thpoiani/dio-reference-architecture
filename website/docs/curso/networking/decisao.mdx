@@ -1,6 +1,6 @@
 ---
 title: Networking — Decisão
-description: Decisões aceitas para segmentação e borda de entrada.
+description: Decisão aceita para segmentação de rede e zonas de confiança.
 slug: /networking/decisao
 sidebar_position: 6
 hide_table_of_contents: true
@@ -8,30 +8,30 @@ hide_table_of_contents: true
 
 # Decisão
 
-<p className="dio-kicker">ADR-0021 · ADR-0022 · accepted</p>
+<p className="dio-kicker">ADR-0021 · accepted</p>
 
-A base de rede tem duas decisões aceitas: **ADR-0021** segmenta a plataforma em 3 zonas e 6 redes, com CDE isolada, bancos por dono, break-glass e egress por princípio. **ADR-0022** define a borda: DNS + Caddy (TLS/ACME, reverse proxy, Coraza/OWASP CRS) + Kong (rotas, auth, rate limit, IP restriction, upstream LB/health checks).
+O [ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) segmenta a plataforma em **3 zonas** e **5 redes internas**, com CDE isolada, bancos por dono, break-glass e egress por princípio.
 
 ## O que foi decidido
 
 - 3 zonas: `PUBLIC`, `PRIVATE`, `ISOLATED`.
-- 6 redes + `publica` para borda: `publica`, `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`.
-- Só Caddy publica portas: `8080` público e `127.0.0.1:8081` operação.
-- Kong não é público; admin local/restrito.
-- Rotas públicas explícitas; deny by default; `pagamentos`/CDE sem rota pública.
-- WAF com Coraza/CRS no Caddy; detecção antes de bloqueio.
-- Rate limit/IP restriction no Kong; geo blocking opcional e cauteloso.
-- Logs/auditoria com correlação; encaminhamento para SIEM em produção.
+- 5 redes internas: `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`.
+- Nenhum workload, banco, broker ou provedor publica porta no host.
+- Cada banco fica na rede do seu dono, acessível apenas pelo serviço dono e pelas rotinas one-shot do mesmo papel.
+- Pagamentos é o único workload dual-homed: `ponte-pagamentos` para o comando de autorização e fatos, `cde` para Postgres, provedor e segredos.
+- Kafka fica em `interna` e `ponte-pagamentos`, sem compartilhar rede entre catálogo e pagamentos.
+- Acesso a dados é break-glass, mediado e auditável; VPN não é caminho permanente para a subnet de dados.
+- Egress direto é proibido por princípio; `internal: true` remove a rota externa, mas não substitui allowlist de saída.
+- Segmentação é verificável por checagem estática e sondas runtime positivas/negativas.
 
 ## Limites assumidos
 
-- Borda única no lab é SPOF.
-- WAF não substitui validação segura no código.
-- Rate limit local não é distribuído.
-- Geo/IP têm falso positivo/contorno.
-- Sem DDoS volumétrico gerenciado no lab.
+- Compose não impõe política fina de porta, direção ou identidade.
+- Redes compartilhadas (`interna`, `ponte-pagamentos`) exigem política L7/policy em produção.
+- `internal: true` não é allowlist de egress por FQDN, porta ou payload.
+- O laboratório roda em um host; isso não é alta disponibilidade.
+- VPN permanente e ampla para dados é anti-padrão; o caminho é acesso mediado.
 
-## Leia as decisões completas
+## Leia a decisão completa
 
 - [ADR-0021 — Segmentação de rede e zonas de confiança](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md)
-- [ADR-0022 — Borda de entrada, DNS, TLS e controles de segurança](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md)

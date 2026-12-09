@@ -1,6 +1,6 @@
 ---
 title: Networking — Conceitos
-description: Zona, segmento, CDE, blast radius, break-glass, egress e defesa em profundidade.
+description: Zona, segmento, CDE, blast radius, break-glass, egress e o que o Docker Compose consegue garantir.
 slug: /networking/conceitos
 sidebar_position: 3
 hide_table_of_contents: true
@@ -14,26 +14,63 @@ Antes de olhar o Compose, vale alinhar os termos. Segmentação de rede não é 
 
 ## Termos-chave
 
-| Termo | Significado neste projeto |
-| --- | --- |
-| Zona de confiança | Nível de exposição/confiança: `PUBLIC`, `PRIVATE`, `ISOLATED`. |
-| Segmento | Rede concreta que implementa parte de uma zona. No Compose: 6 segmentos (`publica`, `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos`, `cde`). |
-| Blast radius | Quanto do sistema é afetado após um compromisso. |
-| Menor privilégio | Permitir só o fluxo necessário, não o conveniente. |
-| Defesa em profundidade | Mais de um controle: rede, identidade, segredo, auditoria, observabilidade. |
-| CDE | Cardholder Data Environment: sistemas que processam/armazenam/transmitem dados de cartão ou podem impactá-los. Aqui é didática e limitada a pagamentos+Postgres+provedor simulado+segredos. |
-| Break-glass | Acesso excepcional, mediado e auditável, para operação/diagnóstico. |
-| Egress | Saída para fora do segmento/sistema. Precisa ser controlada para reduzir exfiltração/C2. |
+| Termo | Significado neste projeto | Onde aprofundar |
+| --- | --- | --- |
+| Zona de confiança | Nível de exposição/confiança: `PUBLIC`, `PRIVATE`, `ISOLATED`. | [NIST SP 800-207 — Zero Trust](https://csrc.nist.gov/pubs/sp/800/207/final) |
+| Segmento | Rede concreta que implementa parte de uma zona. No laboratório, as 5 redes internas: `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos` e `cde`. | [AWS Networking Best Practices — Segmentation](https://aws.github.io/aws-networking-best-practices/security/segmentation/) |
+| Blast radius | Quanto do sistema é afetado após um compromisso. | [OWASP Network Segmentation](https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html) |
+| Menor privilégio | Permitir só o fluxo necessário, não o conveniente. | [Azure network security best practices](https://learn.microsoft.com/en-us/azure/security/fundamentals/network-best-practices) |
+| Defesa em profundidade | Mais de um controle: rede, identidade, segredo, auditoria e observabilidade. | [Google Cloud VPC design](https://docs.cloud.google.com/architecture/best-practices-vpc-design) |
+| CDE | Cardholder Data Environment: sistemas que processam, armazenam ou transmitem dados de cartão, ou podem impactá-los. Aqui é didática e limitada a pagamentos, Postgres, provedor simulado e segredos. | [PCI SSC — Scoping and Segmentation](https://pcisecuritystandards.org/documents/Guidance-PCI-DSS-Scoping-and-Segmentation_v1_1.pdf) |
+| Break-glass | Acesso excepcional, mediado e auditável, para operação ou diagnóstico. | [AWS SSM Session Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html) · [Azure Bastion](https://learn.microsoft.com/en-us/azure/bastion/bastion-overview) · [GCP IAP](https://cloud.google.com/iap/docs/concepts-overview) |
+| Egress | Saída para fora do segmento ou sistema. Precisa ser controlada para reduzir exfiltração e C2. | [AWS — egress controls](https://aws.amazon.com/blogs/security/prevent-data-exfiltration-aws-egress-controls-for-cloud-workloads/) |
 
-## OWASP: por que segmentar
+## OWASP em resumo
 
-A OWASP destaca que segmentação reduz a velocidade e o alcance do atacante. O risco prático não é abstrato:
+A [OWASP Network Segmentation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html) trata segmentação como parte da defesa em profundidade. Os pontos que importam para esta aula:
 
-| Impacto | Exemplo |
-| --- | --- |
-| Acesso direto a banco | RCE em web server alcança DB sem barreira. |
-| Movimento lateral | Workload comprometido acessa outro serviço/banco. |
-| Exfiltração/C2 | DB ou workload comprometido fala com Internet. |
-| Bypass de controle de aplicação | Host em MIDDLEWARE acessa BACKEND de outro sistema. |
+- **Classifique antes de segmentar.** Separe por sensibilidade e confiança, não por organograma ou por conveniência de deploy.
+- **Default deny e menor privilégio.** Comece negando e libere apenas o fluxo necessário.
+- **Proteja o dado mais sensível.** CDE e bancos críticos não compartilham rede com workloads comuns.
+- **Restrinja o movimento lateral.** Um workload comprometido não deve alcançar bancos e serviços de outros domínios.
+- **Controle a saída.** Egress livre permite exfiltração e comunicação com C2.
+- **Quando a rede é compartilhada, o controle sobe de camada.** L3/L4 pode não bastar; identidade e L7 entram como complemento.
+- **Monitore e teste.** Fluxo negado, tentativa lateral e mudança de política precisam ser observáveis.
 
-Nossa decisão usa isso como critério: borda não toca dado, dado não tem dono cruzado, CDE não fica em rede comum, e egress direto é proibido por princípio. Na borda, WAF/rate limit/auth são camadas adicionais, não substitutos de validação segura no código.
+O [Network-segmentation-cheat-sheet](https://github.com/sergiomarotco/Network-segmentation-cheat-sheet) complementa a leitura com exemplos visuais e cenários de segmentação.
+
+## O que o Docker Compose oferece
+
+O Compose é suficiente para demonstrar o conceito, mas não substitui uma VPC. A diferença está no nível de controle:
+
+| Capacidade | Docker Compose | VPC cloud |
+| --- | --- | --- |
+| Isolamento | Redes bridge por serviço e `internal: true`. | VPC, subnets e route tables. |
+| DNS | Nome do serviço na rede. | DNS privado, zonas e resolução controlada. |
+| IP/CIDR | O Docker gerencia; pouco controle de plano de endereçamento. | Planejamento de CIDR, subnets e IPAM. |
+| Política L3/L4 | Associação à rede; sem regra por porta, direção ou origem. | Security groups, NACLs e firewall rules. |
+| Egress | `internal: true` remove a rota externa; não há allowlist por FQDN. | Internet Gateway, NAT, firewall e private endpoints. |
+| Alta disponibilidade | Um host; restart não é HA. | Multi-AZ, multi-região e load balancing. |
+| Observabilidade | Logs do engine e do host. | Flow logs, logs de firewall, métricas de rede. |
+
+### Compose cria uma rede por projeto
+
+Cada projeto Compose ganha uma rede default (`<projeto>_default`). Serviços do mesmo projeto compartilham essa rede e resolvem uns aos outros pelo nome; projetos diferentes não se veem por padrão. Se o serviço declara `networks:`, ele entra apenas nas redes declaradas, e não na default. É por isso que dois composes separados — por exemplo, um só do catálogo e outro só de pedidos — ficam isolados mesmo rodando na mesma máquina.
+
+Para simular a rede plana, a demo conecta os containers a uma rede compartilhada; no desenho segmentado, cada serviço recebe apenas as redes do seu papel.
+
+A conclusão didática: com Compose conseguimos provar **isolamento básico e topologia**; para produção, o desenho precisa evoluir para **VPC, subnets, IP management, security groups, NAT/egress control e multi-AZ**.
+
+## NIST SP 800-215
+
+O [NIST SP 800-215 — Guide to a Secure Enterprise Network Landscape](https://www.nist.gov/news-events/news/2022/11/nist-publishes-sp-800-215-guide-secure-enterprise-network-landscape) organiza o problema em inventário, arquitetura, segmentação, zero trust, monitoramento e resposta. O [NIST SP 800-207](https://csrc.nist.gov/pubs/sp/800/207/final) complementa a leitura com o modelo de zero trust.
+
+## Referências
+
+- [AWS Networking Best Practices](https://aws.github.io/aws-networking-best-practices/)
+- [Azure network security best practices](https://learn.microsoft.com/en-us/azure/security/fundamentals/network-best-practices)
+- [Google Cloud — VPC design best practices](https://docs.cloud.google.com/architecture/best-practices-vpc-design)
+- [OWASP Network Segmentation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html)
+- [Network-segmentation-cheat-sheet](https://github.com/sergiomarotco/Network-segmentation-cheat-sheet)
+- [NIST SP 800-215 — anúncio oficial](https://www.nist.gov/news-events/news/2022/11/nist-publishes-sp-800-215-guide-secure-enterprise-network-landscape)
+- [NIST SP 800-207 — Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final)

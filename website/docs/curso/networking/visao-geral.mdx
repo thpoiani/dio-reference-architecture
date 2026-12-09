@@ -1,6 +1,6 @@
 ---
 title: Networking — Visão geral
-description: Por que segmentação e borda de entrada são decisões de rede da plataforma.
+description: Por que segmentação e zonas de confiança são decisões de rede da plataforma.
 keywords:
   - segmentação de rede
   - zero trust
@@ -16,16 +16,17 @@ hide_table_of_contents: true
 
 # Networking — Visão geral
 
-<p className="dio-kicker">Live 1 · rede e borda · zona de confiança</p>
+<p className="dio-kicker">Live 1 · segmentação · zonas de confiança</p>
 
-Os três serviços já rodam, mas rede não é só conectividade: é controle de exposição, raio de impacto e abuso. O [ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) segmenta a rede interna; o [ADR-0022](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0022-borda-de-entrada-dns-tls-e-controles-de-seguranca.md) define a borda de entrada com DNS/TLS, roteamento, WAF, rate limit e observabilidade.
+Os três serviços já rodam, mas rede não é só conectividade: é controle de exposição, raio de impacto e abuso. O [ADR-0021](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0021-segmentacao-de-rede-e-zonas-de-confianca.md) segmenta a plataforma em três zonas de confiança e cinco redes internas, separa bancos por dono, isola a CDE de pagamentos e trata egress por princípio. A entrada externa não faz parte desta decisão; aqui o foco é **quem alcança quem dentro da plataforma**.
 
 ## O que esta seção responde
 
 - Qual é o estado real da rede hoje?
-- O que significam zona, segmento, CDE, break-glass e egress?
-- Como entra tráfego externo sem expor dados/CDE?
-- Como a borda de entrada se conecta à segmentação?
+- O que significam zona, segmento, CDE, blast radius, break-glass e egress?
+- Como separar bancos por dono e isolar a CDE?
+- O que o Docker Compose consegue garantir e o que fica para uma VPC?
+- Como verificar o isolamento com sondas positivas e negativas?
 
 ## Por onde seguir
 

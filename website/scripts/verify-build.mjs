@@ -163,6 +163,22 @@ const networkingSeguranca = await verifier.read(
   path.join(website, 'build', 'networking', 'seguranca', 'index.html'),
   website,
 );
+const networkingConceitos = await verifier.read(
+  path.join(website, 'build', 'networking', 'conceitos', 'index.html'),
+  website,
+);
+const networkingEstadoAtual = await verifier.read(
+  path.join(website, 'build', 'networking', 'estado-atual', 'index.html'),
+  website,
+);
+const networkingAvancado = await verifier.read(
+  path.join(website, 'build', 'networking', 'avancado', 'index.html'),
+  website,
+);
+const networkingImplementacao = await verifier.read(
+  path.join(website, 'build', 'networking', 'implementacao', 'index.html'),
+  website,
+);
 const edgeVisao = await verifier.read(
   path.join(website, 'build', 'edge', 'visao-geral', 'index.html'),
   website,
@@ -371,6 +387,77 @@ const expectedContent = [
   [networkingVisao, 'Networking visão geral', 'Networking — Visão geral'],
   [networkingSeguranca, 'Networking segurança', 'Break-glass'],
   [networkingSeguranca, 'Networking egress', 'Egress e exfiltração'],
+  [networkingSeguranca, 'Networking egress cita fck-nat', 'https://fck-nat.dev/stable/'],
+  [networkingSeguranca, 'Networking break-glass cita VPN', 'VPN'],
+  [
+    networkingSeguranca,
+    'Networking VPN acesso privado',
+    'Acesso privado a partir do seu computador',
+  ],
+  [networkingSeguranca, 'Networking VPN cita Tailscale', 'Tailscale'],
+  [networkingSeguranca, 'Networking VPN cita WireGuard', 'WireGuard'],
+  [networkingSeguranca, 'Networking VPN cita OpenVPN', 'OpenVPN'],
+  [networkingSeguranca, 'Networking compliance', 'Compliance de rede'],
+  [networkingSeguranca, 'Networking compliance PCI', 'PCI DSS v4.0'],
+  [networkingSeguranca, 'Networking compliance SOC 2', 'SOC 2'],
+  [networkingSeguranca, 'Networking compliance teste de segmentação', '11.4.5'],
+  [
+    networkingConceitos,
+    'conceitos citam AWS networking',
+    'https://aws.github.io/aws-networking-best-practices/',
+  ],
+  [
+    networkingConceitos,
+    'conceitos citam Azure networking',
+    'https://learn.microsoft.com/en-us/azure/security/fundamentals/network-best-practices',
+  ],
+  [
+    networkingConceitos,
+    'conceitos citam Google VPC',
+    'https://docs.cloud.google.com/architecture/best-practices-vpc-design',
+  ],
+  [
+    networkingConceitos,
+    'conceitos citam OWASP segmentation',
+    'https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html',
+  ],
+  [
+    networkingConceitos,
+    'conceitos citam NIST 800-215',
+    'https://www.nist.gov/news-events/news/2022/11/nist-publishes-sp-800-215-guide-secure-enterprise-network-landscape',
+  ],
+  [
+    networkingConceitos,
+    'conceitos explicam rede default por projeto',
+    'projeto Compose ganha uma rede default',
+  ],
+  [
+    networkingEstadoAtual,
+    'estado atual mostra demo da rede plana',
+    'Demonstração: rede plana',
+  ],
+  [
+    networkingEstadoAtual,
+    'estado atual cita o compose demo',
+    'compose.demo-rede-plana.yaml',
+  ],
+  [
+    networkingEstadoAtual,
+    'estado atual explica a rede default da demo',
+    'Compose coloca todos na rede default',
+  ],
+  [networkingAvancado, 'avançado discute alta disponibilidade', 'Alta disponibilidade'],
+  [networkingAvancado, 'avançado cita multi-AZ', 'Multi-AZ'],
+  [
+    networkingImplementacao,
+    'implementação mostra o compose completo da Live 1',
+    'Compose completo da Live 1',
+  ],
+  [
+    networkingImplementacao,
+    'implementação lista os 37 serviços da Live 1',
+    '37 serviços',
+  ],
   [edgeVisao, 'Edge visão geral', 'Edge — Visão geral'],
   [edgeEstadoAtual, 'Edge estado atual', 'Sem ponto de entrada'],
   [edgeEstadoAtual, 'Edge estado atual aponta o ADR-0022', 'ADR-0022'],

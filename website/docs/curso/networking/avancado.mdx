@@ -1,6 +1,6 @@
 ---
 title: Networking — Avançado
-description: "Próximos degraus de rede: egress, identidade interna, política L7 e K8s."
+description: "Próximos degraus de rede: egress, identidade interna, política L7, alta disponibilidade e multi-região."
 slug: /networking/avancado
 sidebar_position: 8
 hide_table_of_contents: true
@@ -8,9 +8,9 @@ hide_table_of_contents: true
 
 # Avançado
 
-<p className="dio-kicker">Próximos passos · egress · identidade · policy</p>
+<p className="dio-kicker">Próximos passos · egress · identidade · policy · alta disponibilidade</p>
 
-O ADR-0021 fecha a segmentação inicial. Os próximos degraus endurecem a saída, provam identidade entre workloads e levam a política de rede para L7/orquestrador. Auth de consumidores, WAF, SIEM, API gateway e service proxy estão na trilha de [Edge > Avançado](/edge/avancado), porque são decisões de borda.
+O ADR-0021 fecha a segmentação inicial. Os próximos degraus endurecem a saída, provam identidade entre workloads, levam a política para L7/orquestrador e tratam disponibilidade de forma explícita.
 
 ## Próximos degraus de rede
 
@@ -22,6 +22,27 @@ O ADR-0021 fecha a segmentação inicial. Os próximos degraus endurecem a saíd
 | DNS interno | Como evitar resolução direta para destinos proibidos? | DNS por zona, observação e bloqueio de domínios. |
 | Observabilidade de rede | Como ver fluxo negado e latência entre serviços? | Flow logs, métricas por conexão, correlação com traces. |
 | Multi-cluster | Como segmentar entre clusters/regiões? | Política por cluster, gateways dedicados, identidade federada. |
+| Alta disponibilidade | O que acontece se uma zona ou região cair? | Multi-AZ, multi-região, RTO/RPO e failover testado. |
+
+## Alta disponibilidade
+
+Segmentação sem disponibilidade vira um desenho frágil: se a zona, o host ou a região cai, o isolamento não ajuda. Em cloud, os provedores oferecem regiões e zonas de disponibilidade separadas por energia, rede e refrigeração; a aplicação precisa ser desenhada para sobreviver à perda de uma zona e, quando o requisito exigir, de uma região.
+
+| Provedor | Blocos de disponibilidade | Mecanismos comuns |
+| --- | --- | --- |
+| AWS | Regions e Availability Zones; múltiplas AZs por região. | Elastic Load Balancing, Route 53, Aurora Multi-AZ/Global Database, NAT por AZ, Auto Scaling. |
+| Azure | Regions e Availability Zones; regiões pareadas. | Azure Load Balancer, Traffic Manager, serviços zone-redundant, Azure Site Recovery, pares de região. |
+| Google Cloud | Regions e Zones; rede global. | Cloud Load Balancing global, Cloud SQL HA, Spanner multi-região, Cloud NAT por região. |
+
+No Docker Compose, `restart: unless-stopped` reinicia o processo no mesmo host; réplicas no mesmo host não sobrevivem à perda do host nem da zona. Para HA de verdade, o caminho é orquestrador com múltiplos nós, serviços multi-AZ, dependências replicadas e failover testado.
+
+Antes de escolher a topologia, defina:
+
+- **RTO/RPO:** quanto tempo e quantos dados a operação aceita perder.
+- **SLO:** qual disponibilidade o produto promete.
+- **Failover:** quem promove, quanto tempo leva e como é testado.
+- **Capacidade:** o que acontece se uma zona inteira sai e a carga dobra.
+- **Dependências:** banco, broker, DNS e identidade também precisam sobreviver.
 
 ## CNCF Landscape (mapa mental)
 
@@ -29,14 +50,20 @@ O ADR-0021 fecha a segmentação inicial. Os próximos degraus endurecem a saíd
 | --- | --- | --- |
 | Cloud Native Network | Cilium, Calico | Segmentação/política em K8s. |
 | Service Mesh | Istio, Linkerd, Cilium Mesh | Identidade mTLS/policy L7 entre serviços. |
-| Security & Compliance | cert-manager, OPA, Falco | Certificados, policy, detecção runtime. |
+| Security & Compliance | cert-manager, OPA, Falco | Certificados, policy e detecção em runtime. |
 
-Ferramentas de entrada — Caddy, Kong, Traefik, Envoy, HAProxy, NGINX, WAF e SIEM — estão organizadas em [Edge > Avançado](/edge/avancado).
+## Referências
 
-## Referências selecionadas
-
+- [AWS — Regions and Availability Zones](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html)
+- [AWS Well-Architected — Reliability Pillar](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/welcome.html)
+- [Azure — Availability Zones](https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview)
+- [Azure — Reliability](https://learn.microsoft.com/en-us/azure/reliability/)
+- [Google Cloud — Regions and Zones](https://cloud.google.com/compute/docs/regions-zones)
+- [Google Cloud — Reliability](https://cloud.google.com/architecture/framework/reliability)
 - [CNCF Cloud Native Landscape Guide](https://landscape.cncf.io/guide)
 - [Cilium](https://cilium.io/)
 - [Kubernetes Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - [NIST SP 800-207 — Zero Trust](https://csrc.nist.gov/pubs/sp/800/207/final)
-- [NIST SP 800-41 Rev. 1 — Firewalls and Firewall Policy](https://csrc.nist.gov/pubs/sp/800/41/r1/final)
+- [NIST SP 800-215 — anúncio oficial](https://www.nist.gov/news-events/news/2022/11/nist-publishes-sp-800-215-guide-secure-enterprise-network-landscape)
+- [OWASP Network Segmentation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html)
+- [fck-nat](https://fck-nat.dev/stable/)

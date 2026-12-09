@@ -1,6 +1,6 @@
 ---
 title: Networking — Opções
-description: Alternativas consideradas para segmentação e borda de entrada.
+description: Alternativas consideradas para segmentação de rede.
 slug: /networking/opcoes
 sidebar_position: 4
 hide_table_of_contents: true
@@ -10,32 +10,39 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Alternativas · custo · raio de impacto · didática</p>
 
-Segmentar rede e expor entrada não têm uma forma única. A escolha equilibra segurança, didática, agnosticidade e verificabilidade.
+Segmentar rede não tem uma forma única. A escolha equilibra segurança, didática, agnosticidade e verificabilidade.
 
 ## Segmentação (ADR-0021)
 
 | Opção | Benefício | Custo / risco | Decisão |
 | --- | --- | --- | --- |
-| Rede plana | Simples. | Blast radius alto, portas expostas. | Rejeitada. |
-| 5 redes, bancos juntos | Menos redes. | Dono de dado perde isolamento. | Rejeitada. |
-| **6 redes + pública** | Separa interna, dados por dono, ponte, CDE e borda. | Redes compartilhadas ainda exigem política fina futura. | **Aceita**. |
-| K8s NetworkPolicy agora | Política fina L3/L4. | Muda orquestrador/escopo. | Futura. |
+| Rede plana | Simples. | Blast radius alto, portas expostas, egress livre. | Rejeitada. |
+| 5 redes com bancos juntos | Menos redes. | Dono de dado perde isolamento. | Rejeitada. |
+| **5 redes internas** | Separa `interna`, dados por dono, ponte de pagamentos e CDE. | Redes compartilhadas ainda exigem política fina futura. | **Aceita**. |
+| K8s NetworkPolicy/Cilium agora | Política L3/L4 por label e, com Cilium, L7. | Muda orquestrador e escopo da Live. | Futura. |
+| VPC + subnets + security groups | CIDR, subnets, SG/NACL, NAT, flow logs e multi-AZ. | Custo e operação de cloud; menos agnóstico no lab. | Referência de produção. |
 
-## Borda de entrada (ADR-0022)
+A decisão aceita usa **cinco redes internas**: `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos` e `cde`. A entrada externa é uma decisão separada e não faz parte deste recorte.
 
-| Opção | Benefício | Custo / risco | Decisão |
-| --- | --- | --- | --- |
-| Expor serviços direto | Menos componentes. | Quebra ADR-0021; sem controle central. | Rejeitada. |
-| Só Caddy | Simples, TLS automático, coraza-caddy. | Faltam políticas ricas de API/consumidor. | Insuficiente sozinha. |
-| Só Kong | Forte em gateway/LB L7. | WAF CRS/Coraza não encaixa nativamente igual. | Insuficiente sozinha. |
-| **Caddy + Coraza/CRS + Kong** | Separa WAF/TLS de políticas de API. | Mais um hop e mais operação. | **Aceita**. |
-| Traefik | Bom com providers dinâmicos/ACME. | Integração Coraza menos direta para este caso. | Alternativa válida. |
-| Nginx/HAProxy/Envoy | Maduros, performáticos. | Mais composição/configuração. | Referências. |
-| WAF gerenciado cloud | Operação menor, escala. | Menos agnóstico no lab. | Referência de produção. |
+## Mecanismos
+
+| Mecanismo | O que resolve | Limite |
+| --- | --- | --- |
+| Redes Compose + `internal: true` | Isolamento básico, DNS por serviço e remoção de rota externa. | Sem regra por porta, direção, origem ou identidade. |
+| NetworkPolicy/Cilium | Política L3/L4 por label; Cilium adiciona L7. | Exige Kubernetes e maturidade operacional. |
+| VPC + subnets + SG/NACL | Plano de endereçamento, subnets, firewall stateful/stateless, flow logs. | Custo, complexidade e dependência do provedor. |
+| Service mesh | Identidade mTLS e política entre workloads. | Mais moving parts; não substitui segmentação de rede. |
 
 ## Critérios
 
 - **Segurança:** reduzir exposição, abuso e movimento lateral.
 - **Didática:** caber na Live sem esconder limites.
 - **Agnosticidade:** mapear para Compose agora e cloud/K8s depois.
-- **Verificabilidade:** testar por configuração, smoke e logs.
+- **Verificabilidade:** testar por configuração, sondas runtime e logs.
+
+## Referências
+
+- [AWS Networking Best Practices](https://aws.github.io/aws-networking-best-practices/)
+- [Azure network security best practices](https://learn.microsoft.com/en-us/azure/security/fundamentals/network-best-practices)
+- [Google Cloud — VPC design best practices](https://docs.cloud.google.com/architecture/best-practices-vpc-design)
+- [Kubernetes Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)

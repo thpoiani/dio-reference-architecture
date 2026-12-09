@@ -1,6 +1,6 @@
 ---
 title: Networking — Implementação
-description: O que foi implementado para cumprir ADR-0021 e ADR-0022 e como verificar.
+description: O que foi implementado para cumprir o ADR-0021 e como verificar o isolamento.
 slug: /networking/implementacao
 sidebar_position: 7
 hide_table_of_contents: true
@@ -8,76 +8,1036 @@ hide_table_of_contents: true
 
 # Implementação
 
-<p className="dio-kicker">Compose · borda · verificação</p>
+<p className="dio-kicker">Compose · redes internas · verificação</p>
 
-A implementação combina segmentação interna e borda de entrada. Workloads e dados permanecem sem portas publicadas; Caddy é o único ponto com portas no host; Kong fica na rede interna roteando para serviços permitidos.
+A implementação da Live 1 é a segmentação interna do laboratório. Workloads, bancos, broker e provedor não publicam portas no host; cada serviço participa apenas das redes necessárias ao seu papel.
+
+## O que foi feito nas redes
+
+O `compose.yaml` da Live 1 passou a declarar cinco redes internas e cada serviço recebeu apenas as redes do seu papel:
+
+```yaml
+name: dio-reference-architecture
+
+include:
+  - path: platform/compose.yaml
+  - path: platform/mensageria/compose.yaml
+  - path: platform/simulador/compose.yaml
+  - path: services/catalogo/compose.yaml
+  - path: services/pedidos/compose.yaml
+  - path: services/pagamentos/compose.yaml
+
+networks:
+  interna:
+    name: dio-interna
+    internal: true
+  dados-catalogo:
+    name: dio-dados-catalogo
+    internal: true
+  dados-pedidos:
+    name: dio-dados-pedidos
+    internal: true
+  ponte-pagamentos:
+    name: dio-ponte-pagamentos
+    internal: true
+  cde:
+    name: dio-cde
+    internal: true
+```
+
+| Rede | Componentes principais |
+| --- | --- |
+| `dados-catalogo` | `neo4j`, `migracao*`, `seed*`, `catalogo`, `catalogo-indisponivel` |
+| `dados-pedidos` | `mysql`, `migracao-pedidos*`, `pedidos*`, `pedidos-sem-projecao-schema` |
+| `interna` | `catalogo*`, `pedidos*`, `kafka`, `backfill-produtos`, `verificacao*`, `simulador` |
+| `ponte-pagamentos` | `pedidos*`, `pagamentos*`, `kafka` |
+| `cde` | `postgres`, `provedor-stub`, `migracao-pagamentos*`, `pagamentos*` |
+
+O que mudou nos serviços:
+
+- `ports:` foi removido de catálogo, pedidos, pagamentos, Kafka, Neo4j, MySQL e Postgres.
+- Bancos só participam da rede do dono; migrações e seeds entram na mesma rede do banco.
+- `pedidos` participa de `interna`, `dados-pedidos` e `ponte-pagamentos`; `pagamentos` de `ponte-pagamentos` e `cde`.
+- `kafka` participa de `interna` e `ponte-pagamentos`.
+- Verificadores e simulador usam a menor rede possível para o papel.
+- A entrada externa não faz parte deste recorte; o foco é a topologia interna.
+
+## Compose completo da Live 1
+
+Neste ponto as imagens ainda eram construídas localmente; a publicação no GHCR veio depois. O bloco abaixo é o compose inteiro daquele estado, com os caminhos relativos à raiz do repositório.
+
+<details>
+<summary>Ver o compose completo (37 serviços)</summary>
+
+```yaml
+# Estado da Live 1 (networking), sem Edge/analytics/observabilidade.
+# Caminhos relativos à raiz do repositório.
+name: dio-reference-architecture
+services:
+  neo4j:
+    build:
+      context: ./platform/liquibase
+      dockerfile: Dockerfile
+      target: neo4j
+    image: dio-neo4j:local
+    environment:
+      NEO4J_AUTH: neo4j/neo4j-lab
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    networks:
+      - dados-catalogo
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - cypher-shell -a bolt://localhost:7687 -u neo4j -p neo4j-lab 'RETURN 1' > /dev/null
+      interval: 10s
+      timeout: 30s
+      retries: 24
+      start_period: 90s
+  migracao:
+    build:
+      context: ./platform/liquibase
+      dockerfile: Dockerfile
+      target: liquibase
+    image: dio-liquibase:local
+    volumes:
+      - ./platform/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:neo4j:bolt://neo4j:7687
+      LIQUIBASE_COMMAND_USERNAME: neo4j
+      LIQUIBASE_COMMAND_PASSWORD: neo4j-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    networks:
+      - dados-catalogo
+    depends_on:
+      neo4j:
+        condition: service_healthy
+  migracao-repeticao:
+    build:
+      context: ./platform/liquibase
+      dockerfile: Dockerfile
+      target: liquibase
+    image: dio-liquibase:local
+    volumes:
+      - ./platform/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:neo4j:bolt://neo4j:7687
+      LIQUIBASE_COMMAND_USERNAME: neo4j
+      LIQUIBASE_COMMAND_PASSWORD: neo4j-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    networks:
+      - dados-catalogo
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+  seed:
+    build:
+      context: ./platform/liquibase
+      dockerfile: Dockerfile
+      target: liquibase
+    image: dio-liquibase:local
+    volumes:
+      - ./platform/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:neo4j:bolt://neo4j:7687
+      LIQUIBASE_COMMAND_USERNAME: neo4j
+      LIQUIBASE_COMMAND_PASSWORD: neo4j-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: seed.yaml
+    command:
+      - update
+    networks:
+      - dados-catalogo
+    depends_on:
+      migracao-repeticao:
+        condition: service_completed_successfully
+  seed-repeticao:
+    build:
+      context: ./platform/liquibase
+      dockerfile: Dockerfile
+      target: liquibase
+    image: dio-liquibase:local
+    volumes:
+      - ./platform/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:neo4j:bolt://neo4j:7687
+      LIQUIBASE_COMMAND_USERNAME: neo4j
+      LIQUIBASE_COMMAND_PASSWORD: neo4j-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: seed.yaml
+    command:
+      - update
+    networks:
+      - dados-catalogo
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+  verificacao:
+    profiles:
+      - verificacao
+    build:
+      context: .
+      dockerfile: platform/verify/Dockerfile
+    image: dio-verificacao:local
+    networks:
+      - interna
+      - dados-catalogo
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      catalogo-indisponivel:
+        condition: service_healthy
+      seed-repeticao:
+        condition: service_completed_successfully
+  kafka:
+    profiles:
+      - mensageria
+      - simulacao
+      - verificacao
+    image: apache/kafka:4.4.0
+    hostname: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT_HOST://localhost:9092,PLAINTEXT://kafka:19092
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: CONTROLLER://:29093,PLAINTEXT_HOST://:9092,PLAINTEXT://:19092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    networks:
+      - interna
+      - ponte-pagamentos
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list > /dev/null
+      interval: 5s
+      timeout: 10s
+      retries: 24
+      start_period: 20s
+  backfill-produtos:
+    profiles:
+      - mensageria
+      - simulacao
+      - verificacao
+    build:
+      context: ./platform/mensageria/backfill
+    image: dio-backfill-produtos:local
+    environment:
+      CATALOGO_URL: http://catalogo:3000
+      KAFKA_BROKER: kafka:19092
+      KAFKA_TOPICO_PRODUTOS: dio.catalogo.produto.v1
+    networks:
+      - interna
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  verificacao-eventos:
+    profiles:
+      - mensageria
+    build:
+      context: ./platform/mensageria/verificar
+    image: dio-verificacao-eventos:local
+    environment:
+      KAFKA_BROKER: kafka:19092
+    networks:
+      - interna
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  simulador:
+    profiles:
+      - simulacao
+    build:
+      context: ./platform/simulador
+    image: dio-simulador:local
+    environment:
+      CATALOGO_URL: http://catalogo:3000
+      PEDIDOS_URL: http://pedidos-mensageria:8080
+      KAFKA_BROKER: kafka:19092
+    networks:
+      - interna
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      pedidos-mensageria:
+        condition: service_healthy
+      pagamentos-mensageria:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      backfill-produtos:
+        condition: service_completed_successfully
+      pedidos-projecao:
+        condition: service_healthy
+  catalogo:
+    build:
+      context: ./services/catalogo
+    image: dio-catalogo:local
+    environment:
+      NEO4J_URL: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: neo4j-lab
+      KAFKA_BROKER: kafka:19092
+      PORT: '3000'
+    networks:
+      - interna
+      - dados-catalogo
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      seed-repeticao:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - healthcheck.mjs
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  catalogo-indisponivel:
+    profiles:
+      - verificacao
+    build:
+      context: ./services/catalogo
+    image: dio-catalogo:local
+    environment:
+      NEO4J_URL: bolt://127.0.0.1:1
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: neo4j-lab
+      PORT: '3001'
+    networks:
+      - interna
+      - dados-catalogo
+    depends_on:
+      catalogo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - healthcheck.mjs
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mysql:
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: pedidos-lab
+      MYSQL_DATABASE: pedidos
+      MYSQL_USER: pedidos
+      MYSQL_PASSWORD: pedidos-lab
+    networks:
+      - dados-pedidos
+    volumes:
+      - pedidos-mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -ppedidos-lab > /dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+  migracao-pedidos:
+    build:
+      context: ./services/pedidos/liquibase
+    image: dio-liquibase-pedidos:local
+    volumes:
+      - ./services/pedidos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      LIQUIBASE_COMMAND_USERNAME: pedidos
+      LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    networks:
+      - dados-pedidos
+    depends_on:
+      mysql:
+        condition: service_healthy
+  migracao-pedidos-repeticao:
+    build:
+      context: ./services/pedidos/liquibase
+    image: dio-liquibase-pedidos:local
+    volumes:
+      - ./services/pedidos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      LIQUIBASE_COMMAND_USERNAME: pedidos
+      LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    networks:
+      - dados-pedidos
+    depends_on:
+      migracao-pedidos:
+        condition: service_completed_successfully
+  pedidos:
+    build:
+      context: ./services/pedidos
+    image: dio-pedidos:local
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - '-cp'
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    environment:
+      PORT: '8080'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    networks:
+      - interna
+      - dados-pedidos
+      - ponte-pagamentos
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos-repeticao:
+        condition: service_completed_successfully
+      pagamentos:
+        condition: service_healthy
+  pedidos-provedor-indisponivel:
+    build:
+      context: ./services/pedidos
+    image: dio-pedidos:local
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - '-cp'
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    profiles:
+      - verificacao
+    environment:
+      PORT: '8080'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      PAGAMENTOS_GRPC_TARGET: pagamentos-provedor-indisponivel:50052
+    networks:
+      - interna
+      - dados-pedidos
+      - ponte-pagamentos
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos-repeticao:
+        condition: service_completed_successfully
+      pagamentos-provedor-indisponivel:
+        condition: service_healthy
+  pedidos-sem-projecao-schema:
+    profiles:
+      - verificacao
+    image: docker.io/library/mysql:8.4
+    entrypoint:
+      - sh
+      - '-c'
+    command:
+      - mysql -h mysql -uroot -ppedidos-lab -e "CREATE DATABASE IF NOT EXISTS pedidos_sem_projecao; GRANT ALL PRIVILEGES ON pedidos_sem_projecao.* TO 'pedidos'@'%'; FLUSH PRIVILEGES;"
+    networks:
+      - dados-pedidos
+    depends_on:
+      mysql:
+        condition: service_healthy
+  migracao-pedidos-sem-projecao:
+    build:
+      context: ./services/pedidos/liquibase
+    image: dio-liquibase-pedidos:local
+    volumes:
+      - ./services/pedidos/liquibase:/liquibase/changelog:ro
+    profiles:
+      - verificacao
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:mysql://mysql:3306/pedidos_sem_projecao?useSSL=false&allowPublicKeyRetrieval=true
+      LIQUIBASE_COMMAND_USERNAME: pedidos
+      LIQUIBASE_COMMAND_PASSWORD: pedidos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog-sem-projecao.yaml
+    command:
+      - update
+    networks:
+      - dados-pedidos
+    depends_on:
+      pedidos-sem-projecao-schema:
+        condition: service_completed_successfully
+  pedidos-sem-projecao:
+    build:
+      context: ./services/pedidos
+    image: dio-pedidos:local
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - '-cp'
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    profiles:
+      - verificacao
+    environment:
+      PORT: '8080'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos_sem_projecao?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    networks:
+      - interna
+      - dados-pedidos
+      - ponte-pagamentos
+    depends_on:
+      pedidos-sem-projecao-schema:
+        condition: service_completed_successfully
+      migracao-pedidos-sem-projecao:
+        condition: service_completed_successfully
+      pagamentos:
+        condition: service_healthy
+  pedidos-projecao:
+    build:
+      context: ./services/pedidos
+    image: dio-pedidos:local
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - '-cp'
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    profiles:
+      - mensageria
+      - verificacao
+      - simulacao
+    environment:
+      PORT: '8080'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      SPRING_PROFILES_ACTIVE: projecao
+      KAFKA_BROKER: kafka:19092
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+    networks:
+      - interna
+      - dados-pedidos
+      - ponte-pagamentos
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos-repeticao:
+        condition: service_completed_successfully
+      pagamentos:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      backfill-produtos:
+        condition: service_completed_successfully
+  pedidos-mensageria:
+    build:
+      context: ./services/pedidos
+    image: dio-pedidos:local
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - '-cp'
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    profiles:
+      - mensageria
+      - simulacao
+    environment:
+      PORT: '8080'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      SPRING_PROFILES_ACTIVE: mensageria
+      KAFKA_BROKER: kafka:19092
+      PAGAMENTOS_GRPC_TARGET: pagamentos-mensageria:50052
+    networks:
+      - interna
+      - dados-pedidos
+      - ponte-pagamentos
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos-repeticao:
+        condition: service_completed_successfully
+      pagamentos-mensageria:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  pedidos-kafka-indisponivel:
+    build:
+      context: ./services/pedidos
+    image: dio-pedidos:local
+    healthcheck:
+      test:
+        - CMD
+        - java
+        - '-cp'
+        - /app/healthcheck
+        - io.dio.pedidos.infra.healthcheck.Healthcheck
+      interval: 3s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    profiles:
+      - mensageria
+    environment:
+      PORT: '8080'
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/pedidos?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: pedidos
+      SPRING_DATASOURCE_PASSWORD: pedidos-lab
+      PAGAMENTO_TOKEN: tok-jornada
+      SPRING_PROFILES_ACTIVE: mensageria
+      KAFKA_BROKER: kafka-indisponivel:19092
+      PAGAMENTOS_GRPC_TARGET: pagamentos-kafka-indisponivel:50052
+    networks:
+      - interna
+      - dados-pedidos
+      - ponte-pagamentos
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migracao-pedidos-repeticao:
+        condition: service_completed_successfully
+      pagamentos-kafka-indisponivel:
+        condition: service_healthy
+  verificacao-pedidos:
+    profiles:
+      - verificacao
+    build:
+      context: ./services/pedidos/verify
+    image: dio-verificacao-pedidos:local
+    environment:
+      PEDIDOS_URL: http://pedidos:8080
+      PEDIDOS_SEM_PROVEDOR_URL: http://pedidos-provedor-indisponivel:8080
+      PEDIDOS_SEM_PROJECAO_URL: http://pedidos-sem-projecao:8080
+    networks:
+      - interna
+    depends_on:
+      pedidos:
+        condition: service_healthy
+      pedidos-provedor-indisponivel:
+        condition: service_healthy
+      pedidos-sem-projecao:
+        condition: service_healthy
+      pedidos-projecao:
+        condition: service_healthy
+      backfill-produtos:
+        condition: service_completed_successfully
+  verificacao-projecao-pedidos:
+    profiles:
+      - mensageria
+      - verificacao
+    build:
+      context: ./services/pedidos/verify-projecao
+    image: dio-verificacao-projecao-pedidos:local
+    environment:
+      PEDIDOS_URL: http://pedidos:8080
+      CATALOGO_URL: http://catalogo:3000
+    networks:
+      - interna
+    depends_on:
+      pedidos:
+        condition: service_healthy
+      pedidos-projecao:
+        condition: service_healthy
+      catalogo:
+        condition: service_healthy
+  verificacao-eventos-pedidos:
+    profiles:
+      - mensageria
+    build:
+      context: ./services/pedidos/verify-eventos
+    image: dio-verificacao-eventos-pedidos:local
+    environment:
+      PEDIDOS_URL: http://pedidos-mensageria:8080
+      PEDIDOS_SEM_KAFKA_URL: http://pedidos-kafka-indisponivel:8080
+      KAFKA_BROKER: kafka:19092
+      KAFKA_TOPICO_PEDIDOS: dio.pedidos.v1
+    networks:
+      - interna
+    depends_on:
+      pedidos-mensageria:
+        condition: service_healthy
+      pedidos-kafka-indisponivel:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_DB: pagamentos
+      POSTGRES_USER: pagamentos
+      POSTGRES_PASSWORD: pagamentos-lab
+    command:
+      - postgres
+      - '-c'
+      - wal_level=logical
+      - '-c'
+      - max_replication_slots=10
+      - '-c'
+      - max_wal_senders=10
+    networks:
+      - cde
+    volumes:
+      - pagamentos-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U pagamentos -d pagamentos
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+  provedor-stub:
+    build:
+      context: ./platform/provedor-stub
+    image: dio-provedor-stub:local
+    networks:
+      - cde
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - healthcheck.mjs
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+  migracao-pagamentos:
+    build:
+      context: ./services/pagamentos/liquibase
+    image: dio-liquibase-pagamentos:local
+    volumes:
+      - ./services/pagamentos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres:5432/pagamentos
+      LIQUIBASE_COMMAND_USERNAME: pagamentos
+      LIQUIBASE_COMMAND_PASSWORD: pagamentos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    networks:
+      - cde
+    depends_on:
+      postgres:
+        condition: service_healthy
+  migracao-pagamentos-repeticao:
+    build:
+      context: ./services/pagamentos/liquibase
+    image: dio-liquibase-pagamentos:local
+    volumes:
+      - ./services/pagamentos/liquibase:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres:5432/pagamentos
+      LIQUIBASE_COMMAND_USERNAME: pagamentos
+      LIQUIBASE_COMMAND_PASSWORD: pagamentos-lab
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog.yaml
+    command:
+      - update
+    networks:
+      - cde
+    depends_on:
+      migracao-pagamentos:
+        condition: service_completed_successfully
+  pagamentos:
+    build:
+      context: ./services/pagamentos
+    image: dio-pagamentos:local
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - healthcheck.py
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    environment:
+      PORT: '8000'
+      DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+      PROVEDOR_URL: http://provedor-stub:8080
+      GRPC_PORT: '50052'
+    networks:
+      - ponte-pagamentos
+      - cde
+    depends_on:
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
+      provedor-stub:
+        condition: service_healthy
+  pagamentos-provedor-indisponivel:
+    build:
+      context: ./services/pagamentos
+    image: dio-pagamentos:local
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - healthcheck.py
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    profiles:
+      - verificacao
+    environment:
+      PORT: '8000'
+      DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+      PROVEDOR_URL: http://provedor-inexistente:8080
+      GRPC_PORT: '50052'
+    networks:
+      - ponte-pagamentos
+      - cde
+    depends_on:
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
+  verificacao-pagamentos:
+    profiles:
+      - verificacao
+    build:
+      context: ./services/pagamentos
+      dockerfile: verify/Dockerfile
+    image: dio-verificacao-pagamentos:local
+    environment:
+      PAGAMENTOS_GRPC_TARGET: pagamentos:50052
+      PAGAMENTOS_SEM_PROVEDOR_GRPC_TARGET: pagamentos-provedor-indisponivel:50052
+    networks:
+      - ponte-pagamentos
+    depends_on:
+      pagamentos:
+        condition: service_healthy
+      pagamentos-provedor-indisponivel:
+        condition: service_healthy
+  pagamentos-mensageria:
+    build:
+      context: ./services/pagamentos
+    image: dio-pagamentos:local
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - healthcheck.py
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    profiles:
+      - mensageria
+      - simulacao
+    environment:
+      PORT: '8000'
+      DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+      PROVEDOR_URL: http://provedor-stub:8080
+      GRPC_PORT: '50052'
+      KAFKA_BROKER: kafka:19092
+    networks:
+      - ponte-pagamentos
+      - cde
+    depends_on:
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
+      provedor-stub:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  pagamentos-kafka-indisponivel:
+    build:
+      context: ./services/pagamentos
+    image: dio-pagamentos:local
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - healthcheck.py
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    profiles:
+      - mensageria
+    environment:
+      PORT: '8000'
+      DATABASE_URL: postgresql://pagamentos:pagamentos-lab@postgres:5432/pagamentos
+      PROVEDOR_URL: http://provedor-stub:8080
+      GRPC_PORT: '50052'
+      KAFKA_BROKER: kafka-indisponivel:19092
+    networks:
+      - ponte-pagamentos
+      - cde
+    depends_on:
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
+      provedor-stub:
+        condition: service_healthy
+  verificacao-cdc-pagamentos:
+    profiles:
+      - verificacao
+    build:
+      context: ./services/pagamentos/verify-cdc
+    image: dio-verificacao-cdc-pagamentos:local
+    networks:
+      - cde
+    volumes:
+      - ./services/pagamentos/compose.yaml:/compose.yaml:ro
+      - ./services/pagamentos/liquibase/changelog.yaml:/changelog.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migracao-pagamentos-repeticao:
+        condition: service_completed_successfully
+  verificacao-eventos-pagamentos:
+    profiles:
+      - mensageria
+    build:
+      context: ./services/pagamentos
+      dockerfile: verify-eventos/Dockerfile
+    image: dio-verificacao-eventos-pagamentos:local
+    environment:
+      PAGAMENTOS_GRPC_TARGET: pagamentos-mensageria:50052
+      PAGAMENTOS_SEM_KAFKA_GRPC_TARGET: pagamentos-kafka-indisponivel:50052
+      KAFKA_BROKER: kafka:19092
+      KAFKA_TOPICO_PAGAMENTOS: dio.pagamentos.v1
+    networks:
+      - ponte-pagamentos
+    depends_on:
+      pagamentos-mensageria:
+        condition: service_healthy
+      pagamentos-kafka-indisponivel:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+networks:
+  interna:
+    name: dio-interna
+    internal: true
+  dados-catalogo:
+    name: dio-dados-catalogo
+    internal: true
+  dados-pedidos:
+    name: dio-dados-pedidos
+    internal: true
+  ponte-pagamentos:
+    name: dio-ponte-pagamentos
+    internal: true
+  cde:
+    name: dio-cde
+    internal: true
+volumes:
+  neo4j-data: null
+  pedidos-mysql-data: null
+  pagamentos-postgres-data: null
+```
+
+</details>
 
 ## Checklist
 
-- [x] Criar 6 redes com `internal: true` e rede `publica`.
+- [x] Criar 5 redes internas com `internal: true`: `interna`, `dados-catalogo`, `dados-pedidos`, `ponte-pagamentos` e `cde`.
 - [x] Remover `ports:` de catálogo, pedidos, pagamentos, Kafka, Neo4j, MySQL e Postgres.
-- [x] Adicionar borda Caddy + Kong; só Caddy publica `8080` e `127.0.0.1:8081`.
 - [x] Colocar bancos apenas nas redes do dono.
-- [x] Colocar pagamentos em `ponte-pagamentos` e `cde`; Postgres/provedor-stub só em `cde`.
+- [x] Colocar pagamentos em `ponte-pagamentos` e `cde`; Postgres e provedor-stub só em `cde`.
 - [x] Conectar Kafka em `interna` e `ponte-pagamentos`.
-- [x] Ajustar verificadores/simulador para redes permitidas internas.
-- [x] Adicionar verificação estática do modelo Compose (`node scripts/verify-rede.mjs`).
-- [x] Adicionar verificação runtime com sondas positivas/negativas pela borda (`node scripts/verify-borda.mjs`).
-- [x] Adicionar smoke de apresentação (`curl`, `429`/`Retry-After`, 404 e WAF em detecção).
-- [x] Fixar `kong:3.9.5` e registrar o build local do Caddy com `coraza-caddy/v2` + CRS `4.10.0`.
+- [x] Ajustar verificadores e simulador para as redes permitidas.
+- [x] Adicionar verificação estática do modelo Compose (`npm run verify:rede`).
+- [x] Adicionar verificação runtime com sondas positivas e negativas (`npm run verify:rede:runtime`).
 
 ## Evidência verificada
 
-Com a stack ativa, a verificação estática e o smoke runtime passaram:
+Com a stack ativa:
 
 ```bash
-node scripts/verify-rede.mjs
-# verify-rede: ok (39 serviços, 6 redes)
+npm run verify:rede
+# verify-rede: ok (65 serviços, 8 redes)
 
-node scripts/verify-borda.mjs
-# verify-borda: ok (14 verificações)
-
-node scripts/verify-borda.mjs --rate-limit
-# inclui a sonda que esgota a janela e exige 429 + Retry-After
+npm run verify:rede:runtime
+# verify-rede-runtime: ok (13 sondas)
 ```
 
-| Sonda | Resultado observado |
-| --- | --- |
-| `GET /healthz` | `200 ok` |
-| `GET 127.0.0.1:8081/healthz` | `200 ok` |
-| `GET /produtos` | `200`, `Via: 1.1 Caddy, 1.1 kong/3.9.5` |
-| `GET /produtos/prod-01` | `200` — o Kong trata `/produtos` como prefixo |
-| `GET /pedidos` | `405` com `Ratelimit-Limit: 60` |
-| `POST /pedidos` | `202` com `Location: /pedidos/{id}` |
-| `POST /pedidos/{id}/validacao` | `200` com `estado: Concluído` |
-| `GET /pedidos/{id}/eventos` | `200 text/event-stream` |
-| Após 60 requisições em `/pedidos` | `429` com `Retry-After` |
-| `/nao-existe`, `/pagamentos`, `/pagamentos/webhook`, `/cde`, `/admin`, `/metrics`, `/kong` | `404` |
+O `verify:rede` cobre as redes de toda a plataforma, incluindo as etapas seguintes. Para o recorte do ADR-0021, as cinco redes internas são as que valem nesta Live.
 
-Comandos manuais úteis:
+| Sonda | Resultado esperado |
+| --- | --- |
+| Catálogo → Neo4j `7687` | permitido |
+| Catálogo → MySQL `3306` | bloqueado |
+| Catálogo → Postgres `5432` | bloqueado |
+| Pedidos → MySQL `3306` | permitido |
+| Pedidos → pagamentos `50052` via `ponte-pagamentos` | permitido |
+| Pedidos → Neo4j `7687` | bloqueado |
+| Pedidos → Postgres `5432` | bloqueado |
+| Pagamentos → Postgres `5432` | permitido |
+| Pagamentos → MySQL `3306` | bloqueado |
+| Pagamentos → Neo4j `7687` | bloqueado |
+| Pagamentos → catálogo `3000` | bloqueado |
+
+Acesso a dados continua break-glass, sem porta publicada:
 
 ```bash
-curl -i http://localhost:8080/healthz
-curl -i http://localhost:8080/produtos/prod-01
-curl -i http://localhost:8080/pedidos
-curl -sS -N http://localhost:8080/pedidos/{id}/eventos
-
-# break-glass (sem porta publicada)
 docker compose exec postgres psql -U pagamentos -d pagamentos
+docker compose exec mysql mysql -u pedidos -ppedidos-lab pedidos
+docker compose exec neo4j cypher-shell -u neo4j -p neo4j-lab
 ```
 
 ## Notas de implementação
 
-- O build do Caddy é local porque `ghcr.io/corazawaf/coraza-caddy` respondeu `403 Forbidden` neste ambiente. O `Dockerfile` compila `coraza-caddy/v2` e versiona o CRS `4.10.0` em `platform/borda/crs`.
-- A imagem do Kong está fixada em `docker.io/library/kong:3.9.5`, em modo DB-less; Admin API fica em `127.0.0.1:8001`.
-- A restrição da porta operacional é feita no host (`127.0.0.1:8081:8081`). Dentro do container o Caddy escuta em todas as interfaces para o port-forward funcionar.
-- WAF roda com `SecRuleEngine DetectionOnly`; os logs JSON do Caddy registram as decisões. Não há bloqueio automático nesta fase.
+- O Compose garante isolamento por associação de rede, mas não regra por porta, direção ou origem. A política pretendida para `ponte-pagamentos` é “apenas gRPC 50052 de pedidos para pagamentos”; o Compose sozinho não expressa essa restrição.
+- `internal: true` remove a rota externa, mas não implementa allowlist de egress por FQDN, porta ou payload.
 - O healthcheck do Neo4j usa `start_period: 90s` e `timeout: 30s` porque a inicialização do grafo demora mais que o padrão no Podman; sem isso, a cadeia `migracao -> seed -> catalogo` pode parar antes do Bolt aceitar conexões.
 
 ## Limites a manter visíveis
 
-- Compose não impõe política fina de porta/direção.
-- Caddy+Kong únicos são SPOF no lab.
-- Coraza/CRS inicia em detecção; bloqueio após tuning.
-- Rate limit local em Kong não é distribuído.
-- Egress gateway detalhado continua fora de escopo.
+- Compose não impõe política fina de porta ou direção.
+- Redes compartilhadas ainda exigem política L7/identidade em produção.
+- Egress controlado por allowlist continua fora do escopo desta etapa.
+- Um host Compose não é alta disponibilidade.
+- VPN permanente para a subnet de dados não é o caminho; use acesso mediado e auditável.

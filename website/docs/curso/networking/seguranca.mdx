@@ -1,6 +1,6 @@
 ---
 title: Networking — Segurança
-description: "Borda, WAF, rate limit, IP/geo, break-glass, egress e SIEM."
+description: "Segmentação, default deny, break-glass, VPN, egress, compliance e observabilidade de rede."
 slug: /networking/seguranca
 sidebar_position: 5
 hide_table_of_contents: true
@@ -8,49 +8,158 @@ hide_table_of_contents: true
 
 # Segurança de rede
 
-<p className="dio-kicker">WAF · rate limit · break-glass · egress · SIEM</p>
+<p className="dio-kicker">Default deny · segmentação · egress · break-glass · VPN · compliance</p>
 
-Segmentação reduz raio de impacto; borda controla exposição. Os dois precisam de controles operacionais: WAF, limites de abuso, acesso excepcional auditável, egress controlado e observabilidade com encaminhamento para SIEM.
+Segmentação reduz o raio de impacto, mas não termina na criação de redes. Segurança de rede é default deny, menor privilégio, acesso excepcional auditável, egress controlado e observabilidade dos fluxos.
 
-## Borda e WAF
+## Princípios
 
-| Controle | Camada | Onde | Objetivo | Limite |
-| --- | --- | --- | --- | --- |
-| TLS/ACME | L7 | Caddy | Confidencialidade/integridade/autenticidade do endpoint | Terminação no edge exige rede interna confiável. |
-| WAF Coraza + OWASP CRS | L7 | Caddy | Detectar/bloquear SQLi, XSS, RCE, LFI, scanners | Não substitui código seguro; precisa tuning. |
-| Rate limit/quota | L7 | Kong/borda | Mitigar abuso, brute force e picos | IP não identifica usuário; local não é distribuído. |
-| IP allow/deny | L3-L7 | Kong/firewall/WAF | Restringir origens conhecidas | Frágil contra IP dinâmico/botnet. |
-| Geo blocking | L7 | WAF/CDN/plugin GeoIP | Reduzir superfície por região | Falso positivo; VPN/proxy contornam. |
+| Princípio | Prática |
+| --- | --- |
+| Default deny | Negar por padrão e liberar apenas o fluxo necessário. |
+| Menor privilégio | Cada serviço alcança só o banco e os serviços do seu papel. |
+| Dado por dono | Catálogo não alcança MySQL/Postgres; pedidos não alcança Neo4j/Postgres. |
+| CDE isolada | Pagamentos fala com Postgres e provedor apenas na `cde`. |
+| Egress controlado | Saída externa passa por controle, allowlist, log e alerta. |
+| Verificação contínua | Sondas positivas e negativas provam o isolamento. |
 
-**Coraza/CRS:** iniciar em `DetectionOnly`, medir falsos positivos, versionar exceções e só então bloquear. O ModSecurity/libmodsecurity é a linhagem clássica de engine SecLang; Coraza é engine em Go com integração moderna, incluindo `coraza-caddy`.
+## O que os provedores recomendam
 
-## Auth no gateway (nota)
+| Provedor | Controles de rede |
+| --- | --- |
+| AWS | VPC e subnets, security groups stateful, NACLs stateless, route tables, Internet Gateway, NAT Gateway, VPC endpoints/PrivateLink, VPC Flow Logs e AWS Network Firewall. |
+| Azure | VNet e subnets, NSGs, Azure Firewall, NAT Gateway, private endpoints, UDR, DDoS Protection e NSG flow logs. Não existe um Internet Gateway com o mesmo nome da AWS; a saída passa por NAT Gateway, Firewall ou regras de saída do load balancer. |
+| Google Cloud | VPC global, subnets regionais, firewall rules e políticas hierárquicas, Cloud NAT, Private Google Access, Private Service Connect, VPC Flow Logs e Cloud NGFW. A saída de instâncias privadas passa pelo Cloud NAT. |
+| OWASP | Segmentar por sensibilidade, default deny, restringir egress, elevar o controle para L7 quando a rede é compartilhada, monitorar e testar. |
 
-Gateway é PEP (Policy Enforcement Point). Pode validar JWT/OIDC, delegar para IdP (Keycloak, Authentik, Zitadel, Auth0), usar forward auth/external authorizer, API key/mTLS para consumidores técnicos e OPA/policy para decisões contextuais. A autorização fina de negócio continua no serviço.
-
-## Break-glass (acesso a dados)
+## Break-glass e VPN
 
 | Contexto | Prática | Não fazer |
 | --- | --- | --- |
-| Laboratório | `docker compose exec` no container do banco; sem porta publicada. | Publicar porta de banco no host/rede. |
-| Produção | Acesso mediado: bastion, SSM Session Manager, Azure Bastion/PIM, GCP IAP/OS Login, Teleport. Credencial curta, aprovação, auditoria. | VPN permanente ampla, senha compartilhada, root normal. |
+| Laboratório | `docker compose exec` no container do banco; sem porta publicada. | Publicar porta de banco no host. |
+| Produção | Acesso mediado: bastion, AWS SSM Session Manager, Azure Bastion/PIM, GCP IAP/OS Login, Teleport. Credencial curta, aprovação e auditoria. | VPN permanente ampla, senha compartilhada, root como caminho normal. |
+
+VPN pode fazer parte do break-glass, mas é **transporte**, não autorização. Os casos úteis são client VPN para operadores e site-to-site para integração com a rede corporativa. Em qualquer um deles: MFA, certificado ou credencial de curta duração, rota mínima, split tunneling consciente, auditoria, kill switch e revisão periódica. Uma VPN que entrega a subnet de dados inteira e fica ligada o tempo todo apenas transforma o acesso excepcional em acesso permanente; prefira sessão mediada por identidade e registre quem abriu, quando e por quê.
+
+### Acesso privado a partir do seu computador
+
+Em cloud, os componentes privados não têm IP público nem porta publicada. O caminho do operador até eles passa por um endpoint de acesso na VPC, não por abrir `3306` ou `5432`.
+
+```text
+notebook → cliente VPN/Tailscale → endpoint na VPC → subnet privada → MySQL/Postgres
+```
+
+A VPN leva o pacote até a rede; ela não decide quem pode acessar o quê. A autorização continua em security group, NACL, IAM, SSO e política de acesso. O desenho mínimo:
+
+- endpoint em subnet pública ou serviço gerenciado;
+- rota só para a subnet privada necessária, nunca `0.0.0.0/0`;
+- security group do banco aceita apenas o security group do VPN/bastion;
+- DNS privado resolve o nome do banco;
+- MFA/SSO, credencial curta, auditoria e, quando possível, gravação de sessão.
+
+| Provedor | Opção gerenciada | Observação |
+| --- | --- | --- |
+| AWS | Client VPN (OpenVPN gerenciado, SAML/MFA, split tunnel e authorization rules) e Site-to-Site VPN. | Client VPN para operadores; SSM Session Manager/port forwarding para acesso pontual sem VPN ampla. |
+| Azure | VPN Gateway Point-to-Site (Entra ID/certificado, IKEv2/OpenVPN) e Site-to-Site. | Bastion e Private Endpoint cobrem acesso a VM/PaaS sem IP público. |
+| Google Cloud | Cloud VPN (HA VPN) e IAP TCP forwarding. | IAP resolve sessões pontuais sem expor a subnet. |
+
+| Solução | Vantagens | Trade-offs |
+| --- | --- | --- |
+| OpenVPN | Maduro, TLS, funciona em qualquer cloud, controle total. | Você opera PKI, HA, patching, logs e MFA. |
+| WireGuard | Simples, rápido, leve; bom para client e site-to-site. | Não tem SSO/MFA nativo; você gerencia chaves e revogação. |
+| Tailscale | WireGuard + SSO, ACLs, MagicDNS, subnet router e baixa operação. | Depende do control plane (SaaS ou Headscale); as ACLs precisam ser bem feitas. |
+| Teleport | Acesso identity-aware, certificado curto, auditoria e sessão. | Mais uma plataforma para operar; é acesso, não VPN tradicional. |
+
+**O que evitar:** VPN com rota para a VPC inteira e credencial permanente; chave compartilhada; certificado de longa duração sem MFA; publicar `3306`/`5432`; usar VPN como única autorização; split tunneling sem análise; liberar o banco para a subnet inteira em vez de um security group específico.
+
+No Compose local, VPN no notebook **não** resolve `mysql:3306`: a rede `dio-dados-pedidos` é interna do Docker. O equivalente é `docker compose exec` ou um container temporário na rede. Em cloud, o endpoint VPN está dentro da VPC, então o notebook ganha rota para a subnet privada — e security groups/NACLs fazem o papel que o Docker não expressa.
 
 ## Egress e exfiltração
 
-`internal: true` remove rota externa, mas **não** é allowlist por FQDN, porta, método ou payload. Para dependência externa real: proxy/gateway de egress, DNS controlado, logs, alerta e revisão. Motivação: exfiltração e C2 após compromisso.
+`internal: true` remove a rota externa, mas **não** é allowlist por FQDN, porta, método ou payload. Para dependência externa real, a saída deve passar por proxy/firewall de egress, DNS controlado, allowlist, logs e alerta. A motivação é impedir exfiltração de dados e comunicação com C2 após um compromisso.
 
-## SIEM e detecção
+### Internet Gateway e NAT por provedor
 
-Logs de borda, WAF, rate limit, auth e health devem ser estruturados, com timestamp, request id, rota, origem confiável, ação e resultado. Em produção, encaminhar para SIEM (Splunk, Elastic Security/SIEM, Microsoft Sentinel, Wazuh, OpenSearch Security Analytics) para correlação, retenção, alerta e resposta a incidente.
+| Provedor | Entrada/saída pública | Saída privada |
+| --- | --- | --- |
+| AWS | Internet Gateway em subnet pública, com route table `0.0.0.0/0`. | NAT Gateway ou NAT instance em subnet pública; VPC endpoints/PrivateLink para serviços AWS; egress-only Internet Gateway para IPv6. |
+| Azure | IP público, Load Balancer ou Application Gateway para entrada; não há IGW equivalente. | NAT Gateway, Azure Firewall ou outbound rules do load balancer; private endpoints e service endpoints para PaaS. |
+| Google Cloud | Load balancer global/regional e IP público para entrada; não há IGW equivalente. | Cloud NAT, Private Google Access e Private Service Connect; firewall rules controlam a saída. |
 
-A AWS recomenda, para APIs gerenciadas: least privilege, logging, CloudWatch alarms, CloudTrail, AWS Config e Security Hub. Em ambiente agnóstico, o equivalente é IAM/RBAC mínimo, logs centralizados, alertas, trilha de auditoria, compliance-as-code e painel de postura.
+### Alternativa: fck-nat
+
+O [fck-nat](https://fck-nat.dev/stable/) é uma alternativa de NAT instance para AWS, pensada para reduzir o custo do NAT Gateway. Ele funciona bem quando o time aceita operar instâncias, patching, scaling e alta disponibilidade por conta própria. Limites: você gerencia a capacidade e o failover; não é um serviço gerenciado; a economia precisa compensar a operação. Para produção, compare custo total, SLA, throughput, observabilidade e esforço de HA antes de trocar o NAT Gateway.
+
+## Compliance de rede
+
+Esta seção é material de discussão, não declaração de conformidade. O laboratório é didático; ele demonstra controles que aparecem em auditorias, mas não substitui um ROC, um relatório SOC 2 ou uma avaliação independente.
+
+### PCI DSS v4.0
+
+| Requisito | O que pede | Evidência no laboratório |
+| --- | --- | --- |
+| 1 | Network security controls instalados e mantidos. | ADR-0021, redes Compose e remoção de portas publicadas. |
+| 1.3 / 1.4 | Restringir tráfego de/para a CDE e entre redes confiáveis/não confiáveis. | `cde` e `ponte-pagamentos`; Postgres e provedor só na `cde`. |
+| 11.4.5 | Teste de segmentação a cada seis meses e após mudanças. | `npm run verify:rede:runtime` com sondas positivas/negativas. |
+| 7 / 8 | Acesso mínimo e autenticação. | Break-glass mediado; banco sem porta publicada. |
+| 10 | Logs e monitoramento. | Logs do Compose/engine agora; flow logs em produção. |
+
+PCI DSS v4.0: segmentação reduz o escopo, mas a CDE ainda precisa de controles próprios. Segmentar não dispensa firewall, logging, acesso mínimo, hardening e teste.
+
+### SOC 2
+
+SOC 2 é um relatório de atestação (Type I/II), não uma certificação. A rede entra principalmente em:
+
+| Critério | O que observa | Evidência |
+| --- | --- | --- |
+| CC6.1 / 6.2 / 6.3 | Acesso lógico, autorização e menor privilégio. | Regras de rede, break-glass com aprovação e revisão de acesso. |
+| CC6.6 / 6.7 | Proteção de fronteira e transmissão. | Topologia, isolamento e egress controlado. |
+| CC7.1 / 7.2 | Monitoramento e detecção de anomalias. | Flow logs, logs de firewall e alertas de fluxo negado. |
+| CC8.1 | Mudança controlada. | ADR, PR e verificação estática/runtime no CI. |
+| A1 | Disponibilidade, quando aplicável. | Multi-AZ/região, health checks e failover testado. |
+
+### O que o laboratório prova — e não prova
+
+| Prova | Não prova |
+| --- | --- |
+| Isolamento básico e topologia declarada. | Conformidade PCI DSS ou SOC 2. |
+| Ausência de portas de workloads/bancos no host. | Retenção, imutabilidade e correlação de logs. |
+| Sondas positivas/negativas de conectividade. | Segregação de funções e auditoria independente. |
+| Break-glass via `docker compose exec`. | Gestão formal de acesso e evidência por período. |
+
+Para a aula: peça a evidência de que “catálogo não alcança o Postgres de pagamentos”. A resposta não é o diagrama; é o teste de segmentação e o fluxo negado.
+
+## Observabilidade de rede
+
+Flow logs, logs de firewall, DNS e métricas de conexão permitem responder: quem tentou falar com quem, o que foi negado, qual destino externo apareceu e qual fluxo mudou. Em produção, esses sinais devem ir para a plataforma central de observabilidade/segurança da organização, com retenção, alerta e correlação. Sem isso, a segmentação existe no papel, mas não é operável.
 
 ## Referências
 
-- [AWS API Gateway Security Best Practices](https://docs.aws.amazon.com/apigateway/latest/developerguide/security-best-practices.html)
-- [OWASP SQL Injection Prevention](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)
-- [OWASP Denial of Service](https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html)
-- [OWASP Network Segmentation](https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html)
-- [Coraza WAF](https://coraza.io/docs/tutorials/introduction/)
-- [OWASP CRS](https://coreruleset.org/)
-- [ModSecurity](https://github.com/owasp-modsecurity/ModSecurity)
+- [AWS Networking Best Practices](https://aws.github.io/aws-networking-best-practices/)
+- [AWS — Internet Gateway](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html)
+- [AWS — NAT Gateway](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html)
+- [Azure network security best practices](https://learn.microsoft.com/en-us/azure/security/fundamentals/network-best-practices)
+- [Azure NAT Gateway](https://learn.microsoft.com/en-us/azure/nat-gateway/nat-overview)
+- [Google Cloud — VPC design best practices](https://docs.cloud.google.com/architecture/best-practices-vpc-design)
+- [Google Cloud NAT](https://cloud.google.com/nat/docs/overview)
+- [OWASP Network Segmentation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Network_Segmentation_Cheat_Sheet.html)
+- [Network-segmentation-cheat-sheet](https://github.com/sergiomarotco/Network-segmentation-cheat-sheet)
+- [NIST SP 800-215 — anúncio oficial](https://www.nist.gov/news-events/news/2022/11/nist-publishes-sp-800-215-guide-secure-enterprise-network-landscape)
+- [PCI SSC — PCI DSS](https://www.pcisecuritystandards.org/standards/pci-dss/)
+- [PCI SSC — Scoping and Network Segmentation](https://pcisecuritystandards.org/documents/Guidance-PCI-DSS-Scoping-and-Segmentation_v1_1.pdf)
+- [AICPA — SOC 2](https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2)
+- [AWS Compliance](https://aws.amazon.com/compliance/)
+- [Microsoft Azure Compliance](https://learn.microsoft.com/en-us/azure/compliance/)
+- [Google Cloud Compliance](https://cloud.google.com/security/compliance)
+- [fck-nat](https://fck-nat.dev/stable/)
+- [AWS Client VPN](https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/what-is.html)
+- [AWS SSM Session Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html)
+- [Azure VPN Gateway](https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-about-vpngateways)
+- [Azure Bastion](https://learn.microsoft.com/en-us/azure/bastion/bastion-overview)
+- [Google Cloud VPN](https://cloud.google.com/network-connectivity/docs/vpn/concepts/overview)
+- [Google Cloud IAP — TCP forwarding](https://cloud.google.com/iap/docs/using-tcp-forwarding)
+- [OpenVPN](https://openvpn.net/community-resources/)
+- [WireGuard](https://www.wireguard.com/)
+- [Tailscale](https://tailscale.com/kb/)
+- [Headscale](https://github.com/juanfont/headscale)
+- [Teleport](https://goteleport.com/docs/)
