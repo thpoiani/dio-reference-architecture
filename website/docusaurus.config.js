@@ -173,6 +173,20 @@ const config = {
       defaultMode: 'light',
       respectPrefersColorScheme: false,
     },
+    algolia: {
+      appId: 'MPSUP69LDL',
+      apiKey: '0a944d34f726f05d172b4760a134aa6e',
+      indexName: 'dio-reference-architecture',
+      contextualSearch: true,
+      searchPagePath: false,
+      placeholder: 'Buscar no curso',
+      translations: {
+        button: {
+          buttonText: 'Buscar no curso',
+          buttonAriaLabel: 'Buscar no curso',
+        },
+      },
+    },
     docs: {
       sidebar: {
         hideable: true,

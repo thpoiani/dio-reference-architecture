@@ -186,6 +186,14 @@ verifier.check(
   'config: Cloudflare Web Analytics configurado',
 );
 
+const algoliaConfig = config.themeConfig?.algolia;
+verifier.check(
+  algoliaConfig?.appId === 'MPSUP69LDL' &&
+    algoliaConfig?.indexName === 'dio-reference-architecture' &&
+    Boolean(algoliaConfig?.apiKey),
+  'config: Algolia DocSearch configurado',
+);
+
 for (const forbidden of [
   'actions-gh-pages',
   'gh-pages',
