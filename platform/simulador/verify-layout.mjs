@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,7 +16,23 @@ const compose = ler('compose.yaml');
 const codigo = ler('simulador.mjs') + ler('regras.mjs');
 const pacote = JSON.parse(ler('package.json'));
 const dockerfile = ler('Dockerfile');
-const composeRaiz = readFileSync(path.join(raiz, 'compose.yaml'), 'utf8');
+const composeRaizCandidates = [
+  process.env.COMPOSE_FILE,
+  'compose.yaml',
+  'compose.live01.network.yaml',
+  'compose.live01.edge.yaml',
+  'compose.full.yaml',
+].filter(Boolean);
+const composeRaizPath = composeRaizCandidates
+  .map((arquivo) => path.resolve(raiz, arquivo))
+  .find((arquivo) => existsSync(arquivo));
+if (!composeRaizPath) {
+  console.error(
+    'verify:simulador: nenhum compose raiz encontrado. Defina COMPOSE_FILE=caminho/do/compose.yaml',
+  );
+  process.exit(1);
+}
+const composeRaiz = readFileSync(composeRaizPath, 'utf8');
 const composeMensageria = readFileSync(
   path.join(raiz, 'platform', 'mensageria', 'compose.yaml'),
   'utf8',
