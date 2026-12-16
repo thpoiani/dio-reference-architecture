@@ -1,72 +1,205 @@
 ---
 title: Dados e Analytics — Conceitos
-description: CDC, eventos, Iceberg, lakehouse, catálogo, dbt, orquestração, qualidade e BI sem jargão desnecessário.
+description: OLTP, OLAP, CDC, modelos de dados, armazenamento, replicação, sharding, lakehouse, ETL, orquestração, qualidade, streaming e leis.
 keywords:
+  - OLTP
+  - OLAP
   - CDC
   - Debezium
   - Iceberg
   - lakehouse
   - catálogo
-  - dbt
   - qualidade de dados
   - BI
+  - GDPR
+  - LGPD
+  - DDIA
   - DIO
 slug: /analytics/conceitos
 sidebar_position: 3
 hide_table_of_contents: true
 ---
 
+import DioBookList from '@site/src/components/DioBookList';
+
 # Dados e Analytics — Conceitos
 
 <p className="dio-kicker">O vocabulário mínimo para ler o pipeline</p>
 
-## CDC e eventos
+## OLTP e OLAP
 
-**CDC (Change Data Capture)** lê o log de mudanças do banco — no MySQL, o binlog — e transforma `INSERT`, `UPDATE` e `DELETE` em eventos. Ele não faz polling na tabela e não exige alterar o serviço que escreve.
+**OLTP** (Online Transaction Processing) é o caminho transacional: cada operação lê ou grava poucos registros, por chave, com baixa latência e transação curta. **OLAP** (Online Analytical Processing) é o caminho analítico: consultas agregadas, scans de muitos registros, joins, histórico e leitura pesada. Misturar os dois no mesmo banco faz a consulta de BI competir com o checkout.
 
-**Debezium** é o conector que traduz o binlog em registros com before/after. O laboratório usa `ROW`/`FULL` para ter a linha inteira e `server-id` estável para a replicação.
-
-**CloudEvents** é o envelope dos eventos de domínio que já existiam desde as Lives anteriores. O CDC e os eventos convivem no Kafka, mas não são a mesma coisa:
-
-| Fonte | O que representa | Exemplo |
+| Característica | OLTP | OLAP |
 | --- | --- | --- |
-| CDC | estado bruto de uma tabela | linha do pedido no MySQL |
-| Evento de domínio | fato de negócio | `pedido-criado`, `pagamento-aprovado` |
+| Padrão de acesso | Leituras e escritas pequenas, por chave | Leituras agregadas sobre muitos registros |
+| Consultas | Baixa latência, poucos registros, índice | Scan, agregação, joins e grandes volumes |
+| Unidade de trabalho | Transação curta e escrita | Job ou consulta analítica longa, majoritariamente leitura |
+| Padrão típico | Ponto por chave, linha inteira | Colunas específicas em milhões de linhas |
+| Volatilidade | Estado atual, muda com frequência | Histórico/snapshot, append ou imutável |
+| Volume | GB a TB por serviço | TB a PB |
+| Armazenamento | Linhas, B-tree/LSM, índices | Colunar, compressão, Parquet/ORC |
+| Localidade | Hot set próximo | Dados distribuídos em object storage |
+| Exemplo | MySQL de pedidos, Neo4j de catálogo | Funil, reconciliação, dashboard |
 
-## Lakehouse
+A tabela acima é inspirada na Tabela 1.1 de *Designing Data-Intensive Applications* (Kleppmann), que compara sistemas operacionais e analíticos.
 
-**Data lake** guarda arquivos baratos; **warehouse** oferece tabelas e SQL. **Lakehouse** combina os dois: arquivos Parquet em object storage com uma camada de tabela (Iceberg) que dá schema, snapshots, evolução e time travel.
+## Modelos de dados e linguagens de consulta
 
-- **Parquet**: formato colunar de arquivo.
-- **Iceberg**: formato de tabela; metadados e snapshots permitem leitura consistente e evolução.
-- **Object storage**: RustFS no laboratório, S3-compatível. MinIO é a referência histórica.
-- **Catálogo**: Polaris registra namespaces e tabelas e coordena o acesso ao storage.
-- **Trino**: motor SQL distribuído que consulta o catálogo e os arquivos.
+O modelo de dados muda a forma de perguntar:
 
-## Mediação por camadas
+| Modelo | Forma | Consulta típica | Exemplo |
+| --- | --- | --- | --- |
+| Relacional | Tabelas, linhas, chaves e joins | SQL declarativo | Pedidos, pagamentos, financeiro |
+| Documento | JSON/objetos aninhados, schema flexível | API de documento ou consulta | Catálogo, eventos, configuração |
+| Grafo | Vértices e arestas | Travessia (Cypher, Gremlin) | Produtos relacionados, fraude, redes |
 
-| Camada | Pergunta | Conteúdo no laboratório |
+**Schema-on-write** valida e organiza na escrita (comum em OLTP); **schema-on-read** interpreta na leitura (comum em data lake). Linguagens declarativas deixam o motor escolher o plano de execução; linguagens imperativas dão mais controle e mais responsabilidade. Em analytics, SQL e formatos colunares continuam sendo a base; dados semiestruturados entram no lake e grafos ajudam quando a pergunta é sobre relacionamento.
+
+## Armazenamento e recuperação
+
+Banco transacional e analítico otimizam coisas diferentes:
+
+- **Orientado a linhas**: bom para ler/gravar o registro inteiro por chave; usa B-tree ou LSM-tree e índices.
+- **Orientado a colunas**: bom para ler poucas colunas em muitas linhas; comprime melhor e acelera agregações.
+- **Índices**: primário, secundário, composto, invertido e zone maps; ajudam a evitar scan, mas custam escrita e espaço.
+- **Formatos colunares**: Parquet e ORC guardam blocos comprimidos e estatísticas (mín/máx) que permitem *predicate pushdown* e *partition pruning*.
+
+Em analytics, layout, ordenação, partição e compressão importam tanto quanto o motor SQL. Em OLTP, transação, latência de escrita e integridade referencial pesam mais.
+
+## CDC
+
+**CDC (Change Data Capture)** lê o log de mudanças do banco — no MySQL, o binlog — e transforma `INSERT`, `UPDATE` e `DELETE` em um fluxo de mudanças. Ele não faz polling na tabela e não exige alterar o serviço que escreve.
+
+Há duas abordagens comuns: **polling** (consulta periódica por uma coluna de atualização) e **log-based** (ler o log de replicação). A segunda captura mudanças com menor impacto e sem depender de o produtor atualizar um campo. O **Debezium** é um conector log-based que traduz o binlog em registros com before/after. O laboratório usa `ROW`/`FULL` para ter a linha inteira e `server-id` estável para a replicação; normalmente combina um snapshot inicial com a leitura incremental.
+
+CDC entrega mudanças, não um estado pronto: o consumidor precisa lidar com **at-least-once**, ordenação por chave/partição, duplicatas, late data e evolução de schema. Ele também é a base para manter réplicas e projeções sem acoplar o OLTP ao pipeline analítico.
+
+## Replicação
+
+**Replicação** mantém cópias dos dados em nós diferentes para disponibilidade, latência de leitura, recuperação de desastre e offload de consultas. Os modelos clássicos:
+
+- **Single-leader**: um nó aceita escrita e os seguidores aplicam o log; simples, mas o líder é ponto de escrita e há replication lag.
+- **Multi-leader**: mais de um nó aceita escrita; exige resolver conflitos.
+- **Leaderless**: clientes escrevem em vários nós com quórum; disponibilidade alta, consistência ajustável.
+
+Replicação pode ser síncrona ou assíncrona. Atraso de replicação traz problemas como leitura desatualizada; padrões como **read-your-writes** e **monotonic reads** ajudam. O log de replicação é a mesma fonte que o CDC aproveita: em vez de consultar o OLTP, o pipeline lê o fluxo de mudanças.
+
+### Exemplo: pool de escrita e pool de leitura
+
+Numa aplicação com réplicas, é comum separar dois pools de conexão:
+
+| Operação | Pool | Destino | Por quê |
+| --- | --- | --- | --- |
+| Escrita ou transação | `writerPool` | primário | única fonte de escrita e transação consistente |
+| Leitura crítica após escrita | `writerPool` | primário | respeita read-your-writes e evita replication lag |
+| Leitura tolerante a atraso | `readerPool` | réplica | distribui a carga de leitura |
+| Relatório pesado ou BI | pipeline analítico | OLAP/CDC | não compete com o OLTP |
+
+```js
+// Escrita e transação: sempre no primário.
+await writerPool.query(
+  'UPDATE pedidos SET estado = $1 WHERE id = $2',
+  [estado, id],
+);
+
+// Leitura que tolera alguns milissegundos/segundos de atraso.
+const lista = await readerPool.query(
+  'SELECT * FROM pedidos WHERE produto_id = $1',
+  [produtoId],
+);
+
+// Leitura logo após a escrita: primário, para respeitar read-your-writes.
+const pedido = await writerPool.query(
+  'SELECT * FROM pedidos WHERE id = $1',
+  [id],
+);
+```
+
+O roteamento pode ficar no driver/ORM, num proxy de banco ou numa camada da aplicação. O pool de leitura precisa de health check, timeout, limite de conexões e monitoramento de replication lag; se a réplica atrasar ou cair, a leitura deve falhar rápido ou cair para o primário conforme a política. Uma transação que mistura leitura e escrita também fica no primário. Nunca envie escrita para réplica, e não use réplica de OLTP para consulta analítica pesada — para isso existe a camada OLAP/CDC.
+
+## Sharding (particionamento)
+
+**Sharding** (ou particionamento) divide os dados entre nós para escalar além de um único servidor. A chave de partição decide o equilíbrio:
+
+- **Por faixa de chave**: bom para consultas por intervalo e ordenação; pode criar hot spots.
+- **Por hash**: distribui melhor a carga; perde ordenação e dificulta range scans.
+
+Desafios: skew, rebalanceamento, índices secundários locais ou globais, consultas cross-shard e transações distribuídas. Em analytics, particionar por data e clusterizar por chave comum reduz drasticamente o volume lido. Em OLTP, a escolha da chave de shard afeta latência e hotspots de escrita.
+
+## Data Warehouse, Data Lake e Lakehouse
+
+**Data warehouse** organiza dados estruturados com schema-on-write, SQL, transações e modelagem dimensional; é ótimo para BI, mas costuma ser mais caro para dados brutos e semiestruturados. **Data lake** guarda arquivos baratos em object storage, com schema-on-read, dados brutos e ELT; escala bem, mas sem governança vira um *data swamp*. O passo seguinte — chamado de **lakehouse** ou **beyond the data lake** — combina a economia e a abertura do lake com uma camada de tabela que oferece ACID, snapshots, evolução de schema, time travel e catálogo.
+
+| Camada | Exemplos gerenciados em cloud | Exemplos self-hosting |
 | --- | --- | --- |
-| `bronze` | O que chegou? | `pedido_cdc` bruto do Debezium |
-| `silver` | O que é confiável? | `pedido` conformado, com PII sintética classificada |
-| `gold` | O que decide? | `funil_pedidos`, `reconciliacao_pagamentos`, `pedido_mascarado` |
+| Data warehouse | Amazon Redshift, Google BigQuery, Snowflake, Azure Synapse | PostgreSQL, ClickHouse, Apache Doris, StarRocks, Greenplum |
+| Data lake | Amazon S3, Azure Data Lake Storage Gen2, Google Cloud Storage | MinIO, RustFS, Ceph, HDFS |
+| Formato de tabela | Iceberg, Delta Lake e Hudi sobre object storage | Iceberg, Delta Lake e Hudi com catálogo local |
+| Catálogo | AWS Glue Data Catalog, Databricks Unity Catalog | Apache Polaris, Nessie, Hive Metastore |
+| Query engine | Amazon Athena, BigQuery, Azure Synapse, Trino no EMR/Dataproc | Trino, Spark SQL, DuckDB, ClickHouse |
 
-## Transformação, orquestração e qualidade
+O laboratório usa a combinação aberta: RustFS (S3-compatível), Iceberg, Polaris e Trino. A ideia é ter uma cópia governada dos dados, com snapshots e catálogo, para BI e ciência de dados sem copiar tudo para um banco proprietário a cada pergunta.
 
-- **dbt** versiona SQL, testes e dependências. Um `dbt build` cria modelos e roda testes na mesma execução.
-- **Airflow** agenda e coordena tarefas; não transforma dados por si.
-- **Great Expectations (GX)** expressa expectativas sobre os dados e falha o pipeline quando uma invariante crítica quebra.
-- **Data Docs** é o HTML gerado pelo GX com o resultado das validações.
-- **Superset** consulta o Trino e monta o dashboard; ele não copia os dados para um segundo warehouse.
+## Mediação por camadas e ETL
 
-## Near-real-time x batch
+**ETL** significa **Extract, Transform, Load**. No ETL clássico, a transformação acontece antes da carga; no **ELT**, o dado bruto é carregado primeiro e transformado depois, dentro do warehouse ou lakehouse. ELT facilita replay, auditoria e mudança de regra porque preserva a origem.
 
-O laboratório separa dois relógios:
+### Medallion Architecture
 
-1. **Ingestão near-real-time (5–15 s)**: MySQL → binlog → Debezium → Kafka → Connect → Iceberg.
-2. **Batch**: dbt reconstrói silver/gold, GX valida, Airflow publica e Superset lê.
+A **Medallion Architecture** é um padrão de organização de lakehouse em camadas — **bronze**, **silver** e **gold** — em que cada camada refina o dado e atende um público diferente. O fluxo é normalmente bronze → silver → gold: o dado bruto é preservado para replay e auditoria; as camadas seguintes adicionam qualidade, conformidade e semântica de negócio sem apagar a origem. As camadas são lógicas — schemas, tabelas ou views — e não exigem sistemas separados.
 
-Isso é suficiente para o caso de uso e evita prometer um streaming sub-segundo que o desenho não entrega.
+| Camada | Objetivo | O que entra e sai | Qualidade e governança | Consumidores |
+| --- | --- | --- | --- | --- |
+| `bronze` | Ingerir e preservar o dado como chegou | CDC bruto, arquivos, eventos e snapshots; metadados de origem, tempo de ingestão e lote | Fidelidade à fonte, append/imutável, schema flexível e replay; PII ainda pode existir e precisa de acesso restrito | Engenharia e pipeline; reprocessamento |
+| `silver` | Confiar e conformar | Dado limpo, tipado, deduplicado, filtrado, com joins, chaves de negócio, PII classificada/mascarada e regras de negócio | Schema evoluído, expectativas de qualidade, deduplicação por chave, integridade referencial e idempotência | Analistas, cientistas de dados e times de negócio; base para gold |
+| `gold` | Decidir e consumir | Agregações, funil, reconciliação, KPIs, marts, features e relatórios | Semântica de negócio, métricas acordadas, linhagem e atualização batch ou streaming; granularidade menor | BI, dashboards, relatórios, modelos de ML e aplicações |
+
+O bronze **não é um despejo sem governança**: ele precisa de catálogo, controle de acesso, retenção e classificação. A silver é onde o dado vira confiável — é comum pular essa etapa e criar transformações ad hoc na gold, mas isso mistura regra de negócio com limpeza e dificulta reuso, auditoria e correção. A gold deve ser pequena, estável e orientada à pergunta de negócio.
+
+Na prática, Medallion Architecture e ETL/ELT se complementam: ETL/ELT é o **processo** de extrair, transformar e carregar; as camadas são a **organização** do resultado. O trabalho de transformação inclui tipagem, deduplicação, joins, tratamento de nulos, padronização de chaves, mascaramento de PII, cálculo de métricas e idempotência. **Idempotência** permite rodar de novo sem duplicar; **backfill** permite reconstruir o histórico; **late data** e **evolução de schema** precisam ser tratadas explicitamente.
+
+No laboratório, o bronze preserva o CDC bruto; a silver deduplica e conforma o pedido, classificando PII; a gold entrega funil, reconciliação e métricas para o BI.
+
+## Orquestração
+
+Um **orquestrador** coordena tarefas e dependências, mas não transforma dados por si. O contrato básico é um **DAG** (grafo acíclico dirigido): tarefas com ordem, dependências, gatilhos por horário, evento ou condição, retries com backoff, timeout, concorrência, backfill e registro de execução.
+
+Uma boa orquestração entrega observabilidade de pipeline: qual execução rodou, com qual versão de código e dado, quanto tempo levou, onde falhou, o que foi reprocessado e quem depende da saída. Ela também separa **coordenação** de **computação**: o orquestrador dispara o job; o motor de processamento faz o trabalho pesado.
+
+## Qualidade de dados
+
+Qualidade não é um teste no fim do pipeline; é um contrato ao longo do caminho. Dimensões úteis:
+
+| Dimensão | Pergunta |
+| --- | --- |
+| Completude | Faltam registros ou campos obrigatórios? |
+| Acurácia | O valor corresponde à realidade? |
+| Consistência | O mesmo fato concorda entre tabelas e sistemas? |
+| Freshness | O dado chega dentro da janela esperada? |
+| Validade | O valor respeita tipo, domínio e formato? |
+| Unicidade | Há duplicatas indevidas? |
+| Integridade | As referências entre entidades existem? |
+
+Qualidade se implementa com **contratos de dados**, **expectativas** (testes explícitos), limites de aceitação, quarentena, detecção de anomalias, linhagem e responsável pelo domínio. Nem toda falha deve parar o pipeline: o dado crítico bloqueia; o aviso alerta. O importante é saber qual é a regra, qual é o limite e qual é a consequência quando ele é violado.
+
+## Streaming, batch e near-real-time
+
+**Batch** processa uma entrada limitada em janelas discretas: lê um conjunto de dados, transforma e grava. É simples de reprocessar, barato em volume e ideal para backfill, histórico, agregações e publicações programadas. A latência é de minutos a horas.
+
+**Streaming** processa uma entrada ilimitada conforme os eventos chegam. Traz janelas por tempo de evento, watermarks, estado, late data, checkpoints e semânticas de entrega (at-least-once, at-most-once e efeitos de exactly-once). É adequado para CDC, alertas, personalização e operações contínuas; em troca, exige mais cuidado com estado, replay, ordenação e operação.
+
+**Real-time** e **near-real-time** não têm uma fronteira universal. Em sistemas de controle, real-time costuma significar prazo rígido e determinístico; em dados, costuma indicar latência muito baixa. Near-real-time aceita um pequeno atraso — segundos ou poucos minutos — desde que o SLO seja explícito. O laboratório define near-real-time como 5 a 15 segundos na ingestão e usa batch para reconstruir silver/gold, validar e publicar.
+
+Batch e streaming são complementares: um dá reprocessamento e histórico; o outro dá frescor e reação. A escolha depende do SLO, do custo e da complexidade que o time consegue operar.
+
+## Leis e sociedade
+
+Dados pessoais não são só um problema técnico. **GDPR** (Regulamento UE 2016/679), **LGPD** (Lei 13.709/2018 no Brasil), CCPA/CPRA e outras leis estabelecem princípios como finalidade, minimização, transparência, segurança, retenção limitada e direitos do titular: acesso, correção, portabilidade, informação e eliminação.
+
+O **direito à eliminação** — o chamado *right to be forgotten* — é difícil em arquiteturas distribuídas. Um pedido de exclusão precisa atravessar o banco operacional, réplicas, índices de busca, caches, backups, logs, marts analíticos, modelos e terceiros que receberam os dados. Em logs append-only e eventos imutáveis, apagar de verdade pode exigir tombstone, compaction ou reescrita; backups e retenção legal criam janelas em que o dado ainda existe.
+
+Kleppmann discute isso no capítulo 12 de *Designing Data-Intensive Applications*: o exemplo de um usuário que pede a exclusão dos seus dados mostra que a dificuldade não está só em apagar uma linha, mas em rastrear todos os derivados e obrigações de retenção. Na prática, isso reforça minimização, pseudonimização, masking, retenção definida, linhagem e um processo claro de resposta ao titular. O laboratório usa dados sintéticos e PII mascarada; produção exige base legal, governança, segurança e avaliação jurídica.
 
 ## Glossário rápido
 
@@ -78,3 +211,45 @@ Isso é suficiente para o caso de uso e evita prometer um streaming sub-segundo 
 | Soft delete | marca de exclusão em vez de apagar a linha |
 | Masking | transformação que reduz a exposição de PII |
 | Backfill | recarga histórica fora do fluxo incremental |
+| Watermark | referência de tempo que indica até onde o stream pode avançar |
+| DAG | grafo acíclico dirigido de tarefas e dependências |
+| Idempotência | reprocessar sem duplicar o efeito |
+| Tombstone | registro que sinaliza exclusão em log append-only |
+| Linhagem | rastreabilidade da origem ao consumo de um dado |
+
+## Aprofundamento
+
+Leitura recomendada para aprofundar os conceitos desta página.
+
+<DioBookList
+  books={[
+    {
+      title:
+        "Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems",
+      authors: "Martin Kleppmann e Chris Riccomini",
+      publisher: "O'Reilly Media",
+      year: "2026",
+      description:
+        "Fundamentos de sistemas de dados: confiabilidade, escalabilidade, manutenção, modelos, armazenamento, replicação, particionamento, batch e streaming.",
+      href: "https://www.oreilly.com/library/view/designing-data-intensive-applications/9781098119058/",
+      cover: "https://learning.oreilly.com/library/cover/9781098119058/360w/",
+    },
+  ]}
+/>
+
+## Referências
+
+- [Databricks — What is Medallion Architecture?](https://www.databricks.com/blog/what-is-medallion-architecture)
+- [Microsoft Learn — Medallion lakehouse architecture](https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion)
+- [Towards Data Science — The Medallion Data Architecture](https://towardsdatascience.com/the-medallion-data-architecture/)
+- [GDPR — Regulamento (UE) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
+- [LGPD — Lei 13.709/2018](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm)
+- [Apache Iceberg](https://iceberg.apache.org/)
+- [Delta Lake](https://delta.io/)
+- [Apache Hudi](https://hudi.apache.org/)
+- [Apache Polaris](https://polaris.apache.org/)
+- [Trino](https://trino.io/)
+- [MinIO](https://min.io/)
+- [Amazon Redshift](https://aws.amazon.com/redshift/)
+- [Google BigQuery](https://cloud.google.com/bigquery)
+- [Azure Synapse Analytics](https://learn.microsoft.com/en-us/azure/synapse-analytics/)

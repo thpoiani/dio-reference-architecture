@@ -51,7 +51,7 @@ Também ficou decidido:
 
 ## ADR-0025 — rede e governança
 
-A rede `dados-analytics` é `internal: true` e não publica portas de dados. As UIs ficam em profiles separados (`orchestration`, `quality`, `bi`) e publicam apenas em loopback. Para isso existe a rede `admin`, sem rota na borda, usada por Airflow, Data Docs e Superset.
+A rede `dados-analytics` é `internal: true` e não publica portas de dados. As UIs ficam em profiles separados (`orchestration`, `quality`, `bi`, `ui`) e publicam apenas em loopback. Para isso existe a rede `admin`, sem rota na borda, usada por Airflow, Data Docs, Superset e Kafka UI.
 
 A governança implementada é deliberadamente mínima:
 

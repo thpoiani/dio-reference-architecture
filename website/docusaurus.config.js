@@ -5,6 +5,9 @@ const siteUrl = 'https://thpoiani.github.io';
 const baseUrl = '/dio-reference-architecture/';
 const siteRoot = `${siteUrl}${baseUrl}`;
 const socialImage = `${siteRoot}img/og-default.png`;
+const dioUtmQuery =
+  'utm_source=dio-reference-architecture&utm_medium=referral&utm_campaign=arquitetura-evolutiva-system-design';
+const dioLink = (pathname = '/') => `https://www.dio.me${pathname}?${dioUtmQuery}`;
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -203,24 +206,24 @@ const config = {
         {
           title: 'DIO',
           items: [
-            { label: 'Site oficial', href: 'https://www.dio.me/' },
+            { label: 'Site oficial', href: dioLink('/') },
             {
               label: 'GitHub da DIO',
               href: 'https://github.com/digitalinnovationone',
             },
             {
               label: 'Central de Ajuda',
-              href: 'https://help.dio.me/pt-BR/',
+              href: `https://help.dio.me/pt-BR/?${dioUtmQuery}`,
             },
           ],
         },
         {
           title: 'Legal',
           items: [
-            { label: 'Termos de Uso', href: 'https://www.dio.me/terms' },
+            { label: 'Termos de Uso', href: dioLink('/terms') },
             {
               label: 'Políticas de Privacidade',
-              href: 'https://www.dio.me/policies',
+              href: dioLink('/policies'),
             },
             {
               label: 'Canal LGPD',

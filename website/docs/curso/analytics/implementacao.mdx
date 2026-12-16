@@ -1,14 +1,18 @@
 ---
 title: Dados e Analytics — Implementação
-description: Comandos, consultas e resultados reais do CDC ao dashboard.
+description: Stack único da Live 02, CDC no MySQL, Debezium, Iceberg, dbt, Airflow, Great Expectations e Superset.
 keywords:
   - implementação
-  - consultas SQL
+  - bronze
+  - silver
+  - gold
+  - CDC
+  - Debezium
+  - Iceberg
   - dbt
   - Airflow
   - Great Expectations
   - Superset
-  - Iceberg
   - DIO
 slug: /analytics/implementacao
 sidebar_position: 6
@@ -20,79 +24,258 @@ import provaFrescor from '@site/static/img/analytics/prova-frescor.svg';
 
 # Dados e Analytics — Implementação
 
-<p className="dio-kicker">CDC · dbt · GX · Airflow · Superset</p>
+<p className="dio-kicker">Bronze · silver · gold · dbt · GX · BI</p>
 
-## Subir o caminho principal
+A implementação usa um **stack único** para dados e analytics, o `compose.live02.analytics.yaml`. MySQL, Kafka, Connect, RustFS, Polaris, Trino, dbt e seed sobem juntos e ficam no ar; a apresentação percorre as camadas do Medallion dentro desse mesmo lakehouse — bronze via CDC, depois silver deduplicando e conformando, depois gold agregando para decisão — sem subir ou derrubar containers entre etapas.
 
-```sh
-docker compose --profile core up -d
-docker compose --profile core run --rm --no-deps dbt
-npm run verify:analytics
+## Ordem da implementação
+
+| Etapa | O que o stack já tem | Como aparece | Evidência principal |
+| --- | --- | --- | --- |
+| Bronze | MySQL com binlog, usuário CDC, Kafka, Debezium, Connect, Iceberg sink, RustFS, Polaris, Trino e seed | O pedido entra pelo OLTP e chega a `iceberg.bronze.pedido_cdc` | `cdc.pedidos.pedido`, snapshot Iceberg, `$files` |
+| Silver | Modelos dbt `silver` e testes no mesmo projeto | `dbt build --select path:models/silver` deduplica por `id` e gera PII sintética | `iceberg.silver.pedido` |
+| Gold | Modelos dbt `gold` | `dbt build --select path:models/gold` agrega funil e reconciliação | `funil_pedidos`, `reconciliacao_pagamentos`, `pedido_mascarado` |
+| Administrativo | Airflow, GX, Data Docs e Superset em profiles opcionais | Orquestração, qualidade e BI entram só quando forem apresentados | `orchestration`, `quality`, `bi` |
+
+O projeto Compose é `dio-live02` e reutiliza as mesmas redes e volumes em todas as etapas. Para a live, suba uma vez com `--profile core --profile mensageria --profile ui` (Kafka UI) e deixe rodando; os profiles `orchestration`, `quality` e `bi` são opcionais.
+
+Os serviços `verificacao-eventos`, `verificacao-eventos-pagamentos`, `verificacao-eventos-pedidos` e `verificacao-projecao-pedidos` ficam no profile `verificacao`. Eles continuam disponíveis para testar eventos e projeção, mas não rodam junto com `--profile core --profile mensageria`; assim o bronze recebe apenas o seed e o pedido criado pela demo, sem pedidos de teste concorrendo com o `dbt`.
+
+## Camada bronze
+
+O bronze preserva o que chegou do OLTP. A fonte é a tabela `pedido` do MySQL de pedidos; a captura é feita pelo binlog e materializada em `iceberg.bronze.pedido_cdc`.
+
+### Serviços de bronze no stack único
+
+| Serviço | Papel | Detalhe |
+| --- | --- | --- |
+| `mysql` (`services/pedidos`) | Banco operacional com binlog | `log-bin`, `binlog-format=ROW`, `binlog-row-image=FULL`, `server-id=1` |
+| `criacao-usuario-cdc` | Cria o usuário `debezium` e grants | one-shot, idempotente, roda depois do MySQL saudável |
+| `verificacao-cdc-mysql` | Verifica binlog e grants | profile `verificacao`; útil para provar a configuração |
+| `kafka` (`platform/mensageria`) | Broker dos tópicos de CDC e eventos | sobe com o profile `core` |
+| `kafka-connect` | Worker Debezium + Iceberg sink | `dio-kafka-connect:local`, porta REST interna `8083` |
+| `connect-init` | Registra o conector Debezium MySQL | one-shot via REST do Connect |
+| `seed-pedidos` | Insere 30 pedidos determinísticos | one-shot; o snapshot inicial do Debezium captura essas linhas |
+| `analytics-postgres` | Metadados de Polaris (e depois Airflow/Superset) | Postgres separado do OLTP |
+| `object-storage` + `bucket-init` | RustFS S3-compatível e bucket `lakehouse` | alias `minio` para os endpoints do desenho |
+| `polaris-bootstrap`, `polaris`, `polaris-setup` | Catálogo Iceberg | cria o catálogo `lakehouse` e o grant de conteúdo |
+| `trino`, `trino-init`, `trino-views-init` | Motor SQL e views do catálogo | cria schemas `bronze`, `silver`, `gold` e a view de snapshots |
+| `iceberg-sink-init` | Registra o Iceberg Sink Connector | escreve `cdc.pedidos.pedido` em `bronze.pedido_cdc` |
+
+Todos esses serviços estão no `compose.live02.analytics.yaml`, junto com o `dbt` no profile `core`. O `dbt` é one-shot: no `up` roda o build completo; depois pode ser executado de novo sob demanda sobre silver ou gold sem mexer na infraestrutura.
+
+### Configuração do MySQL para CDC
+
+O serviço `mysql` em `services/pedidos/compose.yaml` sobe com:
+
+```yaml
+command:
+  - --log-bin=mysql-bin
+  - --binlog-format=ROW
+  - --binlog-row-image=FULL
+  - --server-id=1
+  - --binlog-expire-logs-seconds=86400
+  - --innodb-buffer-pool-size=128M
+  - --performance-schema=OFF
 ```
 
-O `dbt` é one-shot. O `verify:analytics` executa todas as consultas de
-`platform/analytics/queries/` e falha se uma invariante quebrar.
+- **`ROW`/`FULL`**: o binlog registra a linha inteira, antes e depois da mudança.
+- **`server-id=1`**: identifica o servidor MySQL na replicação.
+- **`binlog-expire-logs-seconds=86400`**: retenção curta de logs, adequada ao laboratório.
+- **`criacao-usuario-cdc`**: cria `debezium@%` com `SELECT` em `pedidos.*` e `RELOAD`, `SHOW DATABASES`, `REPLICATION SLAVE` e `REPLICATION CLIENT`.
+- **`verificacao-cdc-mysql`**: checa `@@log_bin=1`, `@@binlog_format=ROW`, `@@binlog_row_image=FULL`, status do binlog e grants de replicação.
 
-## Roteiro de evidência (5–10 min)
+O `kafka-connect` também ajusta `OFFSET_FLUSH_INTERVAL_MS=1000`; o padrão de 60s deixaria a mudança do binlog invisível ao sink por tempo demais para a janela near-real-time.
 
-Para provar o caminho em sala, rode a demo narrada:
+### Debezium e o tópico de CDC
+
+O conector `debezium-mysql` fica em `platform/analytics/connect/connectors/debezium-mysql.json`:
+
+- `database.hostname=mysql`, usuário `debezium`;
+- `topic.prefix=cdc`, `database.include.list=pedidos`, `table.include.list=pedidos.pedido`;
+- `snapshot.mode=initial`: snapshot inicial seguido do streaming do binlog;
+- `transforms=unwrap` com `ExtractNewRecordState`: o evento vira a linha nova, sem o envelope before/after do Debezium;
+- `drop.tombstones=false` e `delete.handling.mode=rewrite`: exclusões continuam visíveis como marcador;
+- histórico de schema em `cdc.pedidos.schema-history`.
+
+O `connect-init` registra o conector via REST do Connect; o tópico resultante é `cdc.pedidos.pedido`.
+
+### Sink Iceberg, catálogo e consulta
+
+O `iceberg-sink-init` registra `platform/analytics/connect/connectors/iceberg-sink.json`:
+
+- consome `cdc.pedidos.pedido` e escreve `bronze.pedido_cdc`;
+- `iceberg.tables.auto-create-enabled=true` e `evolve-schema-enabled=true`;
+- catálogo REST em `http://polaris:8181/api/catalog`, warehouse `lakehouse`;
+- `S3FileIO` apontando para `http://minio:9000` (RustFS), com path-style access;
+- commit de controle a cada 5s (`iceberg.control.commit.interval-ms=5000`).
+
+O `polaris-setup` cria o catálogo `lakehouse` com storage em `s3://lakehouse`; o `trino-init` cria os schemas `iceberg.bronze`, `iceberg.silver` e `iceberg.gold`; o `trino-views-init` cria `iceberg.bronze.pedido_cdc_snapshots` para medir frescor.
+
+### Roteiro incremental com o stack já no ar
+
+Para evitar picos de CPU/memória e espera de inicialização durante a live, suba o stack único antes e deixe os containers rodando. O roteiro abaixo só lê saídas e acompanha o caminho de um pedido: OLTP → binlog → Debezium/Connect → Kafka → Iceberg. Inclua o profile `ui` para abrir o Kafka UI:
 
 ```sh
-docker compose --profile core --profile mensageria up -d
-npm run demo:dados
+docker pull docker.io/curlimages/curl:8.12.1
+
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile mensageria --profile ui \
+  down -v --remove-orphans
+
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile mensageria --profile ui up -d
 ```
 
-Ela executa e imprime, em ordem:
+Espere os healthchecks (`docker compose -f compose.live02.analytics.yaml ps`); o Kafka UI leva cerca de 1 minuto para ficar `healthy`. Durante a apresentação não derrube nem suba serviços. Crie um único pedido e guarde o id para acompanhar o mesmo registro em todos os atos:
 
-1. `POST /pedidos` com `202 Accepted` e `Location`;
-2. `GET /pedidos/{id}` com `200 OK`;
-3. a linha correspondente no MySQL (`CREATED`);
-4. o evento `pedido-criado` em `dio.pedidos.v1`;
-5. a mudança CDC em `cdc.pedidos.pedido`;
-6. a linha em `iceberg.bronze.pedido_cdc` e o novo snapshot;
-7. `dbt build` com 18 testes;
-8. o pedido na silver, a PII mascarada na gold e o funil/reconciliação atualizados.
+```sh
+RESP=$(docker run --rm --network dio-interna docker.io/curlimages/curl:8.12.1 \
+  -sS -X POST http://pedidos-mensageria:8080/pedidos \
+  -H 'content-type: application/json' \
+  -d '{"produtoId":"prod-01"}')
+echo "$RESP" | jq .
+PEDIDO_ID=$(echo "$RESP" | jq -r .id)
+```
 
-O script compara o antes/depois e falha se o pedido não chegar ao lake ou se
-o funil não crescer. Use `--no-dbt` para parar no CDC e `--edge` para testar o
-caminho público (a borda atual usa a instância base, que não publica eventos).
-A execução de referência está em `platform/analytics/evidencias/README.md`.
+Use `pedidos-mensageria` para o pedido também gerar o evento de domínio em `dio.pedidos.v1`; o CDC do MySQL funciona com qualquer inserção em `pedidos.pedido`.
 
-### A narrativa da execução
+#### Ato 1 — MySQL e CDC no binlog
 
-A história começa com um `POST /pedidos`. O serviço grava no MySQL e publica
-`pedido-criado`. O Debezium lê o binlog e publica a mudança CDC; o sink Iceberg
-materializa a linha no bronze; o dbt deduplica por `id` e reconstrói silver e
-gold. No fim, o mesmo pedido aparece na silver, a PII aparece mascarada na gold
-e o funil/reconciliação refletem o novo volume.
+O `docker compose logs mysql` mostra inicialização e erros do servidor, não cada DML. O registro das alterações é o **binary log**; mostre a posição e o evento de linha `Write_rows` que acabou de ser gravado:
 
-<figure>
-  <img
-    src={demoDados}
-    alt="Terminal com a saída resumida da demo: HTTP 202, 200, MySQL CREATED, evento Kafka, CDC, bronze, dbt com 18 testes, silver e gold."
-    width="100%"
-  />
-  <figcaption>
-    Saída real resumida de <code>npm run demo:dados</code>. Os números mudam a
-    cada pedido novo; a sequência de evidências é a mesma.
-  </figcaption>
-</figure>
+```sh
+docker compose -f compose.live02.analytics.yaml exec mysql \
+  mysql -uroot -ppedidos-lab -e "SHOW BINARY LOG STATUS;"
 
-O ponto didático mais importante está no passo 12: o bronze pode ter **mais
-linhas que ids únicos** porque é append-only e pode repetir uma mudança em
-replay. A silver deduplica por `id`; por isso o painel mostra `925 → 926`
-linhas no bronze e `464 → 465` ids/pedidos na silver.
+docker compose -f compose.live02.analytics.yaml exec mysql sh -c '
+  LOG=$(mysql -uroot -ppedidos-lab -N -e "SHOW BINARY LOG STATUS" 2>/dev/null | cut -f1)
+  echo "Log atual: $LOG"
+  mysql -uroot -ppedidos-lab -e "SHOW BINLOG EVENTS IN \"$LOG\"" 2>/dev/null | tail -8
+'
 
-> Se você gravar um vídeo da tela, ele pode entrar como complemento em
-> `website/static/video/analytics/`; a evidência textual e a imagem acima já
-> são reproduzíveis a partir do script.
+docker compose -f compose.live02.analytics.yaml exec mysql \
+  mysql -uroot -ppedidos-lab -D pedidos \
+  -e "SELECT id, referencia, estado, criado_em FROM pedido WHERE id = '$PEDIDO_ID';"
+```
+
+Caminho até aqui: `POST /pedidos` → API → tabela `pedidos.pedido` → binlog `mysql-bin.*` com `Table_map`, `Write_rows` e `Xid`/`COMMIT`. O `SHOW BINARY LOG STATUS` mostra a posição do arquivo avançando a cada alteração.
+
+#### Ato 2 — Kafka Connect, Debezium e tópico CDC
+
+Mostre o worker REST dentro do container (o Connect não publica porta no host) e os dois conectores registrados:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec kafka-connect \
+  curl -s http://localhost:8083/connectors | jq .
+
+docker compose -f compose.live02.analytics.yaml exec kafka-connect \
+  curl -s http://localhost:8083/connectors/debezium-mysql/status | jq .
+
+docker compose -f compose.live02.analytics.yaml exec kafka-connect \
+  curl -s http://localhost:8083/connectors/iceberg-sink/status \
+  | jq '{connector: .connector.state, tasks: [.tasks[].state]}'
+```
+
+O esperado é `["debezium-mysql","iceberg-sink"]` e conector/tasks `RUNNING`. Para provar que o worker carrega os dois plugins:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec kafka-connect \
+  curl -s http://localhost:8083/connector-plugins | jq -r '.[].class' \
+  | grep -E 'MySqlConnector|IcebergSinkConnector'
+```
+
+Agora procure o mesmo `PEDIDO_ID` no tópico `cdc.pedidos.pedido`:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec kafka \
+  /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server kafka:19092 \
+  --topic cdc.pedidos.pedido --from-beginning --timeout-ms 8000 2>/dev/null \
+  | grep -F "$PEDIDO_ID" | tail -1 | jq '.payload'
+```
+
+O `payload` traz `id`, `referencia`, `estado`, `criado_em` e `pagamento_id` da linha nova, sem o envelope `before/after` do Debezium. Caminho até aqui: binlog → conector `debezium-mysql` → tópico `cdc.pedidos.pedido` (e `cdc.pedidos.schema-history` para metadados).
+
+##### Kafka UI — profile `ui`
+
+O serviço `kafka-ui` (`provectuslabs/kafka-ui:v0.7.2`) sobe em profile separado e fica em `http://127.0.0.1:8092`:
+
+- **Topics → `cdc.pedidos.pedido` → Messages**: mostra o JSON do CDC e o `payload` da linha nova; é a forma visual de acompanhar o que o Debezium publicou.
+- **Topics → `dio.pedidos.v1`**: mostra o evento de domínio `pedido-criado` publicado por `pedidos-mensageria` (o mesmo `PEDIDO_ID`).
+- **Connectors**: mostra `debezium-mysql` e `iceberg-sink`, status e tasks configurados em `http://kafka-connect:8083`.
+- O cluster aparece como `dio-live02`; a UI está em modo somente leitura (`KAFKA_CLUSTERS_0_READONLY=true`) para evitar alterações acidentais no lab.
+
+O tópico `control-iceberg-v2` é interno do Iceberg Sink Connector; `__consumer_offsets` e `dio.connect.*` são metadados internos do Kafka/Connect e não precisam ser apresentados.
+
+#### Ato 3 — Iceberg, Polaris e Trino
+
+O Iceberg Sink consome `cdc.pedidos.pedido` e grava Parquet no catálogo `lakehouse`, tabela `bronze.pedido_cdc`; o Polaris é o catálogo REST e o RustFS guarda os arquivos em `s3://lakehouse/...`. Mostre pelo Trino o mesmo `PEDIDO_ID`, os snapshots e os arquivos físicos:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec trino trino \
+  --execute "SHOW TABLES FROM iceberg.bronze"
+
+docker compose -f compose.live02.analytics.yaml exec trino trino \
+  --execute "SELECT count(*) AS linhas, count(DISTINCT id) AS ids FROM iceberg.bronze.pedido_cdc"
+
+docker compose -f compose.live02.analytics.yaml exec trino trino \
+  --execute "SELECT id, referencia, estado, criado_em FROM iceberg.bronze.pedido_cdc WHERE id = '$PEDIDO_ID'"
+
+docker compose -f compose.live02.analytics.yaml exec trino trino \
+  --execute "SELECT snapshot_id, committed_at, operation FROM iceberg.bronze.pedido_cdc_snapshots ORDER BY committed_at DESC LIMIT 5"
+
+docker compose -f compose.live02.analytics.yaml exec trino trino \
+  --execute 'SELECT file_path, record_count, file_size_in_bytes FROM iceberg.bronze."pedido_cdc$files" ORDER BY record_count DESC LIMIT 5'
+```
+
+A view de snapshots mostra os commits `append`; a tabela `$files` mostra os caminhos reais dos Parquet (`s3://lakehouse/bronze/pedido_cdc/data/...parquet`) e quantas linhas cada arquivo tem. O mesmo `PEDIDO_ID` que apareceu no binlog e no tópico agora aparece em `iceberg.bronze.pedido_cdc`.
+
+O sink faz commit de controle a cada 5s; se a consulta for feita imediatamente após o POST, aguarde alguns segundos e repita. Para provar a janela near-real-time, `npm run prova:frescor` mede exatamente `POST → binlog → Debezium → Kafka → Iceberg`.
+
+Se você não começou de um ambiente limpo e o `iceberg-sink` reaproveitado aparecer `FAILED` com `UnknownHostException: polaris`, reinicie a task depois de o Polaris estar saudável:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec kafka-connect \
+  curl -s -X POST 'http://localhost:8083/connectors/iceberg-sink/restart?includeTasks=true&onlyFailed=true'
+```
+
+### Roteiro de evidência — bronze
+
+Suba o stack único e o caminho de eventos:
+
+```sh
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile mensageria --profile ui up -d
+```
+
+O mesmo stack já está no ar para o roteiro incremental; se precisar subir do zero, use o comando acima. O snapshot inicial captura os 30 pedidos do `seed-pedidos`. Para provar a configuração do MySQL:
+
+```sh
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile verificacao run --rm verificacao-cdc-mysql
+```
+
+Para criar um pedido novo e parar antes do dbt:
+
+```sh
+COMPOSE_FILE=compose.live02.analytics.yaml npm run demo:dados -- --no-dbt
+```
+
+O `--no-dbt` percorre e imprime: `POST /pedidos` com `202`, o pedido no MySQL, o evento de domínio, a mudança em `cdc.pedidos.pedido`, a linha em `iceberg.bronze.pedido_cdc` e o novo snapshot Iceberg. A execução completa do roteiro está mais abaixo.
+
+Consulta direta no bronze:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec trino trino --execute \
+  "SELECT count(*) AS linhas, count(DISTINCT id) AS ids FROM iceberg.bronze.pedido_cdc"
+```
+
+O bronze é **append-only**: pode ter mais linhas que ids únicos quando o Connect relê o tópico em replay/restart. Essa diferença é esperada e é o motivo de existir a silver.
 
 ### Prova incremental de frescor
 
-Numa subida limpa (`down -v` + `up --profile core`), o `seed-pedidos` cria 30
-pedidos e o `dbt build` passa com 18 testes. Depois disso, o comando
-`npm run prova:frescor` cria mais um pedido e mede o tempo até a linha aparecer
-no bronze, sem a latência de inicialização do CLI do Trino:
+Numa subida limpa (`down -v` + `up`), o `seed-pedidos` cria 30 pedidos determinísticos. Depois disso, `npm run prova:frescor` cria mais um pedido e mede o tempo até ele aparecer no bronze, sem a latência de inicialização do CLI do Trino:
 
 ```sh
 npm run prova:frescor
@@ -113,11 +296,76 @@ npm run prova:frescor
   </figcaption>
 </figure>
 
-O tempo inclui POST → binlog → Debezium → Kafka → sink → snapshot Iceberg. O
-`pedido` novo fica no bronze imediatamente; a silver só o vê no próximo dbt.
-Para a demo de sala, rode `prova:frescor` depois do dbt e mostre o número.
+O tempo inclui POST → binlog → Debezium → Kafka → sink → snapshot Iceberg. O pedido novo fica no bronze imediatamente; a silver só o vê no próximo dbt.
 
-## O que o dbt constrói
+## Camada silver
+
+A silver transforma o histórico bruto do bronze em uma tabela confiável: um registro por pedido, com estado atual, chaves e PII sintética classificada. Ela roda no mesmo stack único; o que muda é o alvo do `dbt`.
+
+### Como a silver roda no stack único
+
+O serviço `dbt` em `platform/analytics/compose.yaml` usa:
+
+- build em `platform/analytics/dbt`, imagem `dio-dbt:local`;
+- volume `./dbt:/dbt`;
+- rede `dados-analytics`;
+- dependência de `trino`, `trino-init`, `iceberg-sink-init` e `trino-views-init`;
+- `profiles.yml` apontando para `trino:8080`, catálogo `iceberg`, schema `silver`.
+
+O `entrypoint.sh` aceita argumentos: sem argumentos roda `dbt build` completo; com um subcomando, repassa os flags ao dbt. Assim a silver é executada com `run --rm --no-deps dbt build --select path:models/silver` sem alterar o Compose nem reiniciar containers.
+
+### O modelo silver
+
+`platform/analytics/dbt/models/silver/pedido.sql` lê `source('bronze', 'pedido_cdc')` e aplica:
+
+- `row_number() over (partition by id ...)` para manter um registro por `id`;
+- prioridade de estado: `COMPLETED`/`CANCELLED` acima de `VALIDATED`, `CREATED`;
+- desempate por presença de `pagamento_id` e `criado_em` mais recente;
+- geração de PII sintética (`cliente_email`, `cliente_telefone`) para demonstrar classificação e masking;
+- filtro `where rn = 1`.
+
+O `silver/schema.yml` testa `id` único e não nulo, `referencia` não nula, `estado` no domínio `CREATED/VALIDATED/COMPLETED/CANCELLED` e PII não nula, com metadados de classificação `PII-SINTETICA`.
+
+### Roteiro de evidência — silver
+
+Com o stack já no ar, execute apenas os modelos/testes da silver:
+
+```sh
+docker compose -f compose.live02.analytics.yaml --profile core \
+  run --rm --no-deps dbt build --select path:models/silver
+```
+
+O comando reconstrói `iceberg.silver.pedido`, imprime os testes e termina; MySQL, Kafka, Connect, Polaris e Trino continuam os mesmos. Para conferir:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec trino trino --execute \
+  "SELECT count(*) AS silver, count(DISTINCT id) AS ids FROM iceberg.silver.pedido"
+```
+
+O número de linhas da silver deve ser igual ao de ids únicos do bronze. O `npm run verify:analytics` completo só roda depois do gold, porque valida as três camadas.
+
+## Camada gold
+
+O gold é a camada de decisão: agregações e visões de consumo. Não há Compose novo: ele roda no mesmo stack único e no mesmo projeto dbt, mudando apenas o alvo do `--select`.
+
+### Como o gold roda no stack único
+
+O mesmo serviço `dbt` one-shot é chamado com o `--select` do gold:
+
+```sh
+docker compose -f compose.live02.analytics.yaml --profile core \
+  run --rm --no-deps dbt build --select path:models/gold
+```
+
+### Modelos gold
+
+- `funil_pedidos`: agrupa por `referencia`/produto e conta pedidos, criados, concluídos e cancelados.
+- `reconciliacao_pagamentos`: conta pedidos com e sem `pagamento_id` e pedidos concluídos sem pagamento.
+- `pedido_mascarado`: expõe os pedidos com e-mail e telefone mascarados; a PII original fica na silver.
+
+O `gold/schema.yml` testa unicidade de `produto_id`, não nulos e campos mascarados.
+
+### O que o dbt constrói
 
 | Modelo | Camada | Resultado |
 | --- | --- | --- |
@@ -126,13 +374,112 @@ Para a demo de sala, rode `prova:frescor` depois do dbt e mostre o número.
 | `reconciliacao_pagamentos` | gold | 1 linha de totais |
 | `pedido_mascarado` | gold | 461 pedidos com e-mail/telefone mascarados |
 
-O build validado terminou com **18 testes verdes** (14 data tests + 4 models).
-O bronze é append-only: em replay/restart ele pode ter mais linhas que ids
-únicos. A silver deduplica por `id` e prioriza o estado mais avançado.
+O build completo termina com **18 testes verdes** (14 data tests + 4 models). O bronze é append-only: em replay/restart ele pode ter mais linhas que ids únicos; a silver deduplica por `id` e prioriza o estado mais avançado.
 
-A tabela usa o snapshot de referência com 461 pedidos. Numa subida limpa, o
-`seed-pedidos` cria 30 pedidos determinísticos; os números escalam com o
-volume, mas o pipeline e os testes são os mesmos.
+A tabela usa o snapshot de referência com 461 pedidos. Numa subida limpa, o `seed-pedidos` cria 30 pedidos determinísticos; os números escalam com o volume, mas o pipeline e os testes são os mesmos.
+
+### Roteiro de evidência — gold
+
+Com o stack já no ar, rode o build do gold:
+
+```sh
+docker compose -f compose.live02.analytics.yaml --profile core \
+  run --rm --no-deps dbt build --select path:models/gold
+```
+
+Conferindo as métricas:
+
+```sh
+docker compose -f compose.live02.analytics.yaml exec trino trino --execute \
+  "SELECT produto_id, pedidos, criados, concluidos, cancelados
+   FROM iceberg.gold.funil_pedidos ORDER BY pedidos DESC LIMIT 5"
+```
+
+Para rodar todas as invariantes:
+
+```sh
+npm run verify:analytics
+```
+
+## Roteiro completo da demo
+
+Para a apresentação completa, use o mesmo stack único com o build de todas as camadas:
+
+```sh
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile mensageria --profile ui up -d
+
+COMPOSE_FILE=compose.live02.analytics.yaml npm run demo:dados
+```
+
+O script executa e imprime, em ordem:
+
+1. `POST /pedidos` com `202 Accepted` e `Location`;
+2. `GET /pedidos/{id}` com `200 OK`;
+3. a linha correspondente no MySQL (`CREATED`);
+4. o evento `pedido-criado` em `dio.pedidos.v1`;
+5. a mudança CDC em `cdc.pedidos.pedido`;
+6. a linha em `iceberg.bronze.pedido_cdc` e o novo snapshot;
+7. `dbt build` com 18 testes;
+8. o pedido na silver, a PII mascarada na gold e o funil/reconciliação atualizados.
+
+O script compara o antes/depois e falha se o pedido não chegar ao lake ou se o funil não crescer. Use `--no-dbt` para parar no CDC e `--edge` para testar a borda clássica. A execução de referência está em `platform/analytics/evidencias/README.md`.
+
+### A narrativa da execução
+
+A história começa com um `POST /pedidos`. O serviço grava no MySQL e publica `pedido-criado`. O Debezium lê o binlog e publica a mudança CDC; o sink Iceberg materializa a linha no bronze; o dbt deduplica por `id` e reconstrói silver e gold. No fim, o mesmo pedido aparece na silver, a PII aparece mascarada na gold e o funil/reconciliação refletem o novo volume.
+
+<figure>
+  <img
+    src={demoDados}
+    alt="Terminal com a saída resumida da demo: HTTP 202, 200, MySQL CREATED, evento Kafka, CDC, bronze, dbt com 18 testes, silver e gold."
+    width="100%"
+  />
+  <figcaption>
+    Saída real resumida de <code>npm run demo:dados</code>. Os números mudam a
+    cada pedido novo; a sequência de evidências é a mesma.
+  </figcaption>
+</figure>
+
+O ponto didático mais importante está no passo 12: o bronze pode ter **mais linhas que ids únicos** porque é append-only e pode repetir uma mudança em replay. A silver deduplica por `id`; por isso o painel mostra `925 → 926` linhas no bronze e `464 → 465` ids/pedidos na silver.
+
+> Se você gravar um vídeo da tela, ele pode entrar como complemento em
+> `website/static/video/analytics/`; a evidência textual e a imagem acima já
+> são reproduzíveis a partir do script.
+
+## Orquestração e qualidade
+
+```sh
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile orchestration up -d airflow
+```
+
+DAG `dados_analytics_pipeline`:
+
+1. `dbt_build` — `dbt build` no projeto montado em `/opt/airflow/dbt`.
+2. `gx_checkpoint` — 5 suites no Trino (`silver_pedido`, `gold_funil_pedidos`, `gold_reconciliacao_pagamentos`, `gold_pedido_mascarado`, `bronze_snapshots_frescor`).
+3. `publish_data_docs` — grava os HTMLs em `s3://lakehouse/_quality/data_docs/`.
+
+A execução validada terminou `success`; o GX retornou `ok (5 suites, 5 validações)` e publicou os HTMLs no object storage (58 objetos no último snapshot). Para servir os Data Docs localmente:
+
+```sh
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile quality up -d data-docs
+```
+
+## Superset
+
+```sh
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile bi up -d superset
+```
+
+- Conexão: `Trino Lakehouse` (`trino://dbt@trino:8080/iceberg`).
+- Datasets: `gold.funil_pedidos` e `gold.reconciliacao_pagamentos`.
+- Dashboard: **Live 02 — Funil e Reconciliação**.
+- UI local: `http://127.0.0.1:8088`.
+
+A API de chart data foi validada com os mesmos números do Trino: 71/30/14 para `prod-01` e 461/181/280/0 na reconciliação.
 
 ## Consultas de verificação
 
@@ -188,8 +535,7 @@ FROM iceberg.gold.reconciliacao_pagamentos;
 | --- | --- | --- | --- |
 | 461 | 181 | 280 | 0 |
 
-A cobertura de pagamento é **39,3%**. A leitura operacional é: 280 pedidos ainda
-não têm pagamento associado e nenhum pedido concluído ficou sem pagamento.
+A cobertura de pagamento é **39,3%**. A leitura operacional é: 280 pedidos ainda não têm pagamento associado e nenhum pedido concluído ficou sem pagamento.
 
 ### Frescor do lake
 
@@ -199,8 +545,7 @@ SELECT max(committed_at) AS ultimo_commit,
 FROM iceberg.bronze."pedido_cdc$snapshots";
 ```
 
-O snapshot inicial foi commitado em `2026-12-02 19:14:04 UTC`. Para provar o
-near-real-time, crie um pedido novo, aguarde o sink e repita a consulta.
+O snapshot inicial foi commitado em `2026-12-02 19:14:04 UTC`. Para provar o near-real-time, crie um pedido novo, aguarde o sink e repita a consulta.
 
 ### Governança de PII
 
@@ -215,47 +560,10 @@ FROM iceberg.gold.pedido_mascarado;
 | --- | --- | --- |
 | 461 | 461 | 0 |
 
-## Airflow e qualidade
-
-```sh
-docker compose --profile core --profile orchestration up -d airflow
-```
-
-DAG `dados_analytics_pipeline`:
-
-1. `dbt_build` — `dbt build` no projeto montado em `/opt/airflow/dbt`.
-2. `gx_checkpoint` — 5 suites no Trino (`silver_pedido`,
-   `gold_funil_pedidos`, `gold_reconciliacao_pagamentos`,
-   `gold_pedido_mascarado`, `bronze_snapshots_frescor`).
-3. `publish_data_docs` — grava os HTMLs em
-   `s3://lakehouse/_quality/data_docs/`.
-
-A execução validada terminou `success`; o GX retornou `ok (5 suites, 5 validações)`
-e publicou os HTMLs no object storage (58 objetos no último snapshot).
-
-## Superset
-
-```sh
-docker compose --profile core --profile bi up -d superset
-```
-
-- Conexão: `Trino Lakehouse` (`trino://dbt@trino:8080/iceberg`).
-- Datasets: `gold.funil_pedidos` e `gold.reconciliacao_pagamentos`.
-- Dashboard: **Live 02 — Funil e Reconciliação**.
-- UI local: `http://127.0.0.1:8088`.
-
-A API de chart data foi validada com os mesmos números do Trino: 71/30/14 para
-`prod-01` e 461/181/280/0 na reconciliação.
-
 ## Decisão a partir dos dados
 
-`prod-01` sustenta o funil, mas os produtos `proj-*` têm dezenas de pedidos e
-zero conclusão. A decisão de operação é investigar esses produtos antes de
-aumentar aquisição. O dashboard não substitui a decisão; ele mostra onde olhar.
+`prod-01` sustenta o funil, mas os produtos `proj-*` têm dezenas de pedidos e zero conclusão. A decisão de operação é investigar esses produtos antes de aumentar aquisição. O dashboard não substitui a decisão; ele mostra onde olhar.
 
 ## Consultas completas
 
-As 12 consultas ficam em `platform/analytics/queries/` e cobrem volume,
-qualidade, funil, reconciliação, baixa conversão, série diária, snapshots,
-pedidos sem pagamento, consistência, frescor, PII e governança. O runner
-`npm run verify:analytics` é a fonte reproduzível dos números desta página.
+As 12 consultas ficam em `platform/analytics/queries/` e cobrem volume, qualidade, funil, reconciliação, baixa conversão, série diária, snapshots, pedidos sem pagamento, consistência, frescor, PII e governança. O runner `npm run verify:analytics` é a fonte reproduzível dos números desta página.

@@ -486,9 +486,10 @@ const expectedContent = [
   [edgeAvancado, 'Edge avançado PII masking', 'PII masking'],
   [edgeAvancado, 'Edge avançado Coraza', 'Coraza'],
   [analyticsVisao, 'Analytics visão geral', 'Dados e Analytics — Visão geral'],
+  [analyticsVisao, 'Analytics visão geral OLTP', 'Online Transaction Processing'],
+  [analyticsVisao, 'Analytics visão geral OLAP', 'Online Analytical Processing'],
   [analyticsVisao, 'Analytics visão geral CDC', 'CDC'],
   [analyticsVisao, 'Analytics visão geral lakehouse', 'lakehouse'],
-  [analyticsVisao, 'Analytics visão geral near-real-time', 'near-real-time'],
   [analyticsEstado, 'Analytics estado atual', 'Dados e Analytics — Estado atual'],
   [analyticsEstado, 'Analytics estado atual volume', '461'],
   [analyticsEstado, 'Analytics estado atual pagamento', '181'],
@@ -496,6 +497,68 @@ const expectedContent = [
   [analyticsConceitos, 'Analytics conceitos Iceberg', 'Iceberg'],
   [analyticsConceitos, 'Analytics conceitos Polaris', 'Polaris'],
   [analyticsConceitos, 'Analytics conceitos Trino', 'Trino'],
+  [analyticsConceitos, 'Analytics conceitos OLTP', 'Online Transaction Processing'],
+  [analyticsConceitos, 'Analytics conceitos OLAP', 'Online Analytical Processing'],
+  [analyticsConceitos, 'Analytics conceitos tabela DDIA', 'Tabela 1.1'],
+  [
+    analyticsConceitos,
+    'Analytics conceitos modelos de dados',
+    'Modelos de dados e linguagens de consulta',
+  ],
+  [
+    analyticsConceitos,
+    'Analytics conceitos armazenamento',
+    'Armazenamento e recuperação',
+  ],
+  [analyticsConceitos, 'Analytics conceitos replicação', 'Replicação'],
+  [analyticsConceitos, 'Analytics conceitos pool de escrita', 'writerPool'],
+  [analyticsConceitos, 'Analytics conceitos pool de leitura', 'readerPool'],
+  [analyticsConceitos, 'Analytics conceitos read-your-writes', 'read-your-writes'],
+  [analyticsConceitos, 'Analytics conceitos sharding', 'Sharding'],
+  [analyticsConceitos, 'Analytics conceitos data warehouse', 'Data Warehouse'],
+  [analyticsConceitos, 'Analytics conceitos beyond the data lake', 'beyond the data lake'],
+  [analyticsConceitos, 'Analytics conceitos mediação e ETL', 'Mediação por camadas e ETL'],
+  [analyticsConceitos, 'Analytics conceitos Medallion', 'Medallion Architecture'],
+  [
+    analyticsConceitos,
+    'Analytics conceitos referência Databricks',
+    'https://www.databricks.com/blog/what-is-medallion-architecture',
+  ],
+  [
+    analyticsConceitos,
+    'Analytics conceitos referência Microsoft',
+    'https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion',
+  ],
+  [
+    analyticsConceitos,
+    'Analytics conceitos referência Towards Data Science',
+    'https://towardsdatascience.com/the-medallion-data-architecture/',
+  ],
+  [analyticsConceitos, 'Analytics conceitos orquestração', 'Orquestração'],
+  [analyticsConceitos, 'Analytics conceitos qualidade', 'Qualidade de dados'],
+  [
+    analyticsConceitos,
+    'Analytics conceitos streaming e batch',
+    'Streaming, batch e near-real-time',
+  ],
+  [analyticsConceitos, 'Analytics conceitos leis e sociedade', 'Leis e sociedade'],
+  [analyticsConceitos, 'Analytics conceitos GDPR', 'GDPR'],
+  [analyticsConceitos, 'Analytics conceitos LGPD', 'LGPD'],
+  [
+    analyticsConceitos,
+    'Analytics conceitos right to be forgotten',
+    'right to be forgotten',
+  ],
+  [
+    analyticsConceitos,
+    'Analytics conceitos DDIA',
+    'Designing Data-Intensive Applications',
+  ],
+  [
+    analyticsConceitos,
+    'Analytics conceitos link do livro',
+    'https://www.oreilly.com/library/view/designing-data-intensive-applications/9781098119058/',
+  ],
   [analyticsArquitetura, 'Analytics arquitetura rede', 'dados-analytics'],
   [analyticsArquitetura, 'Analytics arquitetura rede admin', 'admin'],
   [analyticsArquitetura, 'Analytics arquitetura Connect', 'Kafka Connect'],
@@ -505,7 +568,50 @@ const expectedContent = [
   [analyticsImplementacao, 'Analytics implementação verify', 'verify:analytics'],
   [analyticsImplementacao, 'Analytics implementação demo', 'demo:dados'],
   [analyticsImplementacao, 'Analytics implementação frescor', 'prova:frescor'],
+  [analyticsImplementacao, 'Analytics implementação bronze', 'Camada bronze'],
+  [analyticsImplementacao, 'Analytics implementação silver', 'Camada silver'],
+  [analyticsImplementacao, 'Analytics implementação gold', 'Camada gold'],
+  [
+    analyticsImplementacao,
+    'Analytics implementação stack único',
+    'compose.live02.analytics.yaml',
+  ],
+  [analyticsImplementacao, 'Analytics implementação stack único explícito', 'stack único'],
+  [
+    analyticsImplementacao,
+    'Analytics implementação dbt silver sob demanda',
+    'dbt build --select path:models/silver',
+  ],
+  [
+    analyticsImplementacao,
+    'Analytics implementação dbt gold sob demanda',
+    'dbt build --select path:models/gold',
+  ],
   [analyticsImplementacao, 'Analytics implementação narrativa', 'A narrativa da execução'],
+  [
+    analyticsImplementacao,
+    'Analytics implementação incremental CDC',
+    'SHOW BINLOG EVENTS',
+  ],
+  [
+    analyticsImplementacao,
+    'Analytics implementação incremental Connect',
+    'connectors/debezium-mysql/status',
+  ],
+  [
+    analyticsImplementacao,
+    'Analytics implementação incremental Kafka consumer',
+    'kafka-console-consumer.sh',
+  ],
+  [
+    analyticsImplementacao,
+    'Analytics implementação incremental Iceberg files',
+    'pedido_cdc$files',
+  ],
+  [analyticsImplementacao, 'Analytics implementação Kafka UI', 'provectuslabs/kafka-ui'],
+  [analyticsImplementacao, 'Analytics implementação Kafka UI porta', '127.0.0.1:8092'],
+  [analyticsImplementacao, 'Analytics implementação stack no ar', 'stack já no ar'],
+  [analyticsDecisao, 'Analytics decisão Kafka UI', 'Kafka UI'],
   [analyticsImplementacao, 'Analytics implementação dedup', 'deduplica por'],
   [analyticsImplementacao, 'Analytics implementação prod-01', 'prod-01'],
   [analyticsImplementacao, 'Analytics implementação volume', '461'],
@@ -518,6 +624,35 @@ const expectedContent = [
   [analyticsOperacao, 'Analytics operação PII', 'PII'],
   [analyticsAvancado, 'Analytics avançado CNCF', 'CNCF'],
   [analyticsAvancado, 'Analytics avançado Flink', 'Flink'],
+  [
+    analyticsAvancado,
+    'Analytics avançado sistemas distribuídos',
+    'Sistemas distribuídos e sagas',
+  ],
+  [analyticsAvancado, 'Analytics avançado sagas', 'Sagas'],
+  [analyticsAvancado, 'Analytics avançado 2PC', '2PC'],
+  [
+    analyticsAvancado,
+    'Analytics avançado referência saga microservices.io',
+    'https://microservices.io/patterns/data/saga.html',
+  ],
+  [
+    analyticsAvancado,
+    'Analytics avançado referência saga AWS',
+    'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga.html',
+  ],
+  [analyticsAvancado, 'Analytics avançado Outbox', 'Outbox Pattern'],
+  [analyticsAvancado, 'Analytics avançado dual-write', 'dual-write'],
+  [
+    analyticsAvancado,
+    'Analytics avançado referência AWS Outbox',
+    'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html',
+  ],
+  [
+    analyticsAvancado,
+    'Analytics avançado referência microservices.io',
+    'https://microservices.io/patterns/data/transactional-outbox.html',
+  ],
   [analyticsAvancado, 'Analytics avançado FinOps', 'FinOps'],
   [analyticsAvancado, 'Analytics avançado Kubeflow', 'Kubeflow'],
   [observabilidadeVisao, 'Observabilidade visão geral', 'Observabilidade — Visão geral'],
@@ -838,18 +973,30 @@ const expectedContent = [
   [abertura, 'data da sessão 01', '09/12 às 19h'],
   [abertura, 'data da sessão 02', '16/12 às 19h'],
   [abertura, 'data da sessão 03', '19/12 às 10h'],
-  [abertura, 'rodapé com site da DIO', 'href="https://www.dio.me/"'],
+  [
+    abertura,
+    'rodapé com site da DIO',
+    'href="https://www.dio.me/?utm_source=dio-reference-architecture&amp;utm_medium=referral&amp;utm_campaign=arquitetura-evolutiva-system-design"',
+  ],
   [
     abertura,
     'rodapé com GitHub da DIO',
     'href="https://github.com/digitalinnovationone"',
   ],
-  [abertura, 'rodapé com central de ajuda', 'href="https://help.dio.me/pt-BR/"'],
-  [abertura, 'rodapé com termos de uso', 'href="https://www.dio.me/terms"'],
+  [
+    abertura,
+    'rodapé com central de ajuda',
+    'href="https://help.dio.me/pt-BR/?utm_source=dio-reference-architecture&amp;utm_medium=referral&amp;utm_campaign=arquitetura-evolutiva-system-design"',
+  ],
+  [
+    abertura,
+    'rodapé com termos de uso',
+    'href="https://www.dio.me/terms?utm_source=dio-reference-architecture&amp;utm_medium=referral&amp;utm_campaign=arquitetura-evolutiva-system-design"',
+  ],
   [
     abertura,
     'rodapé com políticas de privacidade',
-    'href="https://www.dio.me/policies"',
+    'href="https://www.dio.me/policies?utm_source=dio-reference-architecture&amp;utm_medium=referral&amp;utm_campaign=arquitetura-evolutiva-system-design"',
   ],
   [abertura, 'rodapé com canal LGPD', 'mailto:lgpd@dio.me'],
   [abertura, 'rodapé com copyright', 'Todos os direitos reservados'],
@@ -940,6 +1087,7 @@ const expectedContent = [
     'ANALYTICS · lakehouse e BI',
   ],
   [motivacao, 'referência DIO', 'dio.me'],
+  [motivacao, 'referência DIO com UTM', 'utm_source=dio-reference-architecture'],
   [motivacao, 'referência AWS Well-Architected', 'Well-Architected'],
   [motivacao, 'referência CNCF', 'landscape.cncf.io'],
   [motivacao, 'referência Martin Fowler', 'martinfowler.com'],
@@ -2020,6 +2168,7 @@ const expectedContent = [
   [ctaComponent, 'CTA abre em nova aba', 'target="_blank"'],
   [coursesData, 'catálogo central de cursos', 'export const dioCourses'],
   [coursesData, 'mapa central de páginas', 'export const pageCourses'],
+  [coursesData, 'UTM nos cursos DIO', 'utm_source=dio-reference-architecture'],
   // SEO: metadados, Open Graph, Twitter, canonical e structured data
   [
     abertura,
@@ -2124,8 +2273,9 @@ for (const [route, ids] of Object.entries(pageCourses)) {
       const course = dioCourses[id];
       verifier.check(Boolean(course), `${route}: curso ${id} existe no catálogo`);
       if (course) {
+        const htmlHref = course.href.replaceAll('&', '&amp;');
         verifier.check(
-          article.includes(`href="${course.href}"`),
+          article.includes(`href="${htmlHref}"`),
           `${route}: link do curso ${id} dentro do artigo`,
         );
       }
@@ -2133,11 +2283,24 @@ for (const [route, ids] of Object.entries(pageCourses)) {
   }
 }
 
-// O catálogo é a fonte única dos CTAs: links sempre na DIO e sem URLs antigas.
+// O catálogo é a fonte única dos CTAs: links sempre na DIO, com UTM e sem URLs antigas.
 for (const [id, course] of Object.entries(dioCourses)) {
   verifier.check(
     course.href.startsWith('https://www.dio.me/'),
     `${id}: link de curso na DIO`,
+  );
+  const courseUrl = new URL(course.href);
+  verifier.check(
+    courseUrl.searchParams.get('utm_source') === 'dio-reference-architecture',
+    `${id}: utm_source no link do curso`,
+  );
+  verifier.check(
+    courseUrl.searchParams.get('utm_medium') === 'referral',
+    `${id}: utm_medium no link do curso`,
+  );
+  verifier.check(
+    courseUrl.searchParams.get('utm_campaign') === 'arquitetura-evolutiva-system-design',
+    `${id}: utm_campaign no link do curso`,
   );
   verifier.check(
     ['Curso', 'Formação', 'Bootcamp'].includes(course.kind),

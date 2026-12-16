@@ -1,6 +1,6 @@
 ---
 title: Dados e Analytics — Avançado
-description: CNCF, paralelos AWS/Azure/GCP, ML/AI, Flink/Spark, retenção, compaction e FinOps.
+description: CNCF, paralelos AWS/Azure/GCP, ML/AI, Flink/Spark, sistemas distribuídos, sagas, Outbox Pattern, retenção, compaction e FinOps.
 keywords:
   - CNCF
   - cloud
@@ -8,6 +8,10 @@ keywords:
   - AI
   - Flink
   - Spark
+  - sistemas distribuídos
+  - sagas
+  - Outbox Pattern
+  - dual-write
   - FinOps
   - lakehouse
   - DIO
@@ -88,6 +92,103 @@ O caminho atual é micro-lote/near-real-time com Connect + Iceberg. Para evoluir
 Windowing, watermarks e exactly-once são conceitos de streaming; o laboratório
 mostra o ponto de extensão, não a implementação.
 
+## Sistemas distribuídos e sagas
+
+Chamar outro serviço, publicar em um broker ou consultar uma réplica significa
+aceitar **falhas parciais**: a rede atrasa, a mensagem duplica, o nó cai no meio
+da operação e o relógio não é confiável. As **falácias da computação
+distribuída** lembram que a rede não é confiável, a latência não é zero, a banda
+não é infinita e a topologia muda. O desenho precisa de timeout, retry com
+backoff, idempotência, correlação, observabilidade e uma política explícita de
+consistência.
+
+| Problema | Sintoma | Resposta comum |
+| --- | --- | --- |
+| Rede lenta ou instável | timeout, conexão resetada | timeout, retry com backoff e jitter, circuit breaker, bulkhead |
+| Duplicata | evento ou requisição aplicado duas vezes | chave de idempotência, dedup por `event_id`, operação idempotente |
+| Perda de mensagem | evento não chega | outbox, ack, retry, DLQ, reconciliação |
+| Ordem | evento mais novo antes do antigo | chave de partição/agregado, sequência, versão |
+| Falha parcial | metade do fluxo concluída | saga/compensação, retry, reconciliação |
+| Relógio | ordem ou atraso interpretado errado | event time, watermarks, clock lógico |
+| Consistência | leitura vê estado antigo | consistência eventual explícita, read-your-writes, quorum |
+
+### Sagas
+
+Uma **saga** é uma transação distribuída de longo prazo dividida em transações
+locais. Cada passo confirma no seu banco e dispara o próximo comando ou evento;
+se um passo falha, os passos anteriores são compensados com ações compensatórias
+— não com rollback global. É a alternativa assíncrona ao two-phase commit (2PC),
+que bloqueia recursos e depende de um coordenador.
+
+Há dois estilos de coordenação:
+
+- **Coreografia**: cada serviço reage a eventos e decide o próximo passo; menor
+  acoplamento central, mas o fluxo fica distribuído entre os serviços.
+- **Orquestração**: um coordenador chama comandos e decide próximos passos;
+  visibilidade maior, mas o coordenador vira componente crítico.
+
+A compensação precisa ser idempotente, ordenada e observável. Nem toda ação é
+compensável: um e-mail enviado, uma cobrança externa ou um efeito colateral não
+voltam atrás. O desenho costuma classificar passos em compensáveis, pivot e
+repetíveis; no pivot, a recuperação deixa de ser “voltar atrás” e passa a ser
+forward recovery.
+
+Saga não garante isolamento ACID: outro processo pode ver estado intermediário.
+Mitigações incluem semantic lock, atualizações comutativas, reread de dados,
+controle de versão/optimistic locking e evitar decisões críticas sobre estado
+intermediário. A entrega é at-least-once com idempotência; o negócio precisa
+aceitar consistência eventual e ter reconciliação e monitoramento por saga
+(`saga_id`/`trace_id`).
+
+No laboratório, o fluxo pedidos → pagamentos tem um embrião de compensação: a
+autorização é um comando síncrono e a falha leva o pedido a `Cancelado` ou `503`,
+sem transação distribuída. Uma saga completa, com coordenação, compensações e
+outbox, fica como próximo degrau.
+
+## Outbox Pattern
+
+O problema é o **dual-write**: gravar a mudança no banco e publicar o evento no
+Kafka são duas operações separadas. Se o banco confirma e o broker falha, o
+evento se perde; se o broker publica e a transação faz rollback, o evento
+descreve algo que não existe. Retry pode duplicar, e não há transação distribuída
+barata entre banco e broker.
+
+O **Transactional Outbox** resolve isso colocando o evento na **mesma transação
+local** da mudança de negócio. A aplicação grava a linha de domínio e uma linha
+na tabela `outbox` com id do evento, agregado, tipo, payload, horário e status de
+publicação. Se a transação commitar, os dois existem; se falhar, nenhum existe.
+
+```sql
+BEGIN;
+INSERT INTO pedido (id, estado, ...) VALUES (:id, 'CRIADO', ...);
+INSERT INTO outbox (event_id, aggregate_id, type, payload, occurred_at)
+VALUES (:event_id, :id, 'pedido-criado', :payload, now());
+COMMIT;
+```
+
+Um **relay** separado lê o outbox e publica no broker. Há dois estilos:
+
+| Estilo | Como funciona | Trade-off |
+| --- | --- | --- |
+| Polling publisher | Um worker busca linhas não publicadas, publica, marca como enviadas ou apaga | Simples; adiciona latência e polling; precisa de lock, batch e limpeza |
+| Log-based / CDC | Lê o log de transações ou a própria tabela de outbox e transforma cada linha em evento | Menor latência e sem polling da aplicação; adiciona conector, ordenação e operação |
+
+O outbox dá **at-least-once**, não mágica de exactly-once: o relay pode publicar
+e falhar antes de marcar; o consumidor precisa ser **idempotente**, deduplicar por
+`event_id` e tolerar repetição. Ordenação por agregado, retenção/limpeza da
+tabela, monitoramento do lag do relay, evolução de schema e correlação
+(`trace_id`/`causation_id`) continuam sendo responsabilidade do desenho. O padrão
+também não substitui a modelagem do evento de domínio: ele garante que o fato
+publicado corresponde à transação local.
+
+**Relação com CDC:** CDC de uma tabela de negócio serve para replicação e
+analytics; CDC da tabela de outbox pode servir para publicar eventos de domínio.
+São intenções diferentes. O laboratório **não implementa outbox** nesta etapa:
+pedidos e pagamentos publicam após a escrita e têm compensações didáticas
+próprias, enquanto o CDC do MySQL alimenta o caminho analítico. Se a plataforma
+precisar de integração confiável entre contextos, o próximo degrau é outbox +
+relay/CDC + consumidor idempotente.
+
 ## Retenção, compaction e FinOps
 
 - **Snapshots Iceberg**: cada commit gera metadata e arquivos; sem manutenção, o
@@ -101,6 +202,15 @@ mostra o ponto de extensão, não a implementação.
 
 ## O que não muda
 
-O valor didático está nas fronteiras: CDC não é evento de domínio; lakehouse não
-é OLTP; qualidade não é dashboard; governança não é só máscara. A nuvem e o
-Kubernetes mudam o onde, não o porquê.
+O valor didático está nas fronteiras: CDC não é evento de domínio; outbox também
+não é CDC — ele garante a publicação confiável do evento de domínio a partir da
+transação local; lakehouse não é OLTP; qualidade não é dashboard; governança não
+é só máscara. A nuvem e o Kubernetes mudam o onde, não o porquê.
+
+## Referências
+
+- [microservices.io — Saga Pattern](https://microservices.io/patterns/data/saga.html)
+- [AWS Prescriptive Guidance — Saga Pattern](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga.html)
+- [Fallacies of Distributed Computing](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing)
+- [AWS Prescriptive Guidance — Transactional Outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)
+- [microservices.io — Transactional Outbox](https://microservices.io/patterns/data/transactional-outbox.html)

@@ -10,11 +10,39 @@ API → MySQL → evento Kafka → CDC Kafka → Iceberg bronze → dbt → silv
 
 ## Pré-requisitos
 
-Para a demo com eventos, a instância que publica no Kafka precisa estar ativa:
+Para a demo com eventos, a instância que publica no Kafka precisa estar ativa.
+Na Live 02 existe um **stack único** de dados e analytics, o
+`compose.live02.analytics.yaml` (projeto `dio-live02`): MySQL/CDC, Kafka,
+Connect, Iceberg/Polaris/Trino, dbt e seed sobem juntos e ficam rodando.
+Bronze, silver e gold são etapas do mesmo pipeline, não composes separados.
 
 ```sh
-docker compose --profile core --profile mensageria up -d
+# Sobe tudo (inclui o Kafka UI em http://127.0.0.1:8092)
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile mensageria --profile ui up -d
+
+# Roteiro ponta a ponta
+COMPOSE_FILE=compose.live02.analytics.yaml npm run demo:dados
 ```
+
+Os serviços `verificacao-*` ficam restritos ao profile `verificacao`, então
+`--profile core --profile mensageria` não cria pedidos de teste concorrendo
+com o seed/dbt. Para apresentar etapa por etapa sem subir/derrubar containers:
+
+```sh
+# Silver
+docker compose -f compose.live02.analytics.yaml --profile core \
+  run --rm --no-deps dbt build --select path:models/silver
+
+# Gold
+docker compose -f compose.live02.analytics.yaml --profile core \
+  run --rm --no-deps dbt build --select path:models/gold
+```
+
+O Kafka UI mostra o cluster `dio-live02`, os tópicos `dio.pedidos.v1` e
+`cdc.pedidos.pedido` e os conectores `debezium-mysql` e `iceberg-sink` em modo
+somente leitura. O roteiro incremental (binlog → Connect → Iceberg) está na
+página de Implementação do site.
 
 O script usa `prod-01` por padrão. Ele aceita:
 

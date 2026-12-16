@@ -29,6 +29,7 @@ const profiles = [
   '--profile', 'orchestration',
   '--profile', 'bi',
   '--profile', 'quality',
+  '--profile', 'ui',
   '--profile', 'observability',
 ];
 
@@ -115,6 +116,7 @@ const loopbackAdmin = new Set([
   'airflow',
   'data-docs',
   'superset',
+  'kafka-ui',
   'openobserve',
   'fluent-bit',
 ]);
@@ -184,6 +186,7 @@ const mustBeOn = {
   'superset-redis': ['dados-analytics'],
   'superset-init': ['dados-analytics'],
   superset: ['admin', 'dados-analytics'],
+  'kafka-ui': ['admin', 'interna'],
   pagamentos: ['ponte-pagamentos', 'cde'],
   postgres: ['cde'],
   'provedor-stub': ['cde'],
@@ -311,6 +314,7 @@ const adminAllowed = new Set([
   'airflow',
   'data-docs',
   'superset',
+  'kafka-ui',
   'openobserve',
   'fluent-bit',
 ]);
@@ -320,26 +324,34 @@ for (const [name] of Object.entries(services)) {
   }
 }
 
-const adminProfiles = {
+const analyticsAdminProfiles = {
   airflow: 'orchestration',
   'data-docs': 'quality',
   superset: 'bi',
   'superset-init': 'bi',
   'superset-redis': 'bi',
+  'kafka-ui': 'ui',
+};
+const observabilityAdminProfiles = {
   openobserve: 'observability',
   'fluent-bit': 'observability',
 };
-const hasAdminProfiles = hasAnalytics || hasObservability;
-for (const [name, profile] of Object.entries(adminProfiles)) {
-  if (!services[name]) {
-    if (hasAdminProfiles) fail(`serviço administrativo ausente: ${name}`);
-    continue;
-  }
-  if (!(services[name].profiles ?? []).includes(profile)) {
-    fail(`${name} deve estar no profile ${profile}`);
-  }
-  if (!services[name].mem_limit) {
-    fail(`${name} deve declarar limite de memória`);
+const adminProfileGroups = [
+  [analyticsAdminProfiles, hasAnalytics],
+  [observabilityAdminProfiles, hasObservability],
+];
+for (const [profilesMap, required] of adminProfileGroups) {
+  for (const [name, profile] of Object.entries(profilesMap)) {
+    if (!services[name]) {
+      if (required) fail(`serviço administrativo ausente: ${name}`);
+      continue;
+    }
+    if (!(services[name].profiles ?? []).includes(profile)) {
+      fail(`${name} deve estar no profile ${profile}`);
+    }
+    if (!services[name].mem_limit) {
+      fail(`${name} deve declarar limite de memória`);
+    }
   }
 }
 

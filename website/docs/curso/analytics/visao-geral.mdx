@@ -1,7 +1,9 @@
 ---
 title: Dados e Analytics — Visão geral
-description: Do CDC do MySQL ao lakehouse com Iceberg, Polaris, Trino, dbt, Airflow, Great Expectations e Superset.
+description: Por que a plataforma precisa de uma camada analítica separada do OLTP e como o laboratório usa CDC, lakehouse, qualidade e BI.
 keywords:
+  - OLTP
+  - OLAP
   - CDC
   - lakehouse
   - Apache Iceberg
@@ -22,9 +24,9 @@ hide_table_of_contents: true
 
 <p className="dio-kicker">Live 2 · CDC · lakehouse · qualidade · BI</p>
 
-A Live 1 conectou rede, borda e workloads, mas os dados operacionais continuavam presos em cada serviço. A Live 2 cria um caminho analítico separado do OLTP: o MySQL de pedidos alimenta o Kafka via CDC; o Kafka Connect grava eventos e snapshots em tabelas Iceberg no object storage; Polaris cataloga; Trino consulta; dbt transforma; Airflow orquestra; Great Expectations valida; Superset mostra o funil e a reconciliação.
+Catálogo, pedidos e pagamentos já rodam com bancos próprios: Neo4j, MySQL e Postgres. Cada microsserviço guarda o estado atual no seu banco transacional e atende o caminho **OLTP** (Online Transaction Processing): operações curtas, poucas linhas por chave, baixa latência e estado atual — é o que precisa para criar um pedido, consultar um produto ou autorizar um pagamento.
 
-O objetivo não é tempo real sub-segundo. O laboratório trabalha com **near-real-time de 5 a 15 segundos** para a ingestão e **batch** para backfill, transformação e publicação.
+Só que o negócio também precisa responder perguntas que atravessam domínios e olham para o histórico: relatórios, BI, funil de conversão, reconciliação entre pedidos e pagamentos e tendência. Isso é **OLAP** (Online Analytical Processing): consultas agregadas, joins e scans sobre grandes volumes. Rodar essas consultas nos bancos transacionais compete com o checkout, aumenta locks e latência, acopla o BI ao schema de cada serviço e não escala. Por isso os dados precisam sair do OLTP para uma camada analítica separada, alimentada sem onerar o sistema operacional. A Live 2 cria essa camada usando CDC do MySQL e um pipeline que o restante da página detalha.
 
 ## O problema
 

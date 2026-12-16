@@ -16,17 +16,32 @@ O runtime principal é **Docker**. O Podman continua aceito como fallback, mas o
 | `orchestration` | Airflow 3.4 (standalone, LocalExecutor) | DAG `dbt build` → GX → Data Docs |
 | `quality` | nginx com os Data Docs do GX | Inspeção das validações |
 | `bi` | Superset + Redis | Dashboard de funil/reconciliação |
+| `ui` | Kafka UI | Inspeção visual de tópicos, mensagens e conectores |
 
 As UIs administrativas usam a rede `admin` e publicam **somente** em
-`127.0.0.1`: Airflow em `8089`, Data Docs em `8090` e Superset em `8088`.
-Nenhum serviço de dados publica porta no host.
+`127.0.0.1`: Airflow em `8089`, Data Docs em `8090`, Superset em `8088` e
+Kafka UI em `8092`. Nenhum serviço de dados publica porta no host.
 
 ## Subir o caminho principal
 
+A Live 02 usa um stack único (`compose.live02.analytics.yaml`); bronze, silver
+e gold são etapas do mesmo pipeline. Suba tudo antes da apresentação e deixe
+os containers rodando:
+
 ```sh
-docker compose --profile core up -d
-docker compose --profile core run --rm --no-deps dbt
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile mensageria --profile ui up -d
+docker compose -f compose.live02.analytics.yaml --profile core run --rm --no-deps dbt
 npm run verify:analytics
+```
+
+Para rodar apenas uma camada do dbt sem reiniciar o stack:
+
+```sh
+docker compose -f compose.live02.analytics.yaml --profile core \
+  run --rm --no-deps dbt build --select path:models/silver
+docker compose -f compose.live02.analytics.yaml --profile core \
+  run --rm --no-deps dbt build --select path:models/gold
 ```
 
 O `dbt` é one-shot. O `verify:analytics` executa as consultas de
@@ -36,8 +51,7 @@ funil e frescor.
 ### Demo narrada (API → MySQL → Kafka → CDC → lake)
 
 ```sh
-docker compose --profile core --profile mensageria up -d
-npm run demo:dados
+COMPOSE_FILE=compose.live02.analytics.yaml npm run demo:dados
 ```
 
 O script cria um pedido em `pedidos-mensageria`, mostra a resposta `202`, lê a
@@ -60,7 +74,8 @@ A execução de referência mediu **12s** do POST até o bronze e **4s** desde o
 ## Airflow e qualidade
 
 ```sh
-docker compose --profile core --profile orchestration up -d airflow
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile orchestration up -d airflow
 ```
 
 - UI: `http://127.0.0.1:8089` (`admin` / `admin-lab`, apenas local).
@@ -84,7 +99,8 @@ Os Data Docs são gravados em `s3://lakehouse/_quality/data_docs/` e servidos
 em `http://127.0.0.1:8090` pelo profile `quality`.
 
 ```sh
-docker compose --profile core --profile quality up -d data-docs
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile quality up -d data-docs
 ```
 
 O GX usa um venv isolado (`/home/airflow/.gx-venv`) dentro da imagem do
@@ -94,7 +110,8 @@ Airflow; o dbt continua no ambiente principal. Os arquivos gerados ficam em
 ## Superset
 
 ```sh
-docker compose --profile core --profile bi up -d superset
+docker compose -f compose.live02.analytics.yaml \
+  --profile core --profile bi up -d superset
 ```
 
 - UI: `http://127.0.0.1:8088` (`admin` / `admin-lab`, apenas local).

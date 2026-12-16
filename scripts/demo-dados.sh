@@ -8,6 +8,7 @@
 #   bash scripts/demo-dados.sh --edge          # caminho público via Caddy/Kong
 #   bash scripts/demo-dados.sh --no-dbt        # para no CDC (não reconstrói gold)
 #   bash scripts/demo-dados.sh --produto prod-01
+#   COMPOSE_FILE=compose.live02.analytics.yaml bash scripts/demo-dados.sh
 #
 # Requer o laboratório ativo. Para a demo completa de eventos:
 #   docker compose --profile core --profile mensageria up -d
@@ -31,7 +32,17 @@ else
   done
 fi
 [ -n "$ENGINE" ] || { echo "Docker não encontrado. Instale o Docker Desktop." >&2; exit 2; }
-COMPOSE="$ENGINE compose"
+if [ -n "${COMPOSE_FILE:-}" ]; then
+  COMPOSE="$ENGINE compose -f $COMPOSE_FILE"
+elif [ -f compose.yaml ]; then
+  COMPOSE="$ENGINE compose"
+elif [ -f compose.live02.analytics.yaml ]; then
+  COMPOSE="$ENGINE compose -f compose.live02.analytics.yaml"
+elif [ -f compose.full.yaml ]; then
+  COMPOSE="$ENGINE compose -f compose.full.yaml"
+else
+  COMPOSE="$ENGINE compose"
+fi
 KAFKA_TOPIC_EVENTOS="${KAFKA_TOPIC_EVENTOS:-dio.pedidos.v1}"
 KAFKA_TOPIC_CDC="${KAFKA_TOPIC_CDC:-cdc.pedidos.pedido}"
 

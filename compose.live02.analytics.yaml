@@ -1,0 +1,59 @@
+name: dio-live02
+
+# Live 02 — stack único de dados e analytics.
+# Sobe MySQL/CDC, Kafka, Connect, Iceberg/Polaris/Trino, dbt e seed juntos;
+# bronze, silver e gold são etapas do mesmo pipeline, não composes separados.
+#
+#   docker compose -f compose.live02.analytics.yaml \
+#     --profile core --profile mensageria --profile ui up -d
+#
+#   docker compose -f compose.live02.analytics.yaml --profile core \
+#     run --rm --no-deps dbt build --select path:models/silver
+#
+#   COMPOSE_FILE=compose.live02.analytics.yaml npm run demo:dados
+#
+# Profile ui abre o Kafka UI em http://127.0.0.1:8092. Airflow/Superset/Data Docs
+# usam os profiles opcionais orchestration, bi e quality.
+
+include:
+  - path: platform/compose.yaml
+  - path: platform/mensageria/compose.yaml
+  - path: platform/analytics/compose.yaml
+  - path: services/catalogo/compose.yaml
+  - path: services/pedidos/compose.yaml
+  - path: services/pagamentos/compose.yaml
+
+networks:
+  interna:
+    name: dio-interna
+    internal: true
+  dados-catalogo:
+    name: dio-dados-catalogo
+    internal: true
+  dados-pedidos:
+    name: dio-dados-pedidos
+    internal: true
+  ponte-pagamentos:
+    name: dio-ponte-pagamentos
+    internal: true
+  cde:
+    name: dio-cde
+    internal: true
+  dados-analytics:
+    name: dio-dados-analytics
+    internal: true
+  admin:
+    name: dio-admin
+
+services:
+  # A Live 02 é focada em dados; as verificações de eventos/projeção ficam
+  # disponíveis só no profile verificacao para não criarem pedidos de teste
+  # concorrendo com o seed e com o dbt.
+  verificacao-eventos:
+    profiles: !override [verificacao]
+  verificacao-eventos-pagamentos:
+    profiles: !override [verificacao]
+  verificacao-eventos-pedidos:
+    profiles: !override [verificacao]
+  verificacao-projecao-pedidos:
+    profiles: !override [verificacao]

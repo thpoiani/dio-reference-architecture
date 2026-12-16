@@ -1,7 +1,7 @@
 # Live 02 — lakehouse local.
 # Serviços analíticos ficam na rede `dados-analytics`; nenhuma porta de dados
-# é publicada no host. As UIs administrativas entram em profile próprio nos
-# tickets de Superset/Airflow.
+# é publicada no host. As UIs administrativas entram em profiles próprios
+# (Superset, Airflow, Data Docs e Kafka UI) e publicam só em loopback.
 #
 # Uso: docker compose --profile core up -d
 # (o profile `core` inclui o Kafka, necessário ao Connect).
@@ -508,6 +508,35 @@ services:
     networks: [admin, dados-analytics]
     mem_limit: 128m
     cpus: 0.25
+
+  # Kafka UI para inspecionar tópicos, mensagens e conectores na live.
+  # A UI só publica em loopback e participa de `interna` para alcançar o
+  # broker e o Kafka Connect. `READONLY=true` evita alterações acidentais.
+  kafka-ui:
+    profiles: [ui]
+    image: docker.io/provectuslabs/kafka-ui:v0.7.2
+    environment:
+      KAFKA_CLUSTERS_0_NAME: dio-live02
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: kafka-connect
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://kafka-connect:8083
+      KAFKA_CLUSTERS_0_READONLY: "true"
+    ports:
+      - "127.0.0.1:8092:8080"
+    networks: [admin, interna]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-connect:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    mem_limit: 512m
+    cpus: 0.5
 
 volumes:
   analytics-postgres-data:

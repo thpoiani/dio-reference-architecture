@@ -68,7 +68,7 @@ Não neste documento: a plataforma precisa pedir a cobrança e receber o resulta
 - [ADR-0001 — Papel dos componentes no SaaS](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0001-papel-dos-componentes.md)
 - [ADR-0019 — Autorização de pagamento por comando e fronteira PCI](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0019-autorizacao-de-pagamento-por-comando-e-fronteira-pci.md)
 - [Especificação de produto — pedidos](/fundamentos/especificacoes/pedidos)
-- [DIO](https://www.dio.me/) — onde a série acontece.
+- [DIO](https://www.dio.me/?utm_source=dio-reference-architecture&utm_medium=referral&utm_campaign=arquitetura-evolutiva-system-design) — onde a série acontece.
 - [AWS Well-Architected Framework](https://aws.amazon.com/pt/architecture/well-architected/) — referência para os pilares discutidos ao longo da série.
 - [CNCF Landscape](https://landscape.cncf.io/) — mapa do ecossistema de ferramentas por categoria.
 - [Martin Fowler](https://martinfowler.com/) — artigos sobre decisões de arquitetura e design evolutivo.
