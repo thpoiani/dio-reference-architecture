@@ -19,16 +19,31 @@ serviços das Lives 01/02; o log driver `fluentd` é específico do Docker.
 npm run up:observability
 ```
 
-O script usa:
+O script usa o stack único da Live 03:
 
 ```sh
-docker compose -f compose.yaml -f compose.observability.yaml \
-  --profile core --profile observability up -d
+docker compose -f compose.live03.observability.yaml \
+  --profile core --profile observability up -d --build
 ```
 
-O `compose.observability.yaml` troca o log driver de `catalogo`, `pedidos`,
-`pedidos-mensageria`, `pagamentos`, `pagamentos-mensageria`, `caddy` e `kong`
-para `fluentd`, com endereço `host.docker.internal:24224`.
+O `compose.observability.yaml` é incluído por esse arquivo e troca o log driver
+de `catalogo`, `pedidos`, `pedidos-mensageria`, `pedidos-projecao`,
+`pagamentos`, `pagamentos-mensageria`, `caddy`, `kong` e
+`simulador-observabilidade` para `fluentd`, com endereço
+`host.docker.internal:24224`. O root file também habilita `backfill-produtos` e
+`pedidos-projecao` no profile `observability` para o checkout completo.
+
+## Simulador contínuo
+
+O serviço `simulador-observabilidade` executa `simulador.mjs` e chama a borda
+(`http://caddy:8080`) a cada `SIMULADOR_INTERVALO_MS` (padrão 3000 ms),
+alternando fluxo de catálogo, checkout aprovado, checkout com pagamento
+recusado, 404 de produto, 409 de produto duplicado e listagem. Os logs JSON do
+simulador também vão para o OpenObserve, com `service_name=simulador-observabilidade`.
+
+Além dos cenários de erro do simulador, pare `pagamentos` por alguns segundos
+para gerar 5xx na borda e exercitar `lab_erro_borda_5xx`; `start pagamentos`
+mostra a recuperação.
 
 ## UIs e portas
 
@@ -49,12 +64,13 @@ npm run verify:observability
 
 O script:
 
-1. confere `openobserve`, `otel-collector` e `fluent-bit`;
+1. confere `openobserve`, `otel-collector`, `fluent-bit` e `mysql-atividade-dbm`;
 2. cria um log de teste via **Docker fluentd driver**;
 3. procura o log no stream `dio` pela API do OpenObserve;
 4. gera uma requisição ao catálogo e procura um trace `service_name=catalogo`;
-5. valida os **3 dashboards** e os **3 alertas** provisionados;
-6. imprime um deep link de trace.
+5. valida activity samples do Database Monitoring MySQL em `_o2_dbm_server`;
+6. valida os **3 dashboards** e os **3 alertas** provisionados;
+7. imprime um deep link de trace.
 
 Exemplo de saída:
 
@@ -64,6 +80,70 @@ log driver: observability-check-408dc4e2
 dashboards: 3 · alertas: 3
 trace: f3e227e69326dd6052e48b98a71401fd · request handler - /health · catalogo
 UI: http://127.0.0.1:8091/web/traces/trace-details?trace_id=...&stream=dio&...&org_identifier=default
+```
+
+## Métricas e Database Monitoring do MySQL
+
+O `otel-collector` roda no pipeline de métricas os receivers `mysql` e
+`sql_query/mysql_limits`. O collector entra na rede interna `dados-pedidos` e
+o one-shot `criacao-usuario-otel-mysql` cria o usuário local `otel` com
+`SELECT`, `PROCESS`, `REPLICATION CLIENT` e `SELECT` em
+`performance_schema.*`; o MySQL continua sem porta publicada no host.
+
+As métricas aparecem no OpenObserve em streams `mysql_*` (por exemplo,
+`mysql_threads`, `mysql_locks`, `mysql_buffer_pool_usage` e o gauge customizado
+`mysql_connection_max`). O MySQL de pedidos sobe com `--performance-schema=ON`,
+necessário para o Database Monitoring coletar activity samples/top queries
+(`mysql/dbm_events`) e as receitas SQL de locks/tabelas/índices.
+
+No Database Monitoring, o pipeline dedicado envia para o stream de logs
+`_o2_dbm_server`:
+
+- `mysql/dbm_events` (`db.server.query_sample` e `db.server.top_query`):
+  activity samples e top queries do receiver nativo `mysql`, com o bloco
+  `events:` explícito no topo do receiver (desde o contrib 0.148 ambos vêm
+  desligados por padrão);
+- `sql_query/mysql_locks`, `sql_query/mysql_table_stats` e
+  `sql_query/mysql_index_stats`: receitas SQL do contrato DBM, passando por
+  `filter/dbm` e pelo exporter `otlp_http/openobserve_dbm`;
+- `logs/dbm_events` não passa por `filter/dbm`, porque eventos nativos não têm
+  as tags `o2_recipe`/`o2_*_event`.
+
+O OpenObserve 1.1.2 recebe OTLP em `_o2_dbm_server` e canonicaliza os eventos
+`db.server.query_sample`/`db.server.top_query` para `o2_dbm_*` (kind
+`activity`/`top_query`). No build OSS, as receitas de blocking/table/index são
+Enterprise-only: ficam armazenadas cruas e não aparecem nas páginas de
+Deadlocks/Blocked queries/Table Health (que retornam 403), mas não atrapalham
+métricas, load, activity e top queries.
+
+O serviço `mysql-atividade-dbm` mantém uma sessão ativa (`SELECT SLEEP(12)` no
+schema `pedidos`) para o gráfico de load/Activity ter amostras estáveis, já que
+o receiver só amostra sessões ativas no instante do scrape e as queries do
+simulador são curtas.
+
+O painel fica em **Infra > Databases**. Para abrir direto no MySQL de pedidos:
+
+```text
+http://127.0.0.1:8091/web/infra/databases/metrics?org_identifier=default&period=1h&system=mysql&instance=mysql&namespace=pedidos
+```
+
+`instance=mysql` é o host sem porta: o receiver publica
+`mysql_instance_endpoint=mysql:3306` nas métricas e o servidor-vantage normaliza
+`mysql:3306` para `mysql`. O catálogo de métricas `mysql_*` só aparece na UI
+depois que o WAL de métricas vira arquivo e o `stream_stats` é atualizado; no
+compose de laboratório ficam `ZO_MAX_FILE_RETENTION_TIME=30`,
+`ZO_CALCULATE_STATS_INTERVAL=15` e `ZO_DB_MONITORING_ROLLUP_INTERVAL_SECS=60`,
+então a primeira carga fica visível em cerca de 1–2 min (depois é contínua).
+
+Consulta útil em **Logs** (stream `_o2_dbm_server`):
+
+```sql
+SELECT _timestamp, o2_dbm_kind, o2_dbm_engine, o2_dbm_instance,
+       o2_dbm_database, o2_dbm_activity_query
+FROM "_o2_dbm_server"
+WHERE o2_dbm_kind = 'activity'
+ORDER BY _timestamp DESC
+LIMIT 20
 ```
 
 ## Instrumentação
@@ -102,7 +182,10 @@ O OpenObserve expõe MCP em `http://127.0.0.1:8091/api/default/mcp` com
 `SearchSQL`, `GetLatestTraces`, `StreamList` e `StreamSchema`. A skill
 `.agents/skills/openobserve-troubleshooting/SKILL.md` define o fluxo
 detect → triage → correlate → mitigate → learn, com guardrails para não executar
-mudança destrutiva sem confirmação humana.
+mudança destrutiva sem confirmação humana. O guia de conexão via MCP/CLI,
+construção de skills e referências (incluindo o `@skill-creator` da Anthropic) está
+em `website/docs/curso/observabilidade/agentes-ia.mdx` no site
+(`/observabilidade/agentes-ia`).
 
 ## Trace de checkout
 

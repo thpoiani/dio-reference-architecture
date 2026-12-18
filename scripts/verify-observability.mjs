@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Verificação runtime da Live 03: log driver + collector + OpenObserve + trace
-// do catálogo. Requer `docker compose -f compose.yaml -f compose.observability.yaml
+// do catálogo. Requer `docker compose -f compose.live03.observability.yaml
 // --profile core --profile observability up -d` e o serviço catalogo ativo.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -67,6 +67,10 @@ assert.ok(
 assert.ok(
   containerRunning('-fluent-bit-1'),
   'fluent-bit não está rodando. Suba core + observability.',
+);
+assert.ok(
+  containerRunning('-mysql-atividade-dbm-1'),
+  'mysql-atividade-dbm não está rodando. Suba core + observability.',
 );
 
 const health = await fetch(`${openObserveUrl}/healthz`);
@@ -138,6 +142,36 @@ assert.ok(traces.total > 0, 'nenhum trace do catálogo encontrado no OpenObserve
 
 const trace = traces.hits[0];
 
+let dbmActivity = { total: 0 };
+for (let attempt = 0; attempt < 30; attempt += 1) {
+  const response = await fetch(`${openObserveUrl}/api/default/_search?type=logs`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({
+      query: {
+        sql: `SELECT o2_dbm_kind, o2_dbm_engine, o2_dbm_instance, o2_dbm_database, o2_dbm_activity_query
+              FROM "_o2_dbm_server"
+              WHERE o2_dbm_kind = 'activity' AND o2_dbm_engine = 'mysql'
+              ORDER BY _timestamp DESC
+              LIMIT 5`,
+        start_time: sinceMicros(900),
+        end_time: nowMicros(),
+        from: 0,
+        size: 5,
+      },
+    }),
+  });
+  if (response.status === 200) {
+    dbmActivity = await response.json();
+    if (dbmActivity.total > 0) break;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+}
+assert.ok(
+  dbmActivity.total > 0,
+  'nenhuma amostra de activity do Database Monitoring MySQL chegou ao stream _o2_dbm_server',
+);
+
 const dashboardsResponse = await fetch(`${openObserveUrl}/api/default/dashboards`, {
   headers: { Authorization: auth },
 });
@@ -162,6 +196,9 @@ for (const name of ['lab_erro_spans', 'lab_latencia_pagamentos', 'lab_erro_borda
 console.log('OpenObserve: ok');
 console.log(`log driver: ${marker} (service=${log.service_name ?? 'n/d'})`);
 console.log(`dashboards: ${titles.length} · alertas: ${alertNames.length}`);
+console.log(
+  `dbm mysql: ${dbmActivity.total} activity sample(s) · stream _o2_dbm_server`,
+);
 console.log(
   `trace: ${trace.trace_id} · ${trace.operation_name} · ${trace.service_name} · ${trace.duration}µs`,
 );

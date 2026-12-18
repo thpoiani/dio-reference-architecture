@@ -9,6 +9,13 @@ services:
       ZO_TELEMETRY: "false"
       ZO_MMDB_DISABLE_DOWNLOAD: "true"
       ZO_COMPACT_DATA_RETENTION_DAYS: "3"
+      # Live 03: catálogo de métricas/DBM fresco em laboratório. Sem isso o
+      # WAL de métricas só vira arquivo a cada 10 min, o pack espera mais
+      # 10 min e o catálogo fica vazio (a UI diria "No database receiver").
+      ZO_MAX_FILE_RETENTION_TIME: "30"
+      ZO_CALCULATE_STATS_INTERVAL: "15"
+      ZO_DB_MONITORING_ENABLED: "true"
+      ZO_DB_MONITORING_ROLLUP_INTERVAL_SECS: "60"
     volumes:
       - openobserve-data:/data
     ports:
@@ -24,11 +31,18 @@ services:
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     environment:
       OPENOBSERVE_AUTH: ${OPENOBSERVE_AUTH:-YWRtaW5AZXhhbXBsZS5sb2NhbDpPYnNlcnZlLWxhYjEh}
+      MYSQL_METRICS_USER: ${MYSQL_METRICS_USER:-otel}
+      MYSQL_METRICS_PASSWORD: ${MYSQL_METRICS_PASSWORD:-otel-lab}
     volumes:
       - ./otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
-    networks: [interna, ponte-pagamentos]
+    # dados-pedidos é a rede interna do MySQL; o collector lê métricas do
+    # banco com o usuário read-only `otel`, sem expor porta do banco.
+    networks: [interna, ponte-pagamentos, dados-pedidos]
     depends_on:
-      - openobserve
+      openobserve:
+        condition: service_started
+      criacao-usuario-otel-mysql:
+        condition: service_completed_successfully
     mem_limit: 512m
     cpus: 1
     restart: unless-stopped
@@ -70,6 +84,69 @@ services:
       - otel-collector
     mem_limit: 256m
     cpus: 0.5
+    restart: unless-stopped
+
+  # Atividade contínua no MySQL para o Database Monitoring. O receiver
+  # mysql/dbm_events só amostra sessões ATIVAS no instante do scrape; como o
+  # simulador faz queries muito curtas, esta sessão segura um SELECT SLEEP no
+  # schema pedidos para o gráfico de load/Activity ter amostras estáveis.
+  mysql-atividade-dbm:
+    profiles: [observability]
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_PWD: ${MYSQL_METRICS_PASSWORD:-otel-lab}
+      MYSQL_MONITOR_USER: ${MYSQL_METRICS_USER:-otel}
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          mysql -h mysql -u"$$MYSQL_MONITOR_USER" -D pedidos -e "SELECT SLEEP(12);" >/dev/null 2>&1 || true
+          sleep 1
+        done
+    networks: [dados-pedidos]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      criacao-usuario-otel-mysql:
+        condition: service_completed_successfully
+    mem_limit: 64m
+    cpus: 0.25
+    restart: unless-stopped
+
+  # Tráfego contínuo para a live: percorre a borda e gera logs/spans/erros
+  # reais nos serviços. O intervalo é configurável por SIMULADOR_INTERVALO_MS.
+  simulador-observabilidade:
+    profiles: [observability]
+    image: docker.io/library/node:26-alpine
+    environment:
+      CADDY_URL: http://caddy:8080
+      SIMULADOR_INTERVALO_MS: ${SIMULADOR_INTERVALO_MS:-3000}
+      SIMULADOR_PRODUTO_ID: ${SIMULADOR_PRODUTO_ID:-prod-01}
+      SIMULADOR_TOKEN_APROVADO: ${SIMULADOR_TOKEN_APROVADO:-tok-jornada}
+      SIMULADOR_TOKEN_RECUSADO: ${SIMULADOR_TOKEN_RECUSADO:-recusar-simulador}
+    volumes:
+      - ./simulador.mjs:/app/simulador.mjs:ro
+    command: ["node", "/app/simulador.mjs"]
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: "host.docker.internal:24224"
+        fluentd-async: "true"
+        fluentd-sub-second-precision: "true"
+        tag: "dio"
+    networks: [interna]
+    depends_on:
+      catalogo:
+        condition: service_healthy
+      pedidos:
+        condition: service_healthy
+      pagamentos:
+        condition: service_healthy
+      caddy:
+        condition: service_started
+    mem_limit: 128m
+    cpus: 0.25
     restart: unless-stopped
 
 volumes:

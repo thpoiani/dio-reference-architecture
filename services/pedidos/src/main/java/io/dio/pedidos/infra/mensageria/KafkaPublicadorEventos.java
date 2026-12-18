@@ -7,6 +7,8 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
 @Profile("mensageria")
 public class KafkaPublicadorEventos implements PublicadorEventos {
 
+  private static final Logger LOG = LoggerFactory.getLogger(KafkaPublicadorEventos.class);
   private static final int PRAZO_SEGUNDOS = 2;
 
   private final KafkaTemplate<String, String> kafkaTemplate;
@@ -37,10 +40,17 @@ public class KafkaPublicadorEventos implements PublicadorEventos {
     try {
       var json = objectMapper.writeValueAsString(envelope);
       kafkaTemplate.send(topico, json).get(PRAZO_SEGUNDOS, TimeUnit.SECONDS);
+      LOG.info(
+          "pedido.evento_publicado topico={} pedidoId={} fato={}",
+          topico,
+          evento.pedidoId(),
+          evento.fato());
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();
+      LOG.error("pedido.evento_publicacao_interrompida pedidoId={}", evento.pedidoId(), ex);
       throw new IllegalStateException("Publicação de evento interrompida", ex);
     } catch (ExecutionException | TimeoutException | java.io.IOException ex) {
+      LOG.error("pedido.evento_publicacao_falhou pedidoId={} topico={}", evento.pedidoId(), topico, ex);
       throw new IllegalStateException("Kafka indisponível para publicação de evento", ex);
     }
   }

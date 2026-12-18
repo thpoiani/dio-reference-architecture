@@ -14,6 +14,8 @@ import io.dio.pedidos.infra.http.mappers.PedidoHttpMapper;
 import io.dio.pedidos.infra.mappers.EstadoPedidoMapper;
 import java.net.URI;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -28,6 +30,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RestController
 @RequestMapping("/pedidos")
 public class PedidosController {
+
+  private static final Logger LOG = LoggerFactory.getLogger(PedidosController.class);
 
   private final CriarPedido criarPedido;
   private final ConsultarPedido consultarPedido;
@@ -50,10 +54,20 @@ public class PedidosController {
     try {
       var output = criarPedido.execute(new CriarPedidoInput(request.produtoId()));
       var response = PedidoHttpMapper.toResponse(output);
+      LOG.info(
+          "pedido.criado pedidoId={} produtoId={} estado={}",
+          response.id(),
+          response.produtoId(),
+          response.estado());
       return ResponseEntity.accepted()
           .location(URI.create("/pedidos/" + response.id()))
           .body(response);
     } catch (PublicacaoIndisponivel ex) {
+      LOG.error(
+          "pedido.publicacao_indisponivel produtoId={} estado={}",
+          request.produtoId(),
+          ex.estado(),
+          ex);
       return ResponseEntity.status(503)
           .body(
               Map.of(
@@ -68,8 +82,10 @@ public class PedidosController {
   public ResponseEntity<?> consultar(@PathVariable String id) {
     try {
       var output = consultarPedido.execute(new ConsultarPedidoInput(id));
+      LOG.info("pedido.consultado pedidoId={} estado={}", output.id(), output.estado());
       return ResponseEntity.ok(PedidoHttpMapper.toResponse(output));
     } catch (PedidoNaoEncontrado ex) {
+      LOG.warn("pedido.nao_encontrado pedidoId={}", id);
       return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
     }
   }
@@ -79,10 +95,14 @@ public class PedidosController {
       @PathVariable String id, @RequestBody(required = false) ValidarPedidoRequest request) {
     try {
       String token = request == null ? null : request.token();
-      return ResponseEntity.ok(PedidoHttpMapper.toResponse(concluirPedido.execute(id, token)));
+      var output = concluirPedido.execute(id, token);
+      LOG.info("pedido.validacao pedidoId={} estado={}", output.id(), output.estado());
+      return ResponseEntity.ok(PedidoHttpMapper.toResponse(output));
     } catch (PedidoNaoEncontrado ex) {
+      LOG.warn("pedido.validacao_nao_encontrado pedidoId={}", id);
       return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
     } catch (ValidacaoIndisponivel ex) {
+      LOG.error("pedido.validacao_indisponivel pedidoId={} estado={}", id, ex.estado(), ex);
       return ResponseEntity.status(503)
           .body(
               Map.of(
@@ -91,6 +111,7 @@ public class PedidosController {
                   "estado",
                   PedidoHttpMapper.toEstado(ex.estado())));
     } catch (PagamentoIndisponivel ex) {
+      LOG.error("pedido.pagamento_indisponivel pedidoId={} estado={}", id, ex.estado(), ex);
       return ResponseEntity.status(503)
           .body(
               Map.of(
@@ -105,14 +126,17 @@ public class PedidosController {
   public ResponseEntity<?> eventos(@PathVariable String id) {
     try {
       SseEmitter emitter = streams.abrir(id);
+      LOG.info("pedido.stream_aberto pedidoId={}", id);
       return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(emitter);
     } catch (PedidoNaoEncontrado ex) {
+      LOG.warn("pedido.stream_nao_encontrado pedidoId={}", id);
       return ResponseEntity.status(404).body(Map.of("erro", "pedido-nao-encontrado"));
     }
   }
 
   @ExceptionHandler(IllegalArgumentException.class)
   ResponseEntity<?> invalidRequest(IllegalArgumentException ex) {
+    LOG.warn("pedido.requisicao_invalida erro={}", ex.getMessage());
     return ResponseEntity.badRequest().body(Map.of("erro", ex.getMessage()));
   }
 }

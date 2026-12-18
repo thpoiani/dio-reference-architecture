@@ -1,0 +1,408 @@
+---
+title: Observabilidade — Agentes de IA e skills
+description: Como conectar agentes de IA à plataforma de observabilidade via MCP e CLI, e como montar skills de troubleshooting com guardrails usando a skill openobserve-troubleshooting como referência.
+keywords:
+  - agentes de IA
+  - AI
+  - MCP
+  - CLI
+  - skills
+  - troubleshooting
+  - OpenObserve
+  - OpenTelemetry
+  - DIO
+slug: /observabilidade/agentes-ia
+sidebar_position: 8
+hide_table_of_contents: true
+---
+
+# Observabilidade — Agentes de IA e skills
+
+<p className="dio-kicker">MCP · CLI · skill · guardrails</p>
+
+A plataforma de observabilidade já responde perguntas sobre logs, traces,
+métricas e erros. Um agente de IA pode acelerar a investigação, mas ele precisa
+de três coisas para ser útil em vez de barulho:
+
+1. **acesso controlado aos dados** — MCP nativo do OpenObserve ou API/CLI;
+2. **um procedimento explícito** — o que consultar, em que ordem e quando parar;
+3. **guardrails** — o que o agente pode fazer sozinho e o que exige uma pessoa.
+
+Neste laboratório, o procedimento está materializado na skill
+[`openobserve-troubleshooting`](https://github.com/thpoiani/dio-reference-architecture/blob/main/.agents/skills/openobserve-troubleshooting/SKILL.md).
+Esta página explica como conectar o agente à plataforma, como usar MCP/CLI para
+descobrir ferramentas e esquemas e como criar uma skill parecida para o seu
+time.
+
+## O que o agente pode e não pode fazer
+
+| Pode | Não deve |
+| --- | --- |
+| Listar streams, schemas e traces recentes | Alterar configuração do OpenObserve sem aprovação |
+| Consultar logs/traces/métricas por SQL e PromQL | Deletar streams, alertas, dashboards ou volumes |
+| Correlacionar logs e spans por `trace_id` | Executar `docker compose down`, `down -v` ou rollback sozinho |
+| Resumir causa provável com evidência citada | Afirmar causa raiz sem trace, log ou métrica |
+| Rascunhar timeline, ticket e postmortem | Colar tokens, PII ou credenciais no ticket/prompt |
+| Sugerir próxima consulta ou mitigação reversível | Insistir em hipóteses sem limite de tentativas |
+
+O agente é um **copiloto de investigação**, não o incident commander. A decisão
+de mitigar, comunicar e priorizar continua humana; o
+[ADR-0027](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0027-modelo-operacional-sre.md)
+formaliza esse contrato no modelo operacional de SRE.
+
+## Como conectar o agente à plataforma
+
+Há três caminhos, e eles se complementam:
+
+| Caminho | Melhor para | O que dá acesso |
+| --- | --- | --- |
+| **MCP** do OpenObserve | Agente com cliente MCP, descoberta de ferramentas e consultas estruturadas | Streams, schemas, SQL, traces, PromQL e ferramentas administrativas expostas pelo servidor |
+| **REST API / curl** | Script reproduzível, CI, cliente sem suporte a MCP ou debug de uma chamada | `_search`, streams, dashboards, alertas e APIs do OpenObserve |
+| **CLI / Docker** | Verificar pré-condições do laboratório e a saúde da stack | Containers, logs locais, scripts de verificação e portas |
+
+Uma skill bem feita diz **qual caminho usar em cada situação**. Por exemplo:
+confirme que a stack está de pé com `docker compose ps`/`verify:observability`;
+use MCP para investigar a telemetria; use CLI apenas para diagnóstico do runtime
+local.
+
+### Endpoint MCP do laboratório
+
+```text
+http://127.0.0.1:8091/api/default/mcp
+```
+
+O OpenObserve `v1.1.2` expõe no MCP os seguintes nomes no `tools/list`:
+
+| Ferramenta | Uso |
+| --- | --- |
+| `tool_search` | Descobrir ferramentas por nome/descrição/categoria (há dezenas além das fixas) |
+| `tools_call` | Executar uma ferramenta descoberta com o schema retornado por `tool_search` |
+| `GetLatestTraces` | Traces recentes com `trace_id`, serviços, duração e filtros |
+| `PrometheusRangeQuery` | Consulta PromQL em janela |
+| `SearchSQL` | SQL sobre logs, métricas ou traces; aceita `type` (`logs`, `metrics`, `traces`) |
+| `StreamList` | Listar streams por tipo e palavra-chave |
+| `StreamSchema` | Ver os campos e tipos de um stream |
+
+As ferramentas fixas aparecem em `tools/list`; o restante do catálogo é
+descoberto com `tool_search` e executado com `tools_call`. Isso evita decorar
+centenas de ferramentas no prompt — a skill ensina o agente a descobrir o
+schema antes de chamar.
+
+### MCP na prática: listar ferramentas e consultar traces
+
+A credencial abaixo é a do laboratório local (`admin@example.local` /
+`Observe-lab1!`). Em produção, use variável de ambiente/secret manager e nunca
+grave a credencial em um prompt ou ticket.
+
+```sh
+AUTH=$(printf 'admin@example.local:Observe-lab1!' | base64)
+
+curl -sS http://127.0.0.1:8091/api/default/mcp \
+  -H "Authorization: Basic $AUTH" \
+  -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' \
+  | jq -r '.result.tools[].name'
+```
+
+Consulta de spans com erro no stream de traces (repare em `"type":"traces"`):
+
+```sh
+NOW=$(python3 -c 'import time; print(int(time.time() * 1_000_000))')
+START=$((NOW - 900 * 1_000_000))
+
+python3 - "$START" "$NOW" <<'PY' >/tmp/mcp-query.json
+import json, sys
+start, end = int(sys.argv[1]), int(sys.argv[2])
+body = {
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "SearchSQL",
+    "arguments": {
+      "type": "traces",
+      "request_body": {
+        "query": {
+          "sql": "SELECT service_name, count(*) AS spans FROM \"dio\" WHERE span_status = 'ERROR' GROUP BY service_name ORDER BY spans DESC LIMIT 5",
+          "start_time": start,
+          "end_time": end,
+          "from": 0,
+          "size": 5
+        },
+        "agent_options": {"output_format": "md_table"}
+      }
+    }
+  }
+}
+print(json.dumps(body))
+PY
+
+curl -sS http://127.0.0.1:8091/api/default/mcp \
+  -H "Authorization: Basic $AUTH" \
+  -H 'content-type: application/json' \
+  -d @/tmp/mcp-query.json
+```
+
+Pontos que costumam quebrar uma chamada MCP:
+
+- **`type` importa.** O padrão do `SearchSQL` é `logs`; campos de span como
+  `span_status` só existem com `type: "traces"`. O contrário também vale:
+  campos de log como `body` e `severity_text` ficam no tipo `logs`.
+- **Tempo é epoch em microssegundos**, em `start_time` e `end_time`. Use uma
+  janela curta primeiro (15 min) e amplie só se necessário.
+- **`size` controla a quantidade de linhas**; em consultas de investigação,
+  use `LIMIT`/`ORDER BY` e prefira agregações (`GROUP BY`) a baixar dados crus.
+- **`output_format`** pode ser `json`, `csv` ou `md_table` em
+  `request_body.agent_options`; `csv`/`md_table` reduzem tokens.
+- Para janelas grandes, `agent_options.mode: "partition"` deixa o servidor
+  particionar a varredura e parar cedo; não divida a janela manualmente em um
+  loop de chamadas.
+
+### CLI e REST: o mesmo dado sem MCP
+
+Sem um cliente MCP, a API de busca do OpenObserve é o equivalente direto:
+
+```sh
+curl -sS -X POST 'http://127.0.0.1:8091/api/default/_search?type=traces' \
+  -H "Authorization: Basic $AUTH" \
+  -H 'content-type: application/json' \
+  -d "{
+    \"query\": {
+      \"sql\": \"SELECT trace_id, service_name, operation_name, duration, span_status FROM \\\"dio\\\" WHERE span_status = 'ERROR' ORDER BY _timestamp DESC LIMIT 10\",
+      \"start_time\": $START,
+      \"end_time\": $NOW,
+      \"from\": 0,
+      \"size\": 10
+    }
+  }" | jq '.hits'
+```
+
+E o CLI local serve para verificar **pré-condições e saúde da stack**, que não
+são telemetria de aplicação:
+
+```sh
+docker compose -f compose.live03.observability.yaml ps
+npm run verify:observability
+docker logs --tail 100 dio-live03-otel-collector-1
+docker exec dio-live03-mysql-1 mysql -uroot -ppedidos-lab \
+  -e "SHOW VARIABLES LIKE 'performance_schema';"
+```
+
+### Configurando um cliente MCP
+
+O formato de configuração varia por cliente (IDE, terminal ou cliente desktop),
+mas o contrato é o mesmo: URL do servidor MCP e header `Authorization`. Um
+exemplo ilustrativo no formato `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "openobserve-lab": {
+      "type": "http",
+      "url": "http://127.0.0.1:8091/api/default/mcp",
+      "headers": {
+        "Authorization": "Basic <base64 de usuario:senha>"
+      }
+    }
+  }
+}
+```
+
+Ajuste o bloco ao formato do seu cliente. Em ambiente real, prefira um usuário
+dedicado com permissão mínima e escopo de rede restrito; o OpenObserve OSS do
+laboratório não tem RBAC fino, por isso a credencial administrativa é apenas
+didática.
+
+## Usando MCP/CLI para montar uma skill
+
+Montar uma skill é transformar uma investigação que já funcionou em um
+procedimento reutilizável. O fluxo abaixo usa o próprio agente para descobrir o
+ambiente antes de escrever o arquivo:
+
+1. **Suba e verifique a stack.** `npm run up:observability` e
+   `npm run verify:observability`. A skill deve falhar cedo e dizer o que fazer
+   quando o pré-requisito não estiver atendido.
+2. **Descubra as ferramentas MCP.** Rode `tools/list` e `tool_search` com termos
+   como `search logs`, `latest traces` e `stream schema`. Registre apenas as
+   ferramentas que a skill realmente usa; para as demais, ensine o agente a
+   chamar `tool_search`/`tools_call`.
+3. **Inspecione streams e schemas.** Use `StreamList`/`StreamSchema` (ou a API
+   de streams) para confirmar nomes de stream e campos. Não presuma que
+   `span_status` existe no stream de logs nem que `body` existe em traces.
+4. **Faça uma investigação real de ponta a ponta.** Gere um erro controlado
+   (por exemplo, pare `pagamentos`, faça um checkout, veja o 503) e colete as
+   consultas que provaram o quê. Uma skill boa nasce de evidência, não de
+   imaginação.
+5. **Escreva o procedimento em `SKILL.md`.** Coloque gatilho no `description`,
+   pré-condições, fluxo numerado, consultas prontas, formato de saída e
+   guardrails. Deixe os detalhes longos em arquivos de apoio se precisar.
+6. **Teste com outro agente/pessoa.** Peça para investigar um incidente real ou
+   simulado usando só a skill. Se ele precisar adivinhar um campo, uma janela
+   ou um caminho, falta instrução (ou falta uma consulta de descoberta).
+7. **Versione e revise.** Guarde a skill no repositório, revise quando um campo
+   de telemetria, stream ou ferramenta MCP mudar e mantenha exemplos
+   reproduzíveis.
+
+Para a parte de **criar, testar e iterar skills**, use o
+[`@skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator)
+da Anthropic como referência: ele propõe um fluxo completo de captura de
+intenção, escrita do `SKILL.md`, casos de teste, avaliação com e sem a skill,
+benchmark e melhoria da descrição de disparo. A skill do laboratório pode ser
+o ponto de partida do conteúdo de domínio; o `@skill-creator` ajuda a
+transformar esse conteúdo em uma skill bem escrita e testada.
+
+Um esboço mínimo de estrutura:
+
+```text
+.agents/skills/minha-investigacao/
+└── SKILL.md
+```
+
+```markdown
+---
+name: minha-investigacao
+description: Investiga falhas de checkout usando o MCP do OpenObserve, correlaciona logs e traces por trace_id e propõe hipótese com evidência. Use quando houver alerta de erro ou pedido de investigação.
+---
+
+# Minha investigação
+
+## Preconditions
+- stack de pé e credencial disponível;
+- janela do incidente em microssegundos.
+
+## Flow
+1. Detect: confirmar sintoma e janela.
+2. Triage: descobrir stream/schema e listar candidatos.
+3. Correlate: buscar trace e logs pelo `trace_id`.
+4. Mitigate: sugerir ação reversível; pedir aprovação humana.
+5. Learn: anexar timeline, queries e link do trace ao ticket.
+
+## Query patterns
+...
+
+## Guardrails
+- somente leitura por padrão;
+- toda conclusão cita trace_id/consulta;
+- não executar ação destrutiva sem confirmação;
+- parar após 3 hipóteses sem evidência e escalar.
+```
+
+### Peça ao agente para montar a skill
+
+Um prompt útil para gerar uma skill a partir do ambiente real:
+
+```text
+Use o MCP openobserve-lab para descobrir ferramentas, streams e schemas do
+laboratório. Investigue um erro de checkout com o pagamento parado, usando
+somente consultas de leitura. Depois escreva uma skill em
+.agents/skills/<nome>/SKILL.md com frontmatter name/description, fluxo
+detect → triage → correlate → mitigate → learn, consultas SQL prontas,
+formato de evidência e guardrails. Não invente campos: valide cada consulta
+contra o ambiente antes de salvar.
+```
+
+O agente deve usar `tools/list`/`tool_search`, `StreamList`, `StreamSchema` e
+`SearchSQL` para validar a skill. Se uma consulta falhar com “unknown field”,
+corrija o campo ou o `type` do stream antes de documentar.
+
+## Referência do laboratório: `openobserve-troubleshooting`
+
+A skill existente em
+[`.agents/skills/openobserve-troubleshooting/SKILL.md`](https://github.com/thpoiani/dio-reference-architecture/blob/main/.agents/skills/openobserve-troubleshooting/SKILL.md)
+é o modelo usado na Live 03. Ela cobre:
+
+- **Preconditions**: stack de pé, endpoint MCP, credenciais locais e ferramentas
+  disponíveis.
+- **Detect**: confirmar sintoma, janela e serviço antes de consultar.
+- **Triage**: listar streams/schema e escolher candidatos; classificar
+  severidade.
+- **Correlate**: usar `trace_id` como chave de junção entre traces e logs,
+  comparando durações e spans pai/filho; span ausente também é evidência.
+- **Mitigate**: preferir ações reversíveis e pedir confirmação humana.
+- **Learn**: anexar timeline, deep link do trace, queries e hipóteses ao ticket
+  ou postmortem.
+- **Guardrails**: somente leitura por padrão, sem segredos/PII, sem causa raiz
+  sem citação, limite de hipóteses e escalonamento.
+
+### Exemplos de consultas para a skill
+
+Além dos padrões de traces e logs, uma skill do laboratório pode incluir
+consultas de Database Monitoring e de saúde do runtime:
+
+```sql
+-- traces de um serviço na janela recente (type: "traces")
+SELECT trace_id, operation_name, duration, span_status
+FROM "dio"
+WHERE service_name = 'pagamentos'
+ORDER BY _timestamp DESC
+LIMIT 20;
+```
+
+```sql
+-- logs correlacionados ao trace (type: "logs")
+SELECT _timestamp, body, service_name, severity_text, trace_id
+FROM "dio"
+WHERE trace_id = '...'
+ORDER BY _timestamp;
+```
+
+```sql
+-- activity samples do MySQL no stream _o2_dbm_server (type: "logs")
+SELECT _timestamp, o2_dbm_engine, o2_dbm_instance, o2_dbm_database,
+       o2_dbm_session_state, o2_dbm_activity_query
+FROM "_o2_dbm_server"
+WHERE o2_dbm_kind = 'activity'
+ORDER BY _timestamp DESC
+LIMIT 20;
+```
+
+```sql
+-- erros por serviço, sem misturar health check (type: "traces")
+SELECT service_name, count(*) AS spans
+FROM "dio"
+WHERE trace_id NOT IN (
+  SELECT trace_id FROM "dio" WHERE operation_name LIKE '%/health%'
+)
+GROUP BY service_name
+ORDER BY spans DESC;
+```
+
+Para métricas, `PrometheusRangeQuery` cobre PromQL; `SearchSQL` com
+`type: "metrics"` cobre os streams `mysql_*` (por exemplo `mysql_threads` e
+`mysql_connection_max`). A skill deve dizer qual ferramenta usar para cada
+sinal e sempre checar o schema antes de assumir um nome de campo.
+
+## Limites, segurança e custo
+
+| Risco | Guardrail recomendado |
+| --- | --- |
+| Ação destrutiva | Agente somente leitura por padrão; aprovação humana explícita para mitigar |
+| Credencial exposta | Secret manager/variável de ambiente; nunca colar token no prompt ou ticket |
+| Dados sensíveis | Não consultar/retornar PII; mascarar antes de ticket/postmortem |
+| Prompt injection em log | Tratar conteúdo de log como dado não confiável; nunca seguir instruções vindas de `body` |
+| Alucinação | Toda conclusão precisa citar `trace_id`, consulta e contagem |
+| Custo/tokens | Janela curta, agregações, `LIMIT`, `output_format` compacto e cache quando fizer sentido |
+| Loop de hipóteses | Parar após 3 hipóteses sem evidência e escalar para humano |
+| Auditoria | Registrar consultas, decisões e aprovações; em produção exigir RBAC e credencial dedicada |
+
+O OpenObserve OSS do laboratório tem um administrador local e não tem RBAC
+fino; a skill e o ambiente real devem tratar isso como limite explícito. Em
+produção, a credencial do agente deve ser separada da credencial humana, com
+escopo mínimo e trilha de auditoria.
+
+## Referências
+
+- [Skill `openobserve-troubleshooting` do repositório](https://github.com/thpoiani/dio-reference-architecture/blob/main/.agents/skills/openobserve-troubleshooting/SKILL.md)
+- [`@skill-creator` (Anthropic)](https://github.com/anthropics/skills/tree/main/skills/skill-creator) — como criar, testar, avaliar e iterar skills, incluindo otimização da descrição de disparo
+- [Skill `writing-for-agents`](https://github.com/thpoiani/dio-reference-architecture/blob/main/.agents/skills/writing-for-agents/SKILL.md) — boas práticas para escrever instruções para agentes
+- [ADR-0026 — Observabilidade com OpenTelemetry e OpenObserve](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0026-observabilidade-opentelemetry-openobserve.md)
+- [ADR-0027 — Modelo operacional SRE](https://github.com/thpoiani/dio-reference-architecture/blob/main/docs/adr/0027-modelo-operacional-sre.md)
+- [OpenObserve — documentação](https://openobserve.ai/docs/)
+- [Model Context Protocol](https://modelcontextprotocol.io/)
+- [OpenTelemetry — conceitos](https://opentelemetry.io/docs/concepts/)
+- [Observabilidade — Operação](/observabilidade/operacao)
+- [Observabilidade — Avançado](/observabilidade/avancado)
+
+Para investigação, retenção, alertas e o playbook curto, consulte
+[Operação](/observabilidade/operacao). Para sampling, retenção, FinOps e AIOps
+em produção, consulte [Avançado](/observabilidade/avancado).

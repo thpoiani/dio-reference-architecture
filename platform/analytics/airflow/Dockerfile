@@ -6,6 +6,12 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends curl jq \
   && rm -rf /var/lib/apt/lists/*
 
+# Airflow 3.4 usa SimpleAuthManager: simple_auth_manager_users define
+# usuário:role e a senha fica no arquivo JSON abaixo. Fixamos a senha local
+# `admin-lab` para o laboratório e evitamos a senha aleatória gerada no boot.
+RUN printf '{"admin":"admin-lab"}\n' > /opt/airflow/simple_auth_manager_passwords.json.generated \
+  && chown airflow /opt/airflow/simple_auth_manager_passwords.json.generated
+
 USER airflow
 
 # dbt roda no ambiente do Airflow; o GX fica em um venv separado para não

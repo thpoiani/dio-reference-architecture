@@ -192,7 +192,7 @@ const mustBeOn = {
   'provedor-stub': ['cde'],
   kafka: ['interna', 'ponte-pagamentos'],
   openobserve: ['admin', 'interna'],
-  'otel-collector': ['interna', 'ponte-pagamentos'],
+  'otel-collector': ['interna', 'ponte-pagamentos', 'dados-pedidos'],
   'fluent-bit': ['admin', 'interna'],
 };
 for (const [name, expected] of Object.entries(mustBeOn)) {

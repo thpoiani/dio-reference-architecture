@@ -263,12 +263,16 @@ const observabilidadeInstrumentacao = await verifier.read(
   path.join(website, 'build', 'observabilidade', 'instrumentacao', 'index.html'),
   website,
 );
-const observabilidadeBorda = await verifier.read(
-  path.join(website, 'build', 'observabilidade', 'borda-e-dependencias', 'index.html'),
+const observabilidadeImplementacao = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'implementacao', 'index.html'),
   website,
 );
 const observabilidadeOperacao = await verifier.read(
   path.join(website, 'build', 'observabilidade', 'operacao', 'index.html'),
+  website,
+);
+const observabilidadeAgentesIA = await verifier.read(
+  path.join(website, 'build', 'observabilidade', 'agentes-ia', 'index.html'),
   website,
 );
 const observabilidadeAvancado = await verifier.read(
@@ -657,23 +661,178 @@ const expectedContent = [
   [analyticsAvancado, 'Analytics avançado Kubeflow', 'Kubeflow'],
   [observabilidadeVisao, 'Observabilidade visão geral', 'Observabilidade — Visão geral'],
   [observabilidadeVisao, 'Observabilidade trace distribuído', 'trace distribuído'],
-  [observabilidadeVisao, 'Observabilidade OpenObserve', 'OpenObserve'],
-  [observabilidadeVisao, 'Observabilidade imagem Golden Signals', 'Dashboard Golden Signals do OpenObserve'],
+  [observabilidadeVisao, 'Observabilidade visão problema', 'O problema'],
+  [observabilidadeVisao, 'Observabilidade visão motivos', 'Por que observar'],
+  [observabilidadeVisao, 'Observabilidade visão pergunta', 'o que aconteceu com esta requisição'],
+  [
+    observabilidadeVisao,
+    'Observabilidade visão referência OTel',
+    'https://opentelemetry.io/docs/concepts/observability-primer/',
+  ],
   [observabilidadeEstado, 'Observabilidade estado atual', 'Observabilidade — Estado atual'],
   [observabilidadeConceitos, 'Observabilidade spans', 'span'],
   [observabilidadeConceitos, 'Observabilidade sampling', 'Amostragem'],
+  [observabilidadeConceitos, 'Observabilidade Telemetry Signals', 'Telemetry Signals'],
+  [observabilidadeConceitos, 'Observabilidade OpenTelemetry', 'OpenTelemetry: o que é e o que não é'],
+  [
+    observabilidadeConceitos,
+    'Observabilidade referência what is OTel',
+    'https://opentelemetry.io/docs/what-is-opentelemetry/',
+  ],
+  [
+    observabilidadeConceitos,
+    'Observabilidade referência signals',
+    'https://opentelemetry.io/docs/concepts/signals/',
+  ],
+  [
+    observabilidadeConceitos,
+    'Observabilidade referência instrumentation',
+    'https://opentelemetry.io/docs/concepts/instrumentation/',
+  ],
+  [observabilidadeConceitos, 'Observabilidade instrumentação', 'Zero-code'],
+  [observabilidadeConceitos, 'Observabilidade code-based', 'Code-based'],
+  [observabilidadeConceitos, 'Observabilidade profiling', 'flame graph'],
+  [observabilidadeConceitos, 'Observabilidade log estruturado', 'Textual versus estruturado'],
+  [observabilidadeConceitos, 'Observabilidade Twelve-Factor App', 'Twelve-Factor App'],
+  [
+    observabilidadeConceitos,
+    'Observabilidade referência Twelve-Factor logs',
+    'https://12factor.net/logs',
+  ],
+  [observabilidadeConceitos, 'Observabilidade formato GELF', 'GELF'],
+  [observabilidadeConceitos, 'Observabilidade formato ECS', 'ECS'],
+  [observabilidadeConceitos, 'Observabilidade APM', 'APM'],
+  [observabilidadeConceitos, 'Observabilidade RUM', 'RUM'],
+  [observabilidadeConceitos, 'Observabilidade Synthetic Monitoring', 'Synthetic Monitoring'],
+  [
+    observabilidadeConceitos,
+    'Observabilidade referência MDN RUM vs synthetic',
+    'https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Rum-vs-Synthetic',
+  ],
+  [
+    observabilidadeConceitos,
+    'Observabilidade plataformas',
+    'Plataformas de observabilidade',
+  ],
+  [observabilidadeConceitos, 'Observabilidade plataforma Datadog', 'Datadog'],
+  [observabilidadeConceitos, 'Observabilidade plataforma CloudWatch', 'CloudWatch'],
+  [
+    observabilidadeConceitos,
+    'Observabilidade plataforma Application Insights',
+    'Application Insights',
+  ],
+  [
+    observabilidadeConceitos,
+    'Observabilidade plataforma Google Cloud Observability',
+    'Google Cloud Observability',
+  ],
+  [observabilidadeConceitos, 'Observabilidade plataforma SigNoz', 'SigNoz'],
+  [observabilidadeConceitos, 'Observabilidade plataforma OpenObserve', 'OpenObserve'],
+  [observabilidadeConceitos, 'Observabilidade plataforma Grafana', 'Grafana LGTM'],
+  [
+    observabilidadeConceitos,
+    'Observabilidade referência OpenObserve',
+    'https://openobserve.ai/docs/',
+  ],
+  [
+    observabilidadeConceitos,
+    'Observabilidade referência SigNoz',
+    'https://signoz.io/docs/',
+  ],
   [observabilidadeArquitetura, 'Observabilidade arquitetura collector', 'otel-collector'],
   [observabilidadeArquitetura, 'Observabilidade arquitetura Fluent Bit', 'Fluent Bit'],
   [observabilidadeInstrumentacao, 'Observabilidade NestJS', 'NestJS 12'],
   [observabilidadeInstrumentacao, 'Observabilidade Java agent', 'opentelemetry-javaagent'],
   [observabilidadeInstrumentacao, 'Observabilidade FastAPI', 'opentelemetry-instrument'],
-  [observabilidadeBorda, 'Observabilidade Caddy', 'tracing'],
-  [observabilidadeBorda, 'Observabilidade Kong', 'opentelemetry'],
-  [observabilidadeBorda, 'Observabilidade provedor', 'provedor'],
+  [observabilidadeInstrumentacao, 'Observabilidade Caddy', 'tracing'],
+  [observabilidadeInstrumentacao, 'Observabilidade Kong', 'opentelemetry'],
+  [observabilidadeInstrumentacao, 'Observabilidade provedor', 'provedor'],
+  [observabilidadeInstrumentacao, 'Observabilidade trilha completa', 'A trilha completa'],
+  [observabilidadeInstrumentacao, 'Observabilidade falha controlada', 'Falha controlada'],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação',
+    'Observabilidade — Implementação',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação compose único',
+    'compose.live03.observability.yaml',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação simulador',
+    'simulador-observabilidade',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação intervalo',
+    'SIMULADOR_INTERVALO_MS',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação log de pagamento recusado',
+    'pagamento.recusado',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação log de produto ausente',
+    'catalogo.produto_nao_encontrado',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação projeção',
+    'pedidos-projecao',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação alerta 5xx',
+    'lab_erro_borda_5xx',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação filtro de logs health',
+    'body NOT LIKE',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação filtro de traces health',
+    'exclui o trace inteiro de health',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação métricas MySQL',
+    'mysql.connection.max',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação usuário MySQL',
+    'criacao-usuario-otel-mysql',
+  ],
+  [
+    observabilidadeImplementacao,
+    'Observabilidade implementação stream MySQL',
+    'mysql_threads',
+  ],
   [observabilidadeOperacao, 'Observabilidade operação', 'verify:observability'],
   [observabilidadeOperacao, 'Observabilidade dashboards', 'Golden Signals'],
   [observabilidadeOperacao, 'Observabilidade imagem Trace Explorer', 'Dashboard Trace Explorer do OpenObserve'],
   [observabilidadeOperacao, 'Observabilidade imagem Edge', 'Dashboard Edge e Provedor do OpenObserve'],
+  [observabilidadeAgentesIA, 'Observabilidade agentes IA', 'Observabilidade — Agentes de IA e skills'],
+  [observabilidadeAgentesIA, 'Observabilidade agentes MCP', 'Endpoint MCP do laboratório'],
+  [observabilidadeAgentesIA, 'Observabilidade agentes SearchSQL', 'SearchSQL'],
+  [observabilidadeAgentesIA, 'Observabilidade agentes skill', 'openobserve-troubleshooting'],
+  [observabilidadeAgentesIA, 'Observabilidade agentes CLI', 'tools/list'],
+  [
+    observabilidadeAgentesIA,
+    'Observabilidade agentes referência skill-creator',
+    'https://github.com/anthropics/skills/tree/main/skills/skill-creator',
+  ],
+  [
+    observabilidadeAgentesIA,
+    'Observabilidade agentes referência MCP',
+    'https://modelcontextprotocol.io/',
+  ],
   [observabilidadeAvancado, 'Observabilidade avançado sampling', 'tail sampling'],
   [observabilidadeAvancado, 'Observabilidade avançado FinOps', 'FinOps'],
   [sreVisao, 'SRE visão geral', 'SRE — Visão geral'],
@@ -898,6 +1057,11 @@ const expectedContent = [
     roteiroSidebar,
     'URL da visão geral de observabilidade no roteiro',
     "href: '/observabilidade/visao-geral'",
+  ],
+  [
+    roteiroSidebar,
+    'URL de agentes de IA no roteiro de observabilidade',
+    "href: '/observabilidade/agentes-ia'",
   ],
   [
     roteiroSidebar,
@@ -2220,6 +2384,30 @@ const expectedContent = [
 for (const [source, label, needle] of expectedContent) {
   verifier.expect(source, label, needle);
 }
+
+// A ordem dos conceitos ajuda o roteiro da live: sinais e instrumentação antes
+// de descer em trace, span e contexto.
+verifier.check(
+  observabilidadeConceitos.indexOf('Telemetry Signals') <
+    observabilidadeConceitos.indexOf('Trace, span e contexto'),
+  'conceitos: Telemetry Signals antes de Trace, span e contexto',
+);
+verifier.check(
+  observabilidadeConceitos.indexOf('Instrumentação') <
+    observabilidadeConceitos.indexOf('Trace, span e contexto'),
+  'conceitos: Instrumentação antes de Trace, span e contexto',
+);
+
+verifier.forbid(
+  observabilidadeVisao,
+  'visão geral de observabilidade sem imagem do OpenObserve por enquanto',
+  'golden-signals.png',
+);
+verifier.forbid(
+  observabilidadeVisao,
+  'visão geral de observabilidade focada no problema, sem decisões de OpenObserve',
+  'OpenObserve',
+);
 
 // === CTAs de cursos DIO ===
 // Asserções de CTA são conteúdo: precisam viver dentro de <article>, não na

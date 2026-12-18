@@ -62,9 +62,11 @@ services:
       - --binlog-row-image=FULL
       - --server-id=1
       - --binlog-expire-logs-seconds=86400
-      # Ajuste de laboratório: menos memória para caber com Trino/Airflow.
+      # Ajuste de laboratório: buffer pool menor para caber com Trino/Airflow.
       - --innodb-buffer-pool-size=128M
-      - --performance-schema=OFF
+      # Live 03: o Database Monitoring do OpenObserve usa performance_schema
+      # para activity samples/top queries e métricas de locks/índices.
+      - --performance-schema=ON
     networks: [dados-pedidos]
     volumes:
       - pedidos-mysql-data:/var/lib/mysql
@@ -109,6 +111,30 @@ services:
         ALTER USER 'debezium'@'%' IDENTIFIED BY 'debezium-lab';
         GRANT SELECT ON pedidos.* TO 'debezium'@'%';
         GRANT RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'debezium'@'%';
+        FLUSH PRIVILEGES;"
+    networks: [dados-pedidos]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  # Usuário local de métricas do OpenObserve/OTel Collector (Live 03).
+  # Só roda no profile observability; privilégios mínimos para o receiver
+  # mysql (SHOW STATUS/VARIABLES, PROCESSLIST e leitura de performance_schema).
+  criacao-usuario-otel-mysql:
+    profiles: [observability]
+    image: docker.io/library/mysql:8.4
+    environment:
+      MYSQL_PWD: pedidos-lab
+    command:
+      - sh
+      - -c
+      - >-
+        mysql -h mysql -uroot -e "
+        CREATE USER IF NOT EXISTS 'otel'@'%' IDENTIFIED BY 'otel-lab';
+        ALTER USER 'otel'@'%' IDENTIFIED BY 'otel-lab';
+        GRANT SELECT, PROCESS, REPLICATION CLIENT ON *.* TO 'otel'@'%';
+        GRANT SELECT ON performance_schema.* TO 'otel'@'%';
         FLUSH PRIVILEGES;"
     networks: [dados-pedidos]
     depends_on:

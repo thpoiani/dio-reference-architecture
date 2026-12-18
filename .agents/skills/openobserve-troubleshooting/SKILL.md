@@ -17,7 +17,64 @@ for a runbook/postmortem based on real telemetry from the DIO lab.
 - Local lab credentials: `admin@example.local` / `Observe-lab1!`.
   Never copy real production credentials into a prompt or a ticket.
 - MCP tools available: `SearchSQL`, `GetLatestTraces`, `StreamList`,
-  `StreamSchema`, plus `tool_search`/`tools_call` for everything else.
+  `StreamSchema`, `PrometheusRangeQuery`, `GetIncident`, plus
+  `tool_search`/`tools_call` for everything else.
+
+## Connect the OpenObserve MCP
+
+All telemetry must come from OpenObserve through its MCP server. Before
+investigating, confirm the MCP is connected (`<server> connected`); if it is
+not, configure it and verify — do not work around it with `docker logs`,
+container files, or another data source.
+
+Auth header (Basic, local lab only):
+
+```sh
+printf '%s' 'admin@example.local:Observe-lab1!' | base64
+```
+
+OpenCode (global config `~/.config/opencode/opencode.jsonc`, or run the CLI
+command below):
+
+```sh
+opencode mcp add openobserve \
+  --global \
+  --url http://127.0.0.1:8091/api/default/mcp \
+  --header "Authorization=Basic <BASE64>"
+opencode mcp list
+```
+
+The resulting config entry must disable OAuth (`oauth: false`) and look like:
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "openobserve": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8091/api/default/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Basic <BASE64>"
+        }
+      }
+    }
+  }
+}
+```
+
+Other MCP clients (Claude Code, Cursor, etc.) use the same URL, transport
+HTTP, and Authorization header. Example for Claude Code:
+
+```sh
+claude mcp add openobserve http://127.0.0.1:8091/api/default/mcp \
+  -t http --header "Authorization: Basic <BASE64>"
+```
+
+Verify the connection by calling a pinned tool such as `SearchSQL` against
+`"dio"` (for example `SELECT count(*) AS n FROM "dio"` with `type: "traces"`).
+OpenCode exposes the server tools under `tools.openobserve.*` in Code Mode;
+use `tool_search`/`tools_call` for non-pinned tools.
 
 ## Flow
 
@@ -91,7 +148,7 @@ ORDER BY _timestamp DESC
 LIMIT 20;
 
 -- spans de um trace, do mais lento ao mais rápido
-SELECT service_name, operation_name, duration, parent_span_id
+SELECT service_name, operation_name, duration, reference_parent_span_id
 FROM "dio"
 WHERE trace_id = '...'
 ORDER BY duration DESC;
@@ -139,6 +196,18 @@ error rate. Restore and confirm the next checkout completes.
 
 ## Guardrails
 
+- **OpenObserve MCP only.** Never inspect service containers directly: no
+  `docker logs`, `docker inspect`, `docker exec`, `docker ps`, `docker stats`,
+  `docker compose logs/ps/exec`, podman equivalents, or reading container log
+  files from the host. Everything about service behavior must come from
+  OpenObserve streams (`dio` logs/traces, `triggers`, metrics, alerts) via MCP
+  tools (`SearchSQL`, `GetLatestTraces`, `StreamList`, `StreamSchema`, ...).
+  If the telemetry you need is missing in OpenObserve, report the gap as an
+  observability finding — do not fall back to container inspection.
+- If the MCP is disconnected, fix/verify the MCP connection first; do not
+  replace it with direct HTTP calls or container access.
+- `docker compose start/stop` is allowed only as an explicit mitigation action
+  after human confirmation; it is never a way to read logs or service state.
 - Read-only by default; ask before any state-changing command.
 - Never paste tokens, PAN, CVV or personal data into a query, ticket or answer.
 - Do not claim a root cause without a trace/log citation.

@@ -1,0 +1,481 @@
+---
+title: Observabilidade — Implementação
+description: Stack único da Live 03, simulador contínuo, logs e spans adicionais no catálogo, pedidos e pagamentos, e erros controlados no OpenObserve.
+keywords:
+  - implementação
+  - observabilidade
+  - OpenObserve
+  - OpenTelemetry
+  - OTel Collector
+  - Fluent Bit
+  - simulador
+  - logs estruturados
+  - spans
+  - erros
+  - DIO
+slug: /observabilidade/implementacao
+sidebar_position: 6
+hide_table_of_contents: true
+---
+
+# Observabilidade — Implementação
+
+<p className="dio-kicker">Stack único · simulador contínuo · logs em tempo real</p>
+
+A Live 03 usa um **stack único** (`compose.live03.observability.yaml`): borda,
+serviços de domínio, projeção de produtos, Kafka, OpenObserve, Collector,
+Fluent Bit e um simulador contínuo sobem juntos. O simulador gera fluxos reais
+pela borda enquanto o OpenObserve mostra logs, traces e erros acontecendo em
+tempo real.
+
+## O que precisa estar de pé
+
+| Grupo | Serviços | Papel para a demonstração |
+| --- | --- | --- |
+| Borda | `caddy`, `kong` | Entrada HTTP, access logs JSON e spans `http.request`/`kong` |
+| Catálogo | `neo4j`, `seed`, `seed-repeticao`, `catalogo` | Produtos, logs de consulta/criação e spans manuais de negócio |
+| Pedidos | `mysql`, migrações, `pedidos` | Criação/consulta/validação de pedidos e spans HTTP/JDBC/gRPC |
+| Pagamentos | `postgres`, `provedor-stub`, `pagamentos` | Autorização, provedor externo, logs e span `pagamentos.autorizar` |
+| Projeção | `kafka`, `criacao-topicos`, `backfill-produtos`, `pedidos-projecao` | Alimenta a projeção local para o checkout concluir com pagamento |
+| Observabilidade | `openobserve`, `otel-collector`, `fluent-bit`, `openobserve-init` | Armazenamento, pipeline OTLP/forward e provisionamento inicial |
+| Simulador | `simulador-observabilidade` | Tráfego contínuo de catálogo, checkout, recusa e erros |
+| Database Monitoring | `mysql-atividade-dbm` | Sessão ativa no MySQL (`pedidos`) para amostras de load/Activity |
+
+O `compose.observability.yaml` continua sendo o override que troca o log driver
+para `fluentd`, liga `OTEL_SDK_DISABLED=false` e define o endpoint OTLP. O
+arquivo `compose.live03.observability.yaml` inclui esse override, a borda, os
+serviços, a mensageria e a observabilidade, e ainda habilita
+`backfill-produtos`/`pedidos-projecao` no profile `observability`.
+
+## Subir o stack
+
+O caminho rápido:
+
+```sh
+npm run up:observability
+```
+
+Equivale a:
+
+```sh
+docker compose -f compose.live03.observability.yaml \
+  --profile core --profile observability up -d --build
+```
+
+O `--build` recompila as imagens locais de catálogo, pedidos e pagamentos para
+incluir os novos logs/spans; nas execuções seguintes o cache do Docker torna o
+build rápido.
+
+Confira os containers antes de abrir a UI:
+
+```sh
+docker compose -f compose.live03.observability.yaml ps
+```
+
+O simulador começa depois que a borda, o catálogo, pedidos, pagamentos e a
+projeção estão saudáveis. Ele espera o primeiro checkout concluir com pagamento
+para confirmar que a projeção de produtos está pronta; a partir daí roda em
+loop contínuo.
+
+Para validar o caminho:
+
+```sh
+npm run verify:observability
+```
+
+O comando confere OpenObserve, Collector, Fluent Bit, log driver, trace e os
+dashboards/alertas provisionados. A UI fica em `http://127.0.0.1:8091`
+(`admin@example.local` / `Observe-lab1!`).
+
+## Simulador contínuo
+
+O processo é `platform/observability/simulador.mjs`, executado no container
+`simulador-observabilidade` com `SIMULADOR_INTERVALO_MS=3000` por padrão
+(configurável no `.env`/ambiente). Ele chama a borda em `http://caddy:8080`, não
+os serviços por dentro, para exercitar Caddy, Kong, serviços, bancos e provedor
+no mesmo trace.
+
+Cada volta alterna seis cenários:
+
+| Cenário | O que faz | O que aparece no OpenObserve |
+| --- | --- | --- |
+| `catalogo_produto` | `GET /produtos/prod-01` | spans de Caddy/Kong/catálogo/Neo4j e logs `catalogo.produto_encontrado` |
+| `checkout_aprovado` | cria pedido + valida com `tok-jornada` | trace de checkout completo com pagamento e provedor; logs de pedido, pagamento e provedor |
+| `erro_produto_404` | `GET /produtos/produto-inexistente-...` | log `catalogo.produto_nao_encontrado` e span de erro `catalogo.consultar_produto` |
+| `catalogo_lista` | `GET /produtos` | spans de listagem e logs `catalogo.produtos.listados` para mostrar volume |
+| `checkout_recusado` | cria pedido + valida com `recusar-simulador` | pagamento `falhado`, log `pagamento.recusado` e span de erro `pagamentos.autorizar` |
+| `erro_conflito_409` | tenta criar `prod-01` novamente | log `catalogo.produto_ja_existe` e span de erro `catalogo.incluir_produto` |
+
+O simulador também escreve logs JSON estruturados (`simulador.checkout_concluido`,
+`simulador.catalogo_produto`, `simulador.produto_inexistente`, etc.) no stream
+`dio`, com `service_name=simulador-observabilidade`. Isso permite mostrar na
+tela que o tráfego está sendo gerado enquanto os logs dos serviços aparecem em
+paralelo.
+
+### Erros controlados para a demonstração
+
+Os cenários acima já geram erros de validação/negócio e spans `ERROR` sem
+derrubar nada. Para exercitar **5xx e o alerta de borda**, use a falha
+controlada com o simulador rodando:
+
+```sh
+docker compose -f compose.live03.observability.yaml stop pagamentos
+
+# em alguns segundos, o simulador gera POST /pedidos/{id}/validacao -> 503
+# Caddy registra 5xx; pedidos/pagamentos registram erro; lab_erro_spans e
+# lab_erro_borda_5xx passam a ter evidência.
+
+docker compose -f compose.live03.observability.yaml start pagamentos
+```
+
+O próximo checkout aprovado mostra a recuperação. O `lab_latencia_pagamentos`
+usa a latência média de `service_name='pagamentos'`; para elevar a latência,
+basta segurar o provedor ou combinar com a falha controlada — o importante é
+não usar isso como incidente real, e sim como evidência didática.
+
+## Mais logs e spans nas aplicações
+
+### Catálogo (Node/NestJS)
+
+`services/catalogo/src/observability/telemetry.ts` expõe `withActiveSpan`: ele
+cria spans filhos do span HTTP ativo, registra atributos e marca
+`SpanStatusCode.ERROR` quando a operação falha. O controller usa spans de
+negócio:
+
+- `catalogo.listar_produtos`
+- `catalogo.consultar_produto`
+- `catalogo.incluir_produto`
+- `catalogo.atualizar_produto`
+- `catalogo.alterar_relacionamento`
+
+Os logs JSON do logger nativo do Nest incluem `trace_id`/`span_id` via
+`TraceConsoleLogger` e eventos como `catalogo.produtos.listados`,
+`catalogo.produto_encontrado`, `catalogo.produto_nao_encontrado`,
+`catalogo.produto_criado` e `catalogo.produto_ja_existe`.
+
+### Pedidos (Java/Spring)
+
+O agente Java continua cobrindo HTTP, JDBC, gRPC e Kafka. O controller e o
+publicador Kafka emitem logs ECS (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`)
+com eventos como:
+
+- `pedido.criado`
+- `pedido.consultado`
+- `pedido.validacao`
+- `pedido.nao_encontrado`
+- `pedido.pagamento_indisponivel`
+- `pedido.requisicao_invalida`
+- `pedido.evento_publicado`
+
+O log ECS já traz `trace_id`/`span_id` do agente; a mensagem mantém ids de
+negócio (`pedidoId`, `produtoId`, `estado`). O consumidor da projeção também
+registra `produto.projetado` quando aplica um fato do catálogo.
+
+### Pagamentos (Python/FastAPI)
+
+`AutorizarPagamento` abre o span manual `pagamentos.autorizar` com atributos
+`pedido.id`, `pagamento.id`, `pagamento.resultado` e `pagamento.motivo`.
+Pagamento recusado, provedor indisponível e falha de publicação marcam o span
+como `ERROR` e registram logs estruturados:
+
+- `pagamento.autorizacao_iniciada`
+- `pagamento.aprovado`
+- `pagamento.recusado`
+- `pagamento.ja_registrado`
+- `pagamento.provedor_indisponivel`
+- `pagamento.publicacao_indisponivel`
+
+O servidor gRPC registra `pagamento.grpc_autorizar_recebido` e
+`pagamento.grpc_requisicao_invalida`; a API HTTP registra consulta e erros
+404/400. A auto-instrumentação continua gerando spans de gRPC, `psycopg` e
+`urllib` para o provedor externo.
+
+### Normalização no Fluent Bit
+
+O `enrich.lua` reconhece o prefixo de projeto `dio-live03-` (além do prefixo
+antigo), normalizando `dio-live03-catalogo-1` para `service_name=catalogo` e
+`dio-live03-simulador-observabilidade-1` para
+`service_name=simulador-observabilidade`. `severity_text`, `trace_id` e
+`span_id` são extraídos antes de o campo `log` do driver ser removido.
+
+## Métricas e Database Monitoring do MySQL
+
+A live coleta métricas do MySQL de pedidos usando o receiver `mysql` do
+OpenTelemetry Collector e o receiver `sql_query` para métricas customizadas. A
+configuração fica em `platform/observability/otel-collector/config.yaml`:
+
+```yaml
+receivers:
+  mysql:
+    endpoint: mysql:3306
+    username: ${env:MYSQL_METRICS_USER}
+    password: ${env:MYSQL_METRICS_PASSWORD}
+    database: mysql
+    collection_interval: 10s
+    initial_delay: 1s
+
+  sql_query/mysql_limits:
+    driver: mysql
+    datasource: "${env:MYSQL_METRICS_USER}:${env:MYSQL_METRICS_PASSWORD}@tcp(mysql:3306)/mysql"
+    collection_interval: 60s
+    queries:
+      - sql: "SELECT @@max_connections AS max_connections, 'mysql:3306' AS mysql_instance_endpoint"
+        metrics:
+          - metric_name: mysql.connection.max
+            value_column: max_connections
+            attribute_columns: [mysql_instance_endpoint]
+            value_type: int
+            data_type: gauge
+```
+
+O pipeline de métricas ficou `receivers: [otlp, mysql, sql_query/mysql_limits]`.
+O `mysql` receiver expõe métricas de servidor como `mysql_threads`,
+`mysql_connections`, `mysql_operations`, `mysql_buffer_pool_usage`,
+`mysql_locks`, `mysql_uptime` e outras; o `sql_query/mysql_limits` adiciona o
+gauge customizado `mysql.connection.max` (que aparece no OpenObserve como
+`mysql_connection_max`).
+
+Para o collector alcançar o banco sem publicar porta no host:
+
+- o serviço `otel-collector` passa a participar também da rede interna
+  `dados-pedidos`;
+- o one-shot `criacao-usuario-otel-mysql` cria o usuário local `otel` com
+  `SELECT`, `PROCESS`, `REPLICATION CLIENT` e `SELECT` em
+  `performance_schema.*` (senha de laboratório `otel-lab`);
+- as credenciais chegam ao collector por `MYSQL_METRICS_USER` e
+  `MYSQL_METRICS_PASSWORD`, com defaults `otel`/`otel-lab`;
+- o MySQL continua sem porta publicada no host e sobe com
+  `--performance-schema=ON`, exigido pelo Database Monitoring.
+
+No OpenObserve, métricas não aparecem em **Logs**: abra **Infra > Databases >
+Metrics** (ou os streams `mysql_*` no explorador). Exemplos de consulta no
+explorador de métricas/SQL:
+
+```sql
+SELECT histogram(_timestamp, '1 minute') AS x, avg(value) AS y
+FROM "mysql_threads"
+WHERE kind = 'connected'
+GROUP BY x
+ORDER BY x
+```
+
+```sql
+SELECT _timestamp, value AS max_connections
+FROM "mysql_connection_max"
+ORDER BY _timestamp DESC
+LIMIT 1
+```
+
+### Database Monitoring (MySQL)
+
+Para o painel de Database Monitoring, o collector também envia telemetria
+server-side do MySQL para o stream de logs `_o2_dbm_server`. O receiver nativo
+`mysql/dbm_events` coleta as sessões ativas (`db.server.query_sample`) e as top
+queries (`db.server.top_query`):
+
+```yaml
+receivers:
+  mysql/dbm_events:
+    endpoint: mysql:3306
+    username: ${env:MYSQL_METRICS_USER}
+    password: ${env:MYSQL_METRICS_PASSWORD}
+    database: pedidos
+    collection_interval: 10s
+    query_sample_collection:
+      max_rows_per_query: 100
+    top_query_collection:
+      top_query_count: 200
+      collection_interval: 15s
+      lookback_time: 120
+      query_plan_cache_size: 1000
+    events:
+      db.server.query_sample: { enabled: true }
+      db.server.top_query: { enabled: true }
+```
+
+O bloco `events:` é uma chave de topo do receiver e precisa ficar explícito:
+desde o contrib 0.148 os dois eventos vêm desligados por padrão. O pipeline
+`logs/dbm_events` leva esses eventos direto ao exporter
+`otlp_http/openobserve_dbm` (`stream-name: _o2_dbm_server`). As receitas SQL
+`sql_query/mysql_locks`, `sql_query/mysql_table_stats` e
+`sql_query/mysql_index_stats` vão pelo pipeline `logs/dbm` com o processor
+`filter/dbm` para o mesmo stream. `sql_query` é o nome atual do receiver no
+collector 0.166 (`sqlquery` ainda funciona como alias deprecated).
+
+O serviço `mysql-atividade-dbm` mantém uma sessão `SELECT SLEEP(12)` no schema
+`pedidos`. O receiver só amostra sessões ativas no instante do scrape, e as
+queries do simulador são curtas demais para aparecer de forma confiável no
+gráfico de load; a sessão do container garante amostras contínuas.
+
+No OpenObserve 1.1.2, os eventos `db.server.query_sample` e
+`db.server.top_query` são canonicalizados para `o2_dbm_*` (`o2_dbm_kind=activity`
+ou `top_query`) e alimentam Instances, Activity, Load e Top queries. O build OSS
+não canonicaliza as receitas de blocking/table/index — elas são Enterprise-only
+e ficam armazenadas cruas em `_o2_dbm_server`; as páginas Deadlocks, Blocked
+Queries e Table Health retornam 403 no OSS, enquanto métricas, load, activity e
+top queries funcionam.
+
+Para abrir direto o painel do MySQL de pedidos:
+
+```text
+http://127.0.0.1:8091/web/infra/databases/metrics?org_identifier=default&period=1h&system=mysql&instance=mysql&namespace=pedidos
+```
+
+`instance=mysql` é o host sem porta: o `mysqlreceiver` publica
+`mysql_instance_endpoint=mysql:3306` nas métricas, e o receptor server-vantage
+normaliza `mysql:3306` para `mysql`. Para o catálogo `mysql_*` aparecer na UI,
+o WAL de métricas precisa virar arquivo e o `stream_stats` precisa ser
+atualizado; o compose deixa `ZO_MAX_FILE_RETENTION_TIME=30`,
+`ZO_CALCULATE_STATS_INTERVAL=15` e `ZO_DB_MONITORING_ROLLUP_INTERVAL_SECS=60`
+para a primeira carga ficar pronta em cerca de 1–2 minutos (depois é contínua).
+Sem esses ajustes, os padrões de 600 s deixam a UI dizendo “No database receiver
+is sending metrics” mesmo com os dados já no WAL.
+
+Para conferir activity samples em **Logs** (stream `_o2_dbm_server`):
+
+```sql
+SELECT _timestamp, o2_dbm_kind, o2_dbm_engine, o2_dbm_instance,
+       o2_dbm_database, o2_dbm_activity_query
+FROM "_o2_dbm_server"
+WHERE o2_dbm_kind = 'activity'
+ORDER BY _timestamp DESC
+LIMIT 20
+```
+
+As APIs usadas pelo painel também podem ser verificadas via HTTP:
+`/api/default/db_monitoring/instances?system=mysql` deve devolver
+`db_instance=mysql`, e `/api/default/db_monitoring/instance_metrics` deve
+devolver as séries de `connections`, `cacheHit`, `cacheRead` e
+`connectionLimit`.
+
+## O que olhar no OpenObserve
+
+Abra `http://127.0.0.1:8091`, organização `default`, stream `dio`.
+
+### Logs em tempo real
+
+Em **Logs**, filtre por `service_name` para acompanhar cada componente. O
+conteúdo da mensagem fica no campo `body` no stream `dio`:
+
+```sql
+SELECT _timestamp, service_name, severity_text, body, trace_id
+FROM "dio"
+WHERE service_name IN ('simulador-observabilidade', 'catalogo', 'pedidos', 'pagamentos', 'caddy', 'kong')
+ORDER BY _timestamp DESC
+LIMIT 100
+```
+
+Para seguir uma requisição específica, copie o `trace_id` de um log de
+`catalogo`, `pedidos` ou `pagamentos` e pesquise por ele; o mesmo id aparece no
+trace correspondente.
+
+### Filtrando ruído de health check
+
+Os healthchecks do Compose consultam `/health` a cada poucos segundos, então o
+stream `dio` acumula spans e logs de `GET /health`, `request handler - /health`
+e `GET /health http send`. O laboratório **não descarta** esse dado na
+ingestão: health check é sinal útil quando falha. O ruído é filtrado nas
+consultas e nos dashboards.
+
+Em **Logs**, remova o acesso HTTP de health do serviço `pagamentos` com
+`body NOT LIKE`:
+
+```sql
+SELECT _timestamp, service_name, severity_text, body, trace_id
+FROM "dio"
+WHERE service_name = 'pagamentos'
+  AND body NOT LIKE '%GET /health%'
+ORDER BY _timestamp DESC
+LIMIT 100
+```
+
+Em **Traces**, o filtro mais preciso exclui o trace inteiro de health — inclusive
+os spans filhos de middleware — usando uma subconsulta por `trace_id`:
+
+```sql
+SELECT _timestamp, service_name, operation_name, http_route, duration, span_status
+FROM "dio"
+WHERE trace_id NOT IN (
+  SELECT trace_id FROM "dio" WHERE operation_name LIKE '%/health%'
+)
+ORDER BY _timestamp DESC
+LIMIT 100
+```
+
+Para uma consulta mais curta no dia a dia, `operation_name NOT LIKE
+'%/health%'` já remove os spans raiz de health, mas pode deixar spans filhos
+(por exemplo, middleware do NestJS) no resultado. Para contar spans por serviço
+sem health:
+
+```sql
+SELECT service_name, count(*) AS spans
+FROM "dio"
+WHERE trace_id NOT IN (
+  SELECT trace_id FROM "dio" WHERE operation_name LIKE '%/health%'
+)
+GROUP BY service_name
+ORDER BY spans DESC
+```
+
+Os dashboards provisionados por `openobserve-init.mjs` já aplicam o filtro de
+`trace_id` para não misturar health check com tráfego de negócio; o alerta
+`lab_latencia_pagamentos` também ignora traces de `/health`. O alerta
+`lab_erro_spans` continua olhando qualquer span `ERROR`, inclusive health, para
+não esconder uma falha real de disponibilidade.
+
+### Traces
+
+Em **Traces**, use os filtros:
+
+- `service_name = 'caddy'` ou `service_name = 'kong'` para ver a borda;
+- `service_name = 'catalogo'` para consultas de produtos;
+- `service_name = 'pedidos'` e `service_name = 'pagamentos'` para o checkout;
+- `span_status = 'ERROR'` para os cenários de 404, 409, recusa e falha
+  controlada.
+
+No trace de checkout, procure a árvore: Caddy → Kong → pedidos → gRPC
+`Autorizar` → pagamentos → provedor, com os spans de banco e o span manual
+`pagamentos.autorizar` no meio.
+
+### Dashboards e alertas
+
+O `openobserve-init` provisiona:
+
+- **Golden Signals · DIO** — tráfego da borda, latência por serviço, spans com
+  erro e lista dos erros mais recentes;
+- **Trace Explorer · DIO** — volume de spans/traces e operações/traces mais
+  lentos;
+- **Edge e Provedor · DIO** — latência/status da borda e latência do provedor;
+- alertas `lab_erro_spans`, `lab_latencia_pagamentos` e `lab_erro_borda_5xx`.
+
+Os cenários `erro_produto_404`, `checkout_recusado` e `erro_conflito_409` já
+alimentam `lab_erro_spans`; o `stop pagamentos` por alguns segundos alimenta
+`lab_erro_borda_5xx` e mostra o ciclo de detectar, investigar pelo trace e
+recuperar com `start pagamentos`.
+
+## Roteiro curto para a apresentação
+
+1. Antes da live, suba o stack e aguarde `openobserve`, `otel-collector`,
+   `fluent-bit`, serviços e `simulador-observabilidade` saudáveis.
+2. Abra o OpenObserve em **Logs** e deixe o filtro amplo; mostre os logs do
+   simulador e dos serviços chegando a cada três segundos.
+3. Clique em um log de `pedidos` ou `pagamentos`, copie o `trace_id` e abra o
+   trace; mostre a árvore Caddy → Kong → pedidos → pagamentos → provedor.
+4. Mostre um erro de negócio (404/recusa) no painel de spans com erro.
+5. Para 5xx, pare `pagamentos` por alguns segundos, mostre o 503 na borda, o
+   span de erro e o alerta; depois inicie `pagamentos` e mostre um checkout
+   recuperado.
+
+## Limites
+
+- Retenção local de 3 dias e sampling 100% no laboratório.
+- Sem RBAC/SSO; credencial local de administrador.
+- O simulador chama a borda; se `pagamentos` estiver parado, os erros 503 são
+  esperados e servem de evidência, não de falha do simulador.
+- O destino dos alertas é o webhook público de laboratório definido em
+  `openobserve-init.mjs`; em produção, troque por Slack/PagerDuty/ITSM.
+
+Para investigação, retenção, alertas e MCP, consulte [Operação](/observabilidade/operacao).
+Para conectar agentes de IA via MCP/CLI e montar skills de troubleshooting,
+consulte [Agentes de IA e skills](/observabilidade/agentes-ia). Para sampling,
+retenção, FinOps e AIOps em produção, consulte [Avançado](/observabilidade/avancado).

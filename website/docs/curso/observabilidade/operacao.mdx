@@ -55,12 +55,13 @@ npm run up:observability
 Equivale a:
 
 ```sh
-docker compose -f compose.yaml -f compose.observability.yaml \
-  --profile core --profile observability up -d
+docker compose -f compose.live03.observability.yaml \
+  --profile core --profile observability up -d --build
 ```
 
 O `verify:observability` espera o OpenObserve e o collector, envia um log pelo
-driver, consulta o stream `dio` e valida os 3 dashboards e 3 alertas.
+driver, consulta o stream `dio` e valida os 3 dashboards e 3 alertas. O
+simulador contínuo do stack já gera fluxos e erros enquanto você abre a UI.
 
 ```sh
 npm run verify:observability
@@ -159,7 +160,9 @@ curl -sS http://127.0.0.1:8091/api/default/mcp \
 
 A skill `.agents/skills/openobserve-troubleshooting/SKILL.md` descreve o fluxo
 detect → triage → correlate → mitigate → postmortem. O agente consulta traces e
-logs pelo MCP, mas a decisão e a comunicação continuam humanas.
+logs pelo MCP, mas a decisão e a comunicação continuam humanas. Para o guia
+completo de conexão via MCP/CLI e de como montar uma skill, consulte
+[Agentes de IA e skills](/observabilidade/agentes-ia).
 
 ## O que ainda é manual
 

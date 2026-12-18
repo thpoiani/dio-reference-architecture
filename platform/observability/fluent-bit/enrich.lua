@@ -5,6 +5,7 @@ function enrich(tag, timestamp, record)
   if container then
     local name = string.gsub(container, "^/", "")
     name = string.gsub(name, "^dio%-reference%-architecture%-", "")
+    name = string.gsub(name, "^dio%-live%d+%-", "")
     name = string.gsub(name, "%-%d+$", "")
     record["service_name"] = name
   end

@@ -1,13 +1,14 @@
 ---
 title: Observabilidade — Visão geral
-description: Do log solto por container ao trace distribuído com OpenTelemetry, OpenObserve e evidência reproduzível.
+description: Por que uma plataforma distribuída precisa de observabilidade e como investigar uma requisição ponta a ponta com sinais correlacionados.
 keywords:
   - observabilidade
-  - OpenTelemetry
-  - OpenObserve
+  - telemetria
+  - sinais
   - tracing
   - logs
   - métricas
+  - profiles
   - SRE
   - DIO
 slug: /observabilidade/visao-geral
@@ -15,124 +16,88 @@ sidebar_position: 1
 hide_table_of_contents: true
 ---
 
-import goldenSignals from '@site/static/img/observability/golden-signals.png';
-
 # Observabilidade — Visão geral
 
-<p className="dio-kicker">Live 3 · OTel · OpenObserve · trace distribuído</p>
+<p className="dio-kicker">Live 3 · o problema · sinais · investigação</p>
 
-<figure>
-  <img
-    src={goldenSignals}
-    alt="Dashboard Golden Signals do OpenObserve com requisições por minuto, latência média por serviço e spans com erro."
-    width="100%"
-  />
-  <figcaption>
-    <strong>Golden Signals · DIO</strong> no OpenObserve: tráfego, latência e
-    erros reais do laboratório. O painel usa spans e logs do stream `dio`.
-  </figcaption>
-</figure>
+As Lives 1 e 2 deixaram a plataforma funcional: a rede foi segmentada, a borda passou a controlar entrada e roteamento, os três serviços de domínio têm bancos e contratos próprios e o caminho analítico responde perguntas de negócio. Só que uma plataforma funcional não é necessariamente operável.
 
-As Lives 1 e 2 deixaram a plataforma funcional: rede segmentada, borda com
-Caddy/Kong, três serviços de domínio e um caminho analítico. Mas quando um
-pedido falhava, a investigação começava e terminava em `docker logs`, container
-por container, sem um identificador comum.
+Quando um pedido falhava ou ficava lento, a investigação começava e terminava em `docker logs`, container por container, sem um identificador comum entre a requisição HTTP, a chamada gRPC, o banco e o provedor externo. O time conseguia ver sintomas isolados, mas não conseguia reconstruir a história de uma requisição específica.
 
-A Live 3 adiciona o caminho de investigação:
-
-```text
-stdout JSON → Docker fluentd driver → Fluent Bit → OTel Collector → OpenObserve
-app OTLP ─────────────────────────────→ OTel Collector → OpenObserve
-Caddy/Kong OTLP ──────────────────────→ OTel Collector → OpenObserve
-```
-
-O resultado é um `trace_id` que atravessa Caddy, Kong, pedidos, pagamentos, o
-banco e o provedor externo. O log também carrega esse id, então a pergunta deixa
-de ser "em qual container?" e passa a ser "o que aconteceu com esta requisição?".
+**Observabilidade** é a capacidade de entender o estado interno de um sistema a partir das saídas que ele emite. Na prática, isso exige instrumentar a aplicação para produzir **sinais** — logs, métricas, traces e, quando necessário, profiles — e conseguir fazer perguntas sobre o comportamento real, inclusive perguntas novas que ninguém previu antes do incidente.
 
 ## O problema
 
-| Pergunta | Antes | Depois |
-| --- | --- | --- |
-| Onde a requisição ficou lenta? | tempo por serviço, olhando logs separados | span por serviço e duração no mesmo trace |
-| Qual log pertence a este erro? | busca por horário e texto | `trace_id` no JSON e no trace |
-| O banco ou o provedor falhou? | log do serviço e tentativa | span de DB e span HTTP do provedor |
-| A borda devolveu 5xx? | access log do Caddy | span do Caddy + status no trace |
-| O problema voltou? | memória de quem estava de plantão | dashboard e alerta versionados |
+Em um sistema distribuído, uma única ação do usuário atravessa vários processos, bancos e dependências externas. Cada salto pode ter latência própria, falhar de forma parcial, repetir uma operação ou responder de forma assíncrona. Sem contexto compartilhado, o diagnóstico vira uma caça a fragmentos:
 
-## O caminho
+| Pergunta operacional | O que existia | Por que não bastava |
+| --- | --- | --- |
+| Onde a requisição ficou lenta? | tempo por serviço, olhando logs separados | não separa tempo de borda, gateway, fila, aplicação, banco e provedor |
+| Qual log pertence a este erro? | busca por horário aproximado e texto | chamadas concorrentes e ruído tornam a correlação adivinhação |
+| O banco ou o provedor falhou? | log do serviço e tentativa por exclusão | erro de aplicação e falha de dependência aparecem misturados |
+| A borda devolveu 5xx? | access log do Caddy | o log da borda não conecta com o trace do backend |
+| O problema voltou? | memória de quem estava de plantão | não havia dashboard nem alerta versionados |
+| Quanto do usuário foi afetado? | nenhuma medição por rota | sem taxa de erro e latência por serviço, não há SLI nem SLO |
+| Por que isso aconteceu agora? | tentativa e erro em produção | sem sinais correlacionados, cada hipótese vira um novo deploy |
+
+O problema não é falta de log. Há log em todos os serviços. O problema é que os sinais não compartilham contexto, não são fáceis de consultar e não foram desenhados para responder perguntas que atravessam componentes.
+
+## Por que observar
+
+Observabilidade não é só ter dashboards bonitos. É uma capacidade operacional e de engenharia:
+
+- **Reduzir tempo de detecção e diagnóstico.** O time descobre que algo piorou mais cedo e encontra a causa a partir de evidências, em vez de abrir containers e correlacionar horários manualmente.
+- **Separar sintoma, causa e impacto.** A métrica mostra que a taxa de erro ou a latência piorou; o trace mostra onde o tempo foi gasto; o log explica o evento; o profile mostra qual recurso ou função está sendo consumido.
+- **Sustentar confiabilidade e SLO.** Sem medir SLI (taxa de erro, latência, disponibilidade), não é possível prometer um SLO nem discutir error budget com base em números.
+- **Enxergar a experiência ponta a ponta.** O incidente pode nascer na borda, no gateway, no banco ou no provedor externo. A investigação precisa atravessar todos eles.
+- **Aprender com incidentes.** Evidência correlacionada permite fazer postmortem sem culpa, registrar ações e verificar se o problema voltou.
+- **Responder perguntas novas sem deploy.** Observabilidade de verdade permite investigar um comportamento que ninguém previu quando a instrumentação foi criada.
+- **Controlar custo e capacidade.** Volume de telemetria, retenção, cardinalidade e uso de recursos também são decisões de operação e de FinOps.
+
+## O caminho de uma requisição
+
+Um checkout atravessa a borda, o gateway, pedidos, pagamentos, os bancos e o provedor externo. Em cada salto há um tempo, um resultado, um erro possível e um contexto de negócio. Para investigar, os sinais gerados em todos esses pontos precisam apontar para o mesmo contexto:
 
 ```mermaid
 flowchart LR
-  U[cliente] --> C[Caddy]
-  C --> K[Kong]
-  K --> P[pedidos]
-  P --> PAY[pagamentos]
+  U[Cliente] --> C[Borda]
+  C --> K[Gateway]
+  K --> P[Pedidos]
+  P --> PAY[Pagamentos]
   PAY --> PG[(PostgreSQL)]
-  PAY --> PR[provedor]
+  PAY --> PR[Provedor externo]
   P --> MY[(MySQL)]
-  K --> CAT[catálogo]
+  K --> CAT[Catálogo]
   CAT --> NEO[(Neo4j)]
 
-  C -. OTLP .-> COL[OTel Collector]
-  K -. OTLP .-> COL
-  P -. OTLP .-> COL
-  PAY -. OTLP .-> COL
-  CAT -. OTLP .-> COL
-
-  P -. stdout JSON .-> FB[Fluent Bit]
-  PAY -. stdout JSON .-> FB
-  C -. stdout JSON .-> FB
-  K -. stdout JSON .-> FB
-  FB --> COL
-  COL --> OO[(OpenObserve)]
+  C -. contexto .-> K
+  K -. contexto .-> P
+  P -. contexto .-> PAY
+  PAY -. contexto .-> PR
 ```
 
-## Decisões centrais
+Sem propagação de contexto, cada serviço enxerga apenas seu pedaço. Com um contexto comum, a pergunta deixa de ser **"em qual container está o erro?"** e passa a ser **"o que aconteceu com esta requisição?"** — do primeiro salto ao último, incluindo banco de dados e dependência externa.
 
-- **Docker é o runtime principal.** O log driver `fluentd` não existe no Podman;
-  a Live 3 usa Docker como caminho suportado e os scripts detectam o runtime.
-- **OpenObserve é a única plataforma implementada.** Datadog, New Relic,
-  Grafana e SigNoz aparecem como comparação, não como dependência do laboratório.
-- **Um collector gateway.** O padrão agent por nó é documentado como evolução;
-  nesta versão há um único `otel-collector` nas redes `interna` e
-  `ponte-pagamentos`.
-- **Auto-instrumentação como padrão.** Java agent, launcher Python e
-  auto-instrumentações Node cobrem HTTP, gRPC, DB e cliente HTTP. Spans manuais
-  ficam reservados para o que o automatismo não cobre.
-- **Logs no stdout, não pelo SDK de logs.** O caminho principal é JSON no
-  stdout → driver → Fluent Bit → Collector. O exporter de logs OTel fica
-  desligado (`OTEL_LOGS_EXPORTER=none`).
-- **Sem rede nova.** OpenObserve entra em `admin` + `interna`; collector em
-  `interna` + `ponte-pagamentos`; Fluent Bit em `admin` + `interna`.
-- **SLO é conversa, não promessa.** Os dashboards mostram Golden Signals; SLO,
-  error budget e burn rate ficam na seção SRE.
+## O que a Live 3 muda
 
-## O que você consegue provar
+A Live 3 não troca a arquitetura de negócio: ela torna o comportamento da plataforma observável. A investigação passa a responder:
 
-- Um trace de checkout com **19 spans** atravessando Caddy, Kong, pedidos,
-  pagamentos, PostgreSQL e o provedor.
-- O trace `1f238c874868a3e0765950c9919231b7`: Caddy 2,10 s → Kong 2,09 s →
-  pedidos 2,08 s → pagamentos 321 ms → provedor 47 ms.
-- Logs JSON de `catalogo`, `pedidos`, `pagamentos`, `caddy` e `kong` no stream
-  `dio`, com `trace_id` quando o framework propaga o contexto.
-- **3 dashboards** (Golden Signals, Trace Explorer, Edge/Provedor) e **3
-  alertas** provisionados por script.
-- `npm run verify:observability` valida log driver, trace e provisionamento.
-- `npm run verify:rede` continua fixando **65 serviços e 8 redes**.
+| Pergunta | Evidência esperada |
+| --- | --- |
+| Onde a requisição ficou lenta? | um trace distribuído com span por serviço e duração no mesmo caminho |
+| Qual log pertence a este erro? | log estruturado com `trace_id` e `span_id` |
+| O banco ou o provedor falhou? | span de banco e span de cliente HTTP do provedor |
+| A borda devolveu 5xx? | span da borda com status e tempo até o upstream |
+| O problema voltou? | dashboard e alerta versionados |
+| O que mudou na operação? | SLI, latência, erros e tendências visíveis sem abrir container |
+
+No laboratório, isso é reproduzível: um checkout gera um trace real atravessando borda, gateway, pedidos, pagamentos, PostgreSQL e o provedor. O mesmo identificador aparece nos logs e no trace, permitindo sair do sintoma (uma resposta lenta) para a causa (uma dependência ou um trecho de código) sem adivinhação.
+
+E quando a pergunta é sobre um recurso específico — CPU, memória, alocação — entra o **profiling**, que complementa logs, métricas e traces com a visão de onde o código está gastando tempo e recursos.
 
 ## Quer ver funcionando?
 
-```sh
-npm run up:observability
-npm run verify:observability
-```
-
-O comando imprime um trace real e o deep link:
-
-```text
-http://127.0.0.1:8091/web/traces/trace-details?trace_id=...&stream=dio&...
-```
+O roteiro de execução, dashboards, alertas e investigação está em [Operação](/observabilidade/operacao). Os conceitos — sinais, instrumentação, OpenTelemetry, logs estruturados, profiling, APM, RUM e synthetic monitoring — estão em [Conceitos](/observabilidade/conceitos).
 
 ## Por onde seguir
 
@@ -140,6 +105,15 @@ http://127.0.0.1:8091/web/traces/trace-details?trace_id=...&stream=dio&...
 2. [Conceitos](/observabilidade/conceitos)
 3. [Arquitetura](/observabilidade/arquitetura)
 4. [Instrumentação](/observabilidade/instrumentacao)
-5. [Borda e dependências](/observabilidade/borda-e-dependencias)
+5. [Implementação](/observabilidade/implementacao)
 6. [Operação](/observabilidade/operacao)
 7. [Avançado](/observabilidade/avancado)
+
+## Referências
+
+- [OpenTelemetry — Observability Primer](https://opentelemetry.io/docs/concepts/observability-primer/)
+- [OpenTelemetry — What is OpenTelemetry?](https://opentelemetry.io/docs/what-is-opentelemetry/)
+- [OpenTelemetry — Signals](https://opentelemetry.io/docs/concepts/signals/)
+- [OpenTelemetry — Instrumentation](https://opentelemetry.io/docs/concepts/instrumentation/)
+- [The Twelve-Factor App — XI. Logs](https://12factor.net/logs)
+- [MDN — Performance Monitoring: RUM vs. synthetic monitoring](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Rum-vs-Synthetic)

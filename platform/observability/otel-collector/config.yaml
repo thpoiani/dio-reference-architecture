@@ -10,10 +10,161 @@ receivers:
   fluent_forward:
     endpoint: 0.0.0.0:24224
 
+  # Métricas de servidor do MySQL de pedidos. O collector entra na rede
+  # dados-pedidos e usa o usuário local `otel` (SELECT, PROCESS,
+  # REPLICATION CLIENT) criado pelo one-shot criacao-usuario-otel-mysql.
+  mysql:
+    endpoint: mysql:3306
+    username: ${env:MYSQL_METRICS_USER}
+    password: ${env:MYSQL_METRICS_PASSWORD}
+    database: mysql
+    collection_interval: 10s
+    initial_delay: 1s
+
+  # Database Monitoring: activity samples + top queries (query plans
+  # estimados) do receiver nativo `mysql`. O bloco `events` é top-level e
+  # precisa vir explícito: desde o contrib 0.148 ambos os eventos vêm
+  # desligados por padrão. O MySQL de pedidos roda com performance_schema=ON.
+  mysql/dbm_events:
+    endpoint: mysql:3306
+    username: ${env:MYSQL_METRICS_USER}
+    password: ${env:MYSQL_METRICS_PASSWORD}
+    database: pedidos
+    collection_interval: 10s
+    query_sample_collection:
+      max_rows_per_query: 100
+    top_query_collection:
+      top_query_count: 200
+      collection_interval: 15s
+      lookback_time: 120
+      query_plan_cache_size: 1000
+    events:
+      db.server.query_sample: { enabled: true }
+      db.server.top_query: { enabled: true }
+
+  # Métrica de configuração que o receiver nativo não expõe: limite máximo
+  # de conexões do MySQL.
+  sql_query/mysql_limits:
+    driver: mysql
+    datasource: "${env:MYSQL_METRICS_USER}:${env:MYSQL_METRICS_PASSWORD}@tcp(mysql:3306)/mysql"
+    collection_interval: 60s
+    queries:
+      - sql: "SELECT @@max_connections AS max_connections, 'mysql:3306' AS mysql_instance_endpoint"
+        metrics:
+          - metric_name: mysql.connection.max
+            value_column: max_connections
+            attribute_columns: [mysql_instance_endpoint]
+            value_type: int
+            data_type: gauge
+
+  # Receitas SQL do Database Monitoring (MySQL). Vão para o stream de logs
+  # _o2_dbm_server via exporter dedicado. No OpenObserve OSS as receitas de
+  # blocking/table/index são Enterprise-only; o pipeline fica pronto para o
+  # build enterprise e mantém o contrato de campos com o parser do OpenObserve.
+  sql_query/mysql_locks:
+    driver: mysql
+    datasource: "${env:MYSQL_METRICS_USER}:${env:MYSQL_METRICS_PASSWORD}@tcp(mysql:3306)/pedidos"
+    collection_interval: 10s
+    max_open_conn: 2
+    queries:
+      - sql: |
+          SELECT CAST(w.REQUESTING_ENGINE_TRANSACTION_ID AS CHAR) AS waiting_trx,
+                 COALESCE(rp.DB, '')                              AS my_db,
+                 CAST(w.BLOCKING_ENGINE_TRANSACTION_ID AS CHAR)   AS blocking_trx,
+                 COALESCE(rt.trx_mysql_thread_id, 0)              AS waiting_thread,
+                 COALESCE(bt.trx_mysql_thread_id, 0)              AS blocking_thread,
+                 COALESCE(LEFT(rt.trx_query,500), '')             AS waiting_query,
+                 COALESCE(LEFT(bt.trx_query,500), '')             AS blocking_query,
+                 COALESCE(rt.trx_state,'')                        AS waiting_state,
+                 COALESCE(bt.trx_state,'')                        AS blocking_state,
+                 CAST(COALESCE(TIMESTAMPDIFF(SECOND, rt.trx_wait_started, NOW()),0) AS CHAR) AS wait_secs,
+                 'mysql'                                          AS server_address,
+                 'mysql_lock_waits'                               AS o2_recipe
+          FROM performance_schema.data_lock_waits w
+          LEFT JOIN information_schema.innodb_trx rt
+                 ON rt.trx_id = w.REQUESTING_ENGINE_TRANSACTION_ID
+          LEFT JOIN information_schema.innodb_trx bt
+                 ON bt.trx_id = w.BLOCKING_ENGINE_TRANSACTION_ID
+          LEFT JOIN information_schema.PROCESSLIST rp
+                 ON rp.ID = rt.trx_mysql_thread_id
+        logs:
+          - body_column: waiting_query
+            attribute_columns:
+              [waiting_trx, blocking_trx, my_db, waiting_thread, blocking_thread,
+               blocking_query, waiting_state, blocking_state, wait_secs, server_address, o2_recipe]
+
+  sql_query/mysql_table_stats:
+    driver: mysql
+    datasource: "${env:MYSQL_METRICS_USER}:${env:MYSQL_METRICS_PASSWORD}@tcp(mysql:3306)/pedidos"
+    collection_interval: 60s
+    max_open_conn: 2
+    queries:
+      - sql: |
+          SELECT t.TABLE_SCHEMA                                        AS schema_name,
+                 t.TABLE_NAME                                          AS table_name,
+                 CAST(COALESCE(t.DATA_LENGTH,0) + COALESCE(t.INDEX_LENGTH,0) AS CHAR) AS total_bytes,
+                 CAST(COALESCE(t.DATA_LENGTH,0) AS CHAR)               AS heap_bytes,
+                 CAST(COALESCE(s.n_rows, t.TABLE_ROWS, 0) AS CHAR)     AS n_live_tup,
+                 COALESCE(CAST(s.last_update AS CHAR), '')             AS last_analyze,
+                 'mysql'                                               AS server_address,
+                 'mysql_table_stats'                                   AS o2_recipe
+          FROM information_schema.TABLES t
+          LEFT JOIN mysql.innodb_table_stats s
+                 ON s.database_name = t.TABLE_SCHEMA AND s.table_name = t.TABLE_NAME
+          WHERE t.TABLE_TYPE = 'BASE TABLE'
+            AND t.TABLE_SCHEMA NOT IN ('mysql','information_schema','performance_schema','sys')
+        logs:
+          - body_column: table_name
+            attribute_columns:
+              [schema_name, total_bytes, heap_bytes, n_live_tup, last_analyze,
+               server_address, o2_recipe]
+
+  sql_query/mysql_index_stats:
+    driver: mysql
+    datasource: "${env:MYSQL_METRICS_USER}:${env:MYSQL_METRICS_PASSWORD}@tcp(mysql:3306)/pedidos"
+    collection_interval: 60s
+    max_open_conn: 2
+    queries:
+      - sql: |
+          SELECT st.TABLE_SCHEMA                                       AS schema_name,
+                 st.TABLE_NAME                                         AS table_name,
+                 st.INDEX_NAME                                         AS index_name,
+                 CAST(COALESCE(io.COUNT_READ, 0) AS CHAR)              AS idx_scan,
+                 CAST(COALESCE(sz.stat_value, 0) * @@innodb_page_size AS CHAR) AS index_bytes,
+                 CASE WHEN MIN(st.NON_UNIQUE) = 0 THEN 'true' ELSE 'false' END AS is_unique,
+                 CONCAT('INDEX ', st.INDEX_NAME, ' ON ', st.TABLE_SCHEMA, '.', st.TABLE_NAME,
+                        ' (', GROUP_CONCAT(COALESCE(st.COLUMN_NAME, CONCAT('(', st.EXPRESSION, ')'))
+                                           ORDER BY st.SEQ_IN_INDEX SEPARATOR ', '), ')') AS index_def,
+                 'mysql'                                               AS server_address,
+                 'mysql_index_stats'                                   AS o2_recipe
+          FROM information_schema.STATISTICS st
+          LEFT JOIN performance_schema.table_io_waits_summary_by_index_usage io
+                 ON io.OBJECT_SCHEMA = st.TABLE_SCHEMA AND io.OBJECT_NAME = st.TABLE_NAME
+                AND io.INDEX_NAME = st.INDEX_NAME
+          LEFT JOIN mysql.innodb_index_stats sz
+                 ON sz.database_name = st.TABLE_SCHEMA AND sz.table_name = st.TABLE_NAME
+                AND sz.index_name = st.INDEX_NAME AND sz.stat_name = 'size'
+          WHERE st.TABLE_SCHEMA NOT IN ('mysql','information_schema','performance_schema','sys')
+          GROUP BY st.TABLE_SCHEMA, st.TABLE_NAME, st.INDEX_NAME, io.COUNT_READ, sz.stat_value
+        logs:
+          - body_column: index_def
+            attribute_columns:
+              [schema_name, table_name, index_name, idx_scan, index_bytes,
+               is_unique, server_address, o2_recipe]
+
 processors:
   memory_limiter:
     check_interval: 1s
     limit_mib: 256
+  filter/dbm:
+    error_mode: ignore
+    logs:
+      log_record:
+        # Mantém só registros do contrato DBM: linhas sql_query marcadas com
+        # o2_recipe ou eventos filelog já classificados. O pipeline de
+        # db.server.* events não passa por aqui (os eventos nativos não
+        # carregam essas tags).
+        - 'attributes["o2_recipe"] == nil and (attributes["o2_pg_event"] == nil or attributes["o2_pg_event"] == "other") and (attributes["o2_my_event"] == nil or attributes["o2_my_event"] == "other") and (attributes["o2_maria_event"] == nil or attributes["o2_maria_event"] == "other")'
   batch:
     timeout: 2s
     send_batch_size: 512
@@ -25,6 +176,17 @@ exporters:
     headers:
       Authorization: "Basic ${env:OPENOBSERVE_AUTH}"
       stream-name: "dio"
+  otlp_http/openobserve_dbm:
+    endpoint: http://openobserve:5080/api/default
+    headers:
+      Authorization: "Basic ${env:OPENOBSERVE_AUTH}"
+      stream-name: "_o2_dbm_server"
+    sending_queue:
+      enabled: true
+      queue_size: 500
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 300s
 
 service:
   pipelines:
@@ -37,6 +199,17 @@ service:
       processors: [memory_limiter, batch]
       exporters: [otlp_http/openobserve]
     metrics:
-      receivers: [otlp]
+      receivers: [otlp, mysql, sql_query/mysql_limits]
       processors: [memory_limiter, batch]
       exporters: [otlp_http/openobserve]
+    # Logs de receitas SQL do DBM (MySQL) para o stream _o2_dbm_server.
+    logs/dbm:
+      receivers: [sql_query/mysql_locks, sql_query/mysql_table_stats, sql_query/mysql_index_stats]
+      processors: [memory_limiter, filter/dbm, batch]
+      exporters: [otlp_http/openobserve_dbm]
+    # Eventos nativos db.server.query_sample / db.server.top_query: seguem
+    # direto para _o2_dbm_server, sem filter/dbm (não têm tag o2_*).
+    logs/dbm_events:
+      receivers: [mysql/dbm_events]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/openobserve_dbm]

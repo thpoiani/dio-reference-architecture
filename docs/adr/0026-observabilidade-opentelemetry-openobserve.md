@@ -57,8 +57,11 @@ observabilidade do laboratório. A decisão é `accepted` em 2026-12-04.
   reservados para lacunas, como controller/provider no NestJS 12.
 
 - **Rede reutilizada.** OpenObserve entra em `admin` + `interna`; Fluent Bit em
-  `admin` + `interna`; collector em `interna` + `ponte-pagamentos`. Nenhuma
-  porta de dados é publicada. A UI e a porta do driver ficam em loopback.
+  `admin` + `interna`; collector em `interna` + `ponte-pagamentos` e também em
+  `dados-pedidos` para ler métricas e eventos de Database Monitoring do MySQL
+  com usuário read-only. O `mysql-atividade-dbm` também entra em
+  `dados-pedidos` apenas para manter uma sessão ativa no schema `pedidos`.
+  Nenhuma porta de dados é publicada. A UI e a porta do driver ficam em loopback.
 
 - **Provisionamento como código.** Dashboards, destino e alertas são criados
   por `platform/observability/openobserve-init.mjs`, idempotente por título ou

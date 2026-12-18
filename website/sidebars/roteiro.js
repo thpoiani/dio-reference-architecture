@@ -252,14 +252,19 @@ const roteiro = [
         href: '/observabilidade/instrumentacao',
       },
       {
-        docId: 'observabilidade/borda-e-dependencias',
-        label: 'Borda e dependências',
-        href: '/observabilidade/borda-e-dependencias',
+        docId: 'observabilidade/implementacao',
+        label: 'Implementação',
+        href: '/observabilidade/implementacao',
       },
       {
         docId: 'observabilidade/operacao',
         label: 'Operação',
         href: '/observabilidade/operacao',
+      },
+      {
+        docId: 'observabilidade/agentes-ia',
+        label: 'Agentes de IA',
+        href: '/observabilidade/agentes-ia',
       },
       {
         docId: 'observabilidade/avancado',

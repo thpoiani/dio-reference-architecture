@@ -4,6 +4,11 @@
 set -euo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if [ -d "$HOME/.docker/bin" ]; then
+  # Docker Desktop instala o CLI e o credential helper nesse diretório; sem ele
+  # no PATH o build falha ao buscar credenciais.
+  export PATH="$HOME/.docker/bin:$PATH"
+fi
 if [ -n "${CONTAINER_CMD:-}" ]; then
   ENGINE="$CONTAINER_CMD"
 else
@@ -17,9 +22,17 @@ else
 fi
 [ -n "$ENGINE" ] || { echo "Docker não encontrado. Instale o Docker Desktop." >&2; exit 2; }
 
+if [ -f "$ROOT/compose.live03.observability.yaml" ]; then
+  exec $ENGINE compose \
+    -f "$ROOT/compose.live03.observability.yaml" \
+    --profile core \
+    --profile observability \
+    up -d --build "$@"
+fi
+
 exec $ENGINE compose \
   -f "$ROOT/compose.yaml" \
   -f "$ROOT/compose.observability.yaml" \
   --profile core \
   --profile observability \
-  up -d "$@"
+  up -d --build "$@"

@@ -48,6 +48,24 @@ async function waitForOpenObserve() {
   throw new Error('OpenObserve não respondeu /healthz em 2 minutos');
 }
 
+async function waitForDioStream() {
+  for (let attempt = 1; attempt <= 60; attempt += 1) {
+    try {
+      const response = await fetch(`${baseUrl}/api/${org}/streams?type=logs`, {
+        headers: { Authorization: auth },
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        if ((payload.list ?? []).some((item) => item.name === 'dio')) return;
+      }
+    } catch {
+      // stream ainda não criado
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  throw new Error('stream dio não apareceu no OpenObserve em 2 minutos');
+}
+
 const query = (sql, stream = 'dio', streamType = 'traces', chart = true, categorical = false) => ({
   query: sql,
   customQuery: true,
@@ -129,6 +147,9 @@ function dashboard(title, description, panels) {
   };
 }
 
+const SEM_HEALTH_TRACES =
+  `trace_id NOT IN (SELECT trace_id FROM "dio" WHERE operation_name LIKE '%/health%')`;
+
 const goldenSignals = dashboard(
   'Golden Signals · DIO',
   'Latência, tráfego, erros e saturação do laboratório. Os SLOs são discutidos na seção SRE; este painel não promete SLO.',
@@ -137,25 +158,25 @@ const goldenSignals = dashboard(
       id: 'gs-requests',
       type: 'bar',
       title: 'Requisições por minuto na borda',
-      sql: "SELECT histogram(_timestamp, '1 minute') AS x, count(*) AS y FROM \"dio\" WHERE service_name='caddy' AND operation_name='http.request' GROUP BY x ORDER BY x",
+      sql: `SELECT histogram(_timestamp, '1 minute') AS x, count(*) AS y FROM "dio" WHERE service_name='caddy' AND operation_name='http.request' AND ${SEM_HEALTH_TRACES} GROUP BY x ORDER BY x`,
     }),
     panel({
       id: 'gs-latency',
       type: 'bar',
       title: 'Latência média por serviço (µs)',
-      sql: "SELECT service_name AS x, avg(duration) AS y FROM \"dio\" WHERE service_name IN ('caddy','kong','pedidos','pagamentos','catalogo') GROUP BY service_name",
+      sql: `SELECT service_name AS x, avg(duration) AS y FROM "dio" WHERE service_name IN ('caddy','kong','pedidos','pagamentos','catalogo') AND ${SEM_HEALTH_TRACES} GROUP BY service_name`,
     }),
     panel({
       id: 'gs-errors',
       type: 'bar',
       title: 'Spans com erro por serviço',
-      sql: "SELECT service_name AS x, count(*) AS y FROM \"dio\" WHERE span_status='ERROR' GROUP BY service_name",
+      sql: `SELECT service_name AS x, count(*) AS y FROM "dio" WHERE span_status='ERROR' AND ${SEM_HEALTH_TRACES} GROUP BY service_name`,
     }),
     panel({
       id: 'gs-error-list',
       type: 'table',
       title: 'Spans com erro (mais recentes)',
-      sql: "SELECT _timestamp, service_name, operation_name, span_status FROM \"dio\" WHERE span_status='ERROR' ORDER BY _timestamp DESC LIMIT 50",
+      sql: `SELECT _timestamp, service_name, operation_name, span_status FROM "dio" WHERE span_status='ERROR' AND ${SEM_HEALTH_TRACES} ORDER BY _timestamp DESC LIMIT 50`,
       w: 96,
       h: 14,
     }),
@@ -170,19 +191,19 @@ const traceExplorer = dashboard(
       id: 'te-spans',
       type: 'bar',
       title: 'Spans por serviço',
-      sql: 'SELECT service_name AS x, count(*) AS y FROM "dio" GROUP BY service_name',
+      sql: `SELECT service_name AS x, count(*) AS y FROM "dio" WHERE ${SEM_HEALTH_TRACES} GROUP BY service_name`,
     }),
     panel({
       id: 'te-traces',
       type: 'bar',
       title: 'Traces distintos por serviço',
-      sql: 'SELECT service_name AS x, count(DISTINCT trace_id) AS y FROM "dio" GROUP BY service_name',
+      sql: `SELECT service_name AS x, count(DISTINCT trace_id) AS y FROM "dio" WHERE ${SEM_HEALTH_TRACES} GROUP BY service_name`,
     }),
     panel({
       id: 'te-slow-ops',
       type: 'table',
       title: 'Operações mais lentas',
-      sql: 'SELECT service_name, operation_name, max(duration) AS duracao_maxima_us FROM "dio" GROUP BY service_name, operation_name ORDER BY duracao_maxima_us DESC LIMIT 20',
+      sql: `SELECT service_name, operation_name, max(duration) AS duracao_maxima_us FROM "dio" WHERE ${SEM_HEALTH_TRACES} GROUP BY service_name, operation_name ORDER BY duracao_maxima_us DESC LIMIT 20`,
       w: 96,
       h: 16,
     }),
@@ -190,7 +211,7 @@ const traceExplorer = dashboard(
       id: 'te-slow-traces',
       type: 'table',
       title: 'Traces mais lentos',
-      sql: 'SELECT trace_id, service_name, operation_name, duration FROM "dio" ORDER BY duration DESC LIMIT 20',
+      sql: `SELECT trace_id, service_name, operation_name, duration FROM "dio" WHERE ${SEM_HEALTH_TRACES} ORDER BY duration DESC LIMIT 20`,
       w: 96,
       h: 16,
     }),
@@ -205,25 +226,25 @@ const edgeProvider = dashboard(
       id: 'ep-edge-latency',
       type: 'bar',
       title: 'Latência média da borda (µs)',
-      sql: "SELECT histogram(_timestamp, '1 minute') AS x, avg(duration) AS y FROM \"dio\" WHERE service_name='caddy' GROUP BY x ORDER BY x",
+      sql: `SELECT histogram(_timestamp, '1 minute') AS x, avg(duration) AS y FROM "dio" WHERE service_name='caddy' AND ${SEM_HEALTH_TRACES} GROUP BY x ORDER BY x`,
     }),
     panel({
       id: 'ep-edge-status',
       type: 'bar',
       title: 'Status HTTP na borda',
-      sql: "SELECT http_response_status_code AS x, count(*) AS y FROM \"dio\" WHERE service_name='caddy' GROUP BY x",
+      sql: `SELECT http_response_status_code AS x, count(*) AS y FROM "dio" WHERE service_name='caddy' AND ${SEM_HEALTH_TRACES} GROUP BY x`,
     }),
     panel({
       id: 'ep-provider-latency',
       type: 'bar',
       title: 'Latência do provedor (pagamentos POST, µs)',
-      sql: "SELECT histogram(_timestamp, '1 minute') AS x, avg(duration) AS y FROM \"dio\" WHERE service_name='pagamentos' AND operation_name='POST' GROUP BY x ORDER BY x",
+      sql: `SELECT histogram(_timestamp, '1 minute') AS x, avg(duration) AS y FROM "dio" WHERE service_name='pagamentos' AND operation_name='POST' AND ${SEM_HEALTH_TRACES} GROUP BY x ORDER BY x`,
     }),
     panel({
       id: 'ep-edge-5xx',
       type: 'table',
       title: 'Respostas 5xx na borda',
-      sql: "SELECT _timestamp, url_path, http_response_status_code FROM \"dio\" WHERE service_name='caddy' AND http_response_status_code >= '500' ORDER BY _timestamp DESC LIMIT 20",
+      sql: `SELECT _timestamp, url_path, http_response_status_code FROM "dio" WHERE service_name='caddy' AND http_response_status_code >= '500' AND ${SEM_HEALTH_TRACES} ORDER BY _timestamp DESC LIMIT 20`,
       w: 96,
       h: 14,
     }),
@@ -272,7 +293,7 @@ const alerts = [
   alert({
     name: 'lab_latencia_pagamentos',
     description: 'Latência média do serviço pagamentos acima de 500 ms.',
-    sql: 'SELECT avg(duration) AS latencia_media FROM "dio" WHERE service_name = \'pagamentos\'',
+    sql: `SELECT avg(duration) AS latencia_media FROM "dio" WHERE service_name = 'pagamentos' AND ${SEM_HEALTH_TRACES}`,
     functionName: 'avg',
     column: 'latencia_media',
     operator: '>',
@@ -334,6 +355,7 @@ async function ensureAlert(spec) {
 }
 
 await waitForOpenObserve();
+await waitForDioStream();
 const results = [];
 for (const spec of [goldenSignals, traceExplorer, edgeProvider]) {
   results.push(await ensureDashboard(spec));

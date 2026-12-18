@@ -1,16 +1,26 @@
 ---
 title: Observabilidade — Conceitos
-description: Sinais, spans, contexto, propagação, Golden Signals, amostragem e o Collector.
+description: Sinais de telemetria, OpenTelemetry, instrumentação, traces, métricas, logs estruturados, profiling, Golden Signals, APM, RUM e synthetic monitoring.
 keywords:
   - conceitos
+  - observabilidade
+  - Telemetry Signals
+  - OpenTelemetry
+  - instrumentação
   - trace
   - span
   - métricas
   - logs
+  - GELF
+  - ECS
+  - profiling
+  - Twelve-Factor App
+  - APM
+  - RUM
+  - synthetic monitoring
   - RED
   - Golden Signals
   - sampling
-  - OpenTelemetry
   - DIO
 slug: /observabilidade/conceitos
 sidebar_position: 3
@@ -19,25 +29,121 @@ hide_table_of_contents: true
 
 # Observabilidade — Conceitos
 
-<p className="dio-kicker">Sinais · spans · contexto · sampling</p>
+<p className="dio-kicker">Telemetry Signals · instrumentação · contexto · correlação</p>
 
-## Três sinais, três perguntas
+## O que é observabilidade
 
-| Sinal | Responde | Custo | Exemplo no laboratório |
+**Observabilidade** é a capacidade de entender o estado interno de um sistema a partir de suas saídas. Em software, isso é feito analisando dados de telemetria — traces, métricas, logs, profiles e outros sinais — emitidos pela aplicação e pela infraestrutura.
+
+Um sistema não nasce observável. Para que ele seja observável, precisa ser **instrumentado**: o código e as bibliotecas precisam emitir sinais sobre o que estão fazendo. Instrumentação suficiente é aquela em que o time consegue investigar um problema novo sem precisar adicionar código ou fazer deploy apenas para descobrir o que está acontecendo — os chamados “unknown unknowns”.
+
+Isso não é o mesmo que ter um dashboard ou uma ferramenta de monitoramento. Monitoramento tradicional responde perguntas conhecidas (“o serviço está de pé?”, “a taxa de erro passou do limite?”). Observabilidade permite fazer perguntas novas a partir dos dados existentes: “por que este checkout específico demorou 2 segundos?”, “por que apenas pedidos com pagamento no cartão ficaram lentos?”, “o problema veio do gateway, do banco ou do provedor externo?”.
+
+### Telemetria, sinais e confiabilidade
+
+**Telemetria** é o conjunto de dados emitidos por um sistema sobre seu próprio comportamento. Um **sinal** é uma categoria de saída que descreve a atividade do sistema — por exemplo, um trace que acompanha uma requisição ou uma métrica de uso de memória.
+
+**Confiabilidade** é a resposta para outra pergunta: “o serviço está fazendo o que os usuários esperam?”. Um serviço pode estar com 100% de uptime e ainda ser não confiável se o usuário clica em “Comprar” e o pedido não é criado. Para transformar confiabilidade em algo mensurável:
+
+- **SLI** (Service Level Indicator) é uma medida do comportamento do serviço sob a ótica do usuário — latência de uma rota, taxa de sucesso de checkout, disponibilidade da API;
+- **SLO** (Service Level Objective) é a meta acordada para um SLI, associada ao valor de negócio;
+- o **error budget** é o quanto de falha o SLO permite no período.
+
+Sem sinais não há SLI; sem SLI não há SLO; sem SLO não há conversa objetiva sobre confiabilidade.
+
+## OpenTelemetry: o que é e o que não é
+
+**OpenTelemetry (OTel)** é um framework e toolkit de observabilidade, open source e **agnóstico de fornecedor e ferramenta**, feito para facilitar a **geração, exportação e coleta** de dados de telemetria como traces, métricas e logs. Ele é um projeto da CNCF, resultado da fusão do OpenTracing com o OpenCensus.
+
+É importante separar o que OpenTelemetry **é** do que ele **não é**:
+
+| OpenTelemetry é | OpenTelemetry não é |
+| --- | --- |
+| Uma especificação aberta para telemetria | Um backend de armazenamento ou visualização |
+| Um protocolo padrão: **OTLP** | Um produto comercial fechado |
+| Convenções semânticas para nomes e atributos | Uma garantia de que o time vai instrumentar tudo |
+| APIs e SDKs por linguagem | Um substituto para entender o domínio e o sistema |
+| Ecossistema de bibliotecas e instrumentação automática | Uma plataforma de dashboards ou alertas |
+| Um Collector para receber, processar e exportar sinais | Um coletor obrigatório em todos os cenários |
+
+Dois princípios guiam o projeto:
+
+1. **Você é dono dos dados que gera.** Não há lock-in de backend; traces, métricas e logs podem ser enviados a ferramentas open source ou comerciais.
+2. **Você aprende um único conjunto de APIs e convenções.** Instrumentação e contexto não mudam quando o backend muda.
+
+Os componentes principais são: a especificação, o protocolo OTLP, as convenções semânticas, as APIs de geração, os SDKs por linguagem, o ecossistema de instrumentação de bibliotecas, os componentes de instrumentação automática e o **Collector**, que recebe, processa e exporta telemetria.
+
+Resumo da relação entre os conceitos: observabilidade é a capacidade que você quer; instrumentação é o que você adiciona ao sistema; OpenTelemetry é o padrão e as bibliotecas que facilitam gerar e transportar os sinais; o backend é a ferramenta que armazena e consulta esses sinais.
+
+## Telemetry Signals
+
+**Signals** (sinais de telemetria) são as categorias de saída que descrevem a atividade do sistema. Na documentação atual do OpenTelemetry, os sinais suportados são **traces, metrics, logs e baggage**; **events** (um tipo específico de log) e **profiles** aparecem como evolução/em desenvolvimento. Na prática, os quatro pilares mais usados para investigar são logs, métricas, traces e profiles.
+
+| Sinal | Responde à pergunta | Exemplo no laboratório | Característica e risco |
 | --- | --- | --- | --- |
-| **Log** | o que aconteceu neste evento? | alto volume, alto detalhe | `{"message":"...","trace_id":"1f23..."}` |
-| **Métrica** | quanto e com que frequência? | baixo volume, agregação | requisições/min, p95, taxa de erro |
-| **Trace** | onde o tempo foi gasto? | amostrável, contexto por requisição | Caddy → Kong → pedidos → pagamentos |
+| **Log** | o que aconteceu neste evento? | `{"message":"pedido concluído","trace_id":"1f23..."}` | alto detalhe e alto volume; precisa de estrutura e correlação |
+| **Métrica** | quanto e com que frequência? | requisições/min, p95, taxa de erro | barata e agregada; cardinalidade e labels explodem o custo |
+| **Trace** | onde o tempo foi gasto e por onde a requisição passou? | Caddy → Kong → pedidos → pagamentos → provedor | contexto por requisição; volume alto e normalmente amostrável |
+| **Profile** | qual função ou recurso está consumindo CPU/memória? | flame graph de uma operação | visão de código; exige sampling e cuidado com overhead |
+| **Baggage** | qual contexto precisa acompanhar a requisição? | `tenant=acme`, `experiment=checkout-v2` | propaga contexto; não é um lugar para dados sensíveis |
 
-Os três não competem. O trace mostra o caminho; a métrica mostra a tendência; o
-log explica o evento específico. A correlação é o que transforma três caixas em
-uma investigação.
+Os sinais não competem. O trace mostra o **caminho**; a métrica mostra a **tendência**; o log explica o **evento específico**; o profile mostra **onde no código** o recurso foi consumido. A correlação — normalmente pelo `trace_id` e pelo `span_id` — é o que transforma quatro caixas separadas em uma investigação.
+
+### Métricas
+
+**Métricas** são agregações numéricas ao longo do tempo sobre a infraestrutura ou a aplicação: contadores (requisições), gauges (temperatura, conexões abertas), histogramas (latência, tamanho de resposta) e distribuições (percentis, taxa de erro).
+
+Elas são baratas de armazenar e boas para responder “quanto?”, “com que tendência?” e “passou do limite?”. Em troca, não dizem qual usuário ou qual requisição específica falhou, e labels de alta cardinalidade (por exemplo, `user_id` ou `pedido_id` em uma métrica) podem explodir o volume e o custo. Métricas boas são agregadas por atributos controlados — serviço, operação, status HTTP — e não por identificadores únicos.
+
+### Logs
+
+**Logs** são registros de eventos: uma mensagem com timestamp emitida por um serviço ou componente. São ricos em detalhe e contam o que aconteceu em um evento específico, mas têm alto volume e, quando são texto livre, são difíceis de consultar, agregar e correlacionar.
+
+Logs se tornam muito mais úteis quando carregam campos estáveis (`service_name`, `level`, `trace_id`, `span_id`, `event`) e são correlacionados a traces e spans. A seção [Log estruturado e correlação](#log-estruturado-e-correlação) aprofunda textual versus estruturado, Twelve-Factor App, GELF e ECS.
+
+### Traces
+
+**Traces distribuídos** registram o caminho de uma requisição através de vários serviços. Um trace é feito de **spans**: o span raiz representa a requisição de ponta a ponta e os spans filhos representam operações internas — chamada HTTP, consulta ao banco, publicação em fila, chamada gRPC ou função de domínio.
+
+Sem tracing, descobrir a causa raiz de uma latência em um sistema distribuído exige correlacionar logs de vários serviços por horário, o que quebra quando há concorrência, retries ou assincronia. O trace organiza essa história em uma árvore e permite ver onde o tempo foi gasto.
+
+### Profiles
+
+**Profiling** é a gravação do uso de recursos no nível de código: CPU, memória, alocações, I/O, locks e tempo em funções. Enquanto a métrica mostra que o serviço está usando 90% de CPU e o trace mostra que a rota `/validacao` está lenta, o profile aponta **qual função** está consumindo a CPU e **qual trecho de código** aloca memória sem parar.
+
+O resultado costuma ser visualizado como **flame graph**: a largura representa a proporção de tempo/amostras e a profundidade mostra a pilha de chamadas. Profiling contínuo (com amostragem periódica, por exemplo `pprof` ou agentes baseados em eBPF) permite olhar para o código em produção sem instrumentar cada método manualmente, mas adiciona overhead e precisa de política de amostragem e retenção.
+
+### Baggage
+
+**Baggage** é um conjunto de pares chave/valor propagados pelo contexto junto com a requisição, para que serviços e sinais possam carregar informações como `tenant`, `experiment` ou `request_source`. Ele atravessa os serviços via contexto W3C e ajuda a correlacionar decisões entre aplicações e backend.
+
+Baggage não é um substituto de atributos de span nem de logs, e não deve carregar dados pessoais, credenciais ou payloads grandes. Contexto de negócio deve ser pequeno, estável e sem PII.
+
+## Instrumentação
+
+Para um sistema ser observável, ele precisa ser **instrumentado**: o código dos componentes deve emitir sinais — traces, métricas e logs — que possam ser exportados para um backend. A documentação do OpenTelemetry organiza instrumentação em duas abordagens principais, que podem ser usadas juntas:
+
+| Abordagem | Como funciona | Onde brilha | Limite |
+| --- | --- | --- | --- |
+| **Zero-code** | Agente, launcher ou loader carrega instrumentação automática antes da aplicação | Bibliotecas e frameworks: HTTP, gRPC, banco, Kafka, cliente HTTP | Não conhece regra de negócio nem contexto de domínio |
+| **Code-based** | Aplicação usa a API/SDK do OpenTelemetry para criar spans, métricas, atributos e eventos | Casos de uso, operações de negócio, atributos específicos do domínio | Exige manutenção e disciplina para não espalhar telemetria pelo código |
+
+Na prática, a combinação é o caminho comum: a auto-instrumentação cobre as **bordas** da aplicação (o que entra e sai de HTTP, gRPC, banco e mensageria) e o código adiciona o que só o domínio sabe — por exemplo, um span de “validar pedido” com o tipo de pagamento e o resultado da regra de negócio.
+
+### Como os frameworks ativam OpenTelemetry hoje
+
+O motivo pelo qual é relativamente fácil habilitar OpenTelemetry em stacks diferentes é que cada ecossistema oferece um ponto de entrada padronizado para carregar instrumentação antes da aplicação:
+
+- **Java / Spring Boot:** o agente `opentelemetry-javaagent` é anexado à JVM com `-javaagent`; ele instrumenta automaticamente HTTP, JDBC, gRPC, Kafka e outros clientes. Spring Boot também expõe métricas via Micrometer/Observation, que podem ser pontes para OpenTelemetry; a escolha depende do nível de controle que o time quer.
+- **Python / FastAPI:** o launcher `opentelemetry-instrument` inicia o processo carregando instrumentors antes do app; bibliotecas como FastAPI/Starlette, `psycopg`, `urllib` e `requests` ganham spans sem alterar o código de domínio.
+- **Node.js / NestJS / Express:** o carregamento é feito por `--import @opentelemetry/auto-instrumentations-node/register` (ou loader equivalente), antes de importar a aplicação; as auto-instrumentações cobrem HTTP, Express, drivers de banco e Kafka. Controllers e providers que o framework não cobre podem receber spans manuais.
+- **Caddy, Kong e proxies:** bordas costumam ter suporte nativo a tracing ou plugin de OpenTelemetry, sem precisar de agente na aplicação.
+
+Independente do framework, os cuidados são os mesmos: usar **semantic conventions** para nomes e atributos, propagar o contexto W3C, limitar a cardinalidade de métricas, evitar PII em atributos e logs, controlar sampling e amostragem e manter a telemetria fora do caminho crítico de negócio. A página de [Instrumentação](/observabilidade/instrumentacao) mostra como o laboratório aplica isso em NestJS, Spring Boot e FastAPI.
 
 ## Trace, span e contexto
 
-Um **trace** é a árvore de operações de uma requisição. Cada nó é um **span**,
-com `trace_id`, `span_id`, `parent_span_id`, início, duração, atributos e
-status. O `trace_id` é o mesmo em todos os serviços; o `span_id` identifica o nó.
+Um **trace distribuído** é a árvore de operações de uma requisição. Cada nó é um **span**, com `trace_id`, `span_id`, `parent_span_id`, início, duração, atributos, eventos e status. O `trace_id` é o mesmo em todos os serviços; o `span_id` identifica o nó; o `parent_span_id` forma a hierarquia.
 
 ```text
 trace 1f238c...
@@ -53,40 +159,132 @@ trace 1f238c...
          └─ INSERT pedido             10 ms
 ```
 
-O contexto viaja no cabeçalho W3C `traceparent`. Caddy inicia ou propaga; Kong
-propaga; os serviços continuam. Sem propagação, cada serviço cria um trace
-diferente e a árvore se quebra.
+O **contexto** viaja no cabeçalho W3C `traceparent` (e, quando usado, `baggage`). A borda inicia ou propaga o contexto; o gateway propaga; os serviços continuam a árvore; o cliente HTTP leva o contexto para o provedor externo. Sem propagação, cada serviço cria um trace diferente e a história se quebra.
+
+Atributos de span são metadados da operação (método HTTP, rota, status, serviço, banco, operação gRPC). Eles permitem filtrar e agrupar traces sem criar uma métrica de alta cardinalidade. Span events registram algo pontual dentro do span, como uma exceção ou um marco de negócio.
 
 ## Log estruturado e correlação
 
-Log estruturado é JSON com campos estáveis, não uma frase concatenada:
+Log textual é uma frase para humanos:
+
+```text
+2026-12-18 19:20:11 INFO pedido 3e822ba4 concluído para prod-01 em 2.105s
+```
+
+Log estruturado é um evento legível por máquina, com campos estáveis e tipados:
 
 ```json
 {
+  "timestamp": "2026-12-18T19:20:11.508Z",
   "message": "pedido concluído",
   "level": "INFO",
   "service_name": "pedidos",
+  "event": "pedido_concluido",
+  "pedido_id": "3e822ba4-99b0-4e2a-8a5f-f79718a277d9",
+  "duracao_ms": 2105,
   "trace_id": "1f238c874868a3e0765950c9919231b7",
   "span_id": "0507bbf983f7848f"
 }
 ```
 
-O `trace_id` no log permite pular do evento para a árvore. O caminho inverso
-também funciona: o trace mostra o span e o deep link leva aos logs do mesmo
-intervalo. O laboratório normaliza `service_name` e `severity_text` no Fluent
-Bit para que cada stack mantenha seu formato nativo.
+### Textual versus estruturado
+
+| Aspecto | Log textual | Log estruturado |
+| --- | --- | --- |
+| Leitura humana | fácil no terminal | boa com visualizador/JSON |
+| Busca e filtro | depende de regex e formato | campos indexáveis (`level`, `service_name`, `event`) |
+| Agregação e alerta | frágil; muda a frase e quebra a query | estável; agrupa por campo e cria alertas |
+| Correlação com trace | precisa embutir e extrair texto | `trace_id` e `span_id` em campos próprios |
+| Evolução do schema | quebra parsing | campo novo é compatível com consumidores existentes |
+| Custo e retenção | texto maior e ruidoso | permite projetar/compactar campos e controlar retenção |
+
+As vantagens são principalmente operacionais: um log estruturado preserva **contexto semântico** durante toda a jornada — coleta, roteamento, armazenamento, busca, correlação e alerta. O log textual continua útil para mensagens de erro longas e stack traces, mas sozinho não substitui campos consultáveis. O risco do estruturado é jogar tudo em um JSON sem schema: campos inconsistentes, PII, objetos gigantes e alta cardinalidade quebram o valor da estrutura.
+
+### Twelve-Factor App e logs como fluxo de eventos
+
+O capítulo [XI. Logs do Twelve-Factor App](https://12factor.net/logs) define um princípio simples: **trate logs como fluxos de eventos**. A aplicação não deve preocupar-se em rotear ou armazenar seus logs; cada processo escreve seu fluxo de eventos, sem buffer, no `stdout`. Em desenvolvimento, o desenvolvedor olha o fluxo no terminal; em produção, o ambiente de execução captura esse stream, agrega com os demais e encaminha para um ou mais destinos de consulta e arquivamento.
+
+No Docker e no Kubernetes, isso significa: a aplicação escreve JSON no `stdout`/`stderr`; o runtime captura; um agente ou driver encaminha; o backend armazena. O laboratório segue exatamente esse modelo: log JSON no stdout → driver de log → Fluent Bit → Collector. A aplicação não abre arquivo de log nem conhece o destino final.
+
+Essa separação traz vantagens: o mesmo container funciona em qualquer ambiente, o formato de saída fica desacoplado do backend, o coletor pode normalizar campos e a rotação/arquivamento não é responsabilidade do código de negócio.
+
+Esse modelo de **log router** é diferente de emitir logs pelo SDK de logs do OpenTelemetry. Há duas rotas possíveis: **stdout → driver → Fluent Bit → Collector** (a escolhida) e **aplicação → SDK de logs OTel → Collector**. A primeira mantém o log nativo do framework, funciona com containers que não sabem OTel e permite trocar o backend sem tocar no código. A segunda dá semântica OTel, mas acopla a aplicação ao SDK e aumenta o risco de perda. O laboratório usa a primeira e reserva o exporter de logs para evolução.
+
+### Formatos comuns: JSON, GELF e ECS
+
+**JSON por linha (NDJSON)** é o ponto de partida: cada linha é um objeto JSON autocontido, fácil de parsear por qualquer stack. O problema é que JSON sozinho não define **quais** campos existem — cada equipe inventa os seus.
+
+**GELF** (Graylog Extended Log Format) é um formato JSON usado pelo Graylog para enviar eventos via UDP, TCP ou HTTP. Ele define campos obrigatórios como `version`, `host`, `short_message` e `timestamp`, além de `level` e campos customizados com prefixo `_` (por exemplo, `_trace_id`, `_service_name`). É prático quando o destino é Graylog e a origem já fala GELF, mas não é um padrão neutro de fornecedor.
+
+**ECS** (Elastic Common Schema) é um esquema de nomes e tipos de campos usado no ecossistema Elastic. Em vez de escolher nomes ad hoc, o log usa campos padronizados como `service.name`, `log.level`, `event.*`, `error.*`, `trace.id`, `span.id`, `host.*` e `http.*`. A vantagem é interoperabilidade: o mesmo evento é interpretado por busca, APM e segurança sem mapeamento artesanal.
+
+**Semantic conventions do OpenTelemetry** cumprem papel parecido no mundo vendor-neutral: definem atributos como `service.name`, `http.request.method`, `db.system`, `kong.route` e nomes de recursos. Na prática, escolha um schema e normalize no roteador/collector; misturar formatos sem contrato gera o pior dos dois mundos — JSON difícil de consultar.
+
+### Correlação entre logs, traces e métricas
+
+O `trace_id` no log permite sair do evento específico e pular para a árvore do trace. O caminho inverso também funciona: o trace mostra o span lento e o deep link leva aos logs do mesmo intervalo e serviço. Normalizar `service_name`, `severity_text` e `trace_id` no Fluent Bit/collector permite que cada stack mantenha seu formato nativo de log sem quebrar a investigação.
+
+Correlação boa exige três coisas: **contexto propagado** (W3C `traceparent`), **campos estáveis** nos logs (`trace_id`, `span_id`, `service_name`) e **convenção de nomes** para que métricas, traces e logs falem do mesmo recurso. Sem isso, cada sinal vira uma ilha.
 
 ## Golden Signals e RED
 
-Os **Golden Signals** de um serviço são latência, tráfego, erros e saturação.
-Para APIs, a versão **RED** é mais direta:
+Os **Golden Signals** de um serviço são latência, tráfego, erros e saturação. Para APIs, a versão **RED** é mais direta:
 
 - **Rate**: requisições por segundo;
 - **Errors**: proporção de respostas com erro;
 - **Duration**: distribuição de latência, não só a média.
 
-O dashboard Golden Signals usa spans e logs para mostrar taxa, latência e erros.
-Saturação de CPU/memória não é coletada nesta versão; o limite é explícito.
+O dashboard Golden Signals usa spans e logs para mostrar taxa, latência e erros. Saturação de CPU/memória não é coletada nesta versão; o limite é explícito.
+
+## APM, RUM e Synthetic Monitoring
+
+Essas três abordagens olham para a performance de ângulos diferentes e se complementam:
+
+| Abordagem | O que mede | Onde atua | Melhor uso | Limitação |
+| --- | --- | --- | --- | --- |
+| **APM** (Application Performance Monitoring) | transações, traces, erros, tempo de banco e de dependências de uma aplicação | backend e serviços instrumentados | diagnosticar lentidão e erro em uma aplicação, correlacionar transações | costuma ser focado no servidor/aplicação e não na experiência real do browser |
+| **RUM** (Real User Monitoring) | a experiência de usuários reais no navegador ou app | frontend, dispositivo e rede do usuário | entender Core Web Vitals, impacto geográfico, dispositivos e jornadas reais | alto volume, privacidade e dependência de dados do cliente |
+| **Synthetic Monitoring** | uma jornada simulada em ambiente controlado | script externo, de várias regiões, navegador ou HTTP | uptime, disponibilidade, regressões de performance e smoke tests contínuos | não representa a diversidade de usuários, redes e dispositivos reais |
+
+**APM** é uma categoria de prática e de ferramenta focada em monitorar o desempenho de aplicações — transações, throughput, latência, erros e dependências. Muitas ferramentas APM usam agentes e tracing; observabilidade é um conceito mais amplo, que inclui também logs, métricas, profiles e capacidade de investigar perguntas novas.
+
+**RUM** mede o que aconteceu com usuários reais: carregamento da página, interação, erros de JavaScript, dispositivo, navegador, rede e distribuição geográfica. É a fonte para saber se o problema está no servidor ou na experiência do cliente.
+
+**Synthetic Monitoring** executa um script que simula o caminho de um usuário — por exemplo, abrir a home, fazer login e chamar `/pedidos` — em ambiente controlado, periodicamente e de regiões diferentes. É excelente para detectar indisponibilidade e regressão antes do usuário reclamar, mas não reflete toda a cauda longa de usuários reais. MDN resume bem a diferença: RUM é melhor para tendências de longo prazo e experiência real; synthetic é melhor para regressão e detecção rápida em ambiente controlado.
+
+Na prática, uma operação madura combina os três: APM e tracing no backend, RUM no frontend e synthetic de fora para dentro. No laboratório, o foco é APM/tracing, logs e métricas do backend; RUM e synthetic ficam como evolução e conceito.
+
+## Plataformas de observabilidade
+
+OpenTelemetry padroniza a geração e o transporte dos sinais; a **plataforma** é onde eles são armazenados, consultados, correlacionados e alertados. As opções se dividem em SaaS gerenciado, serviços nativos de cloud e stacks open source (self-hosted ou gerenciadas). Nenhuma é gratuita em todos os eixos: você paga com licença, com operação ou com consumo.
+
+| Plataforma | Modelo | Pontos fortes | Pontos de atenção |
+| --- | --- | --- | --- |
+| **Datadog** | SaaS | APM, logs, métricas, RUM, synthetic, dashboards, alertas e integrações amplas | custo por volume/host e pricing complexo; dados ficam no provedor |
+| **New Relic** | SaaS | APM full-stack, OpenTelemetry e correlação entre serviços | custo e governança de dados; cardinalidade de métricas |
+| **Dynatrace** | SaaS/gerenciado | APM com descoberta de topologia, automação e análise de causalidade | custo e dependência do agente/plataforma |
+| **Elastic Observability** | open source + gerenciado | busca forte em logs, ECS, APM e Kibana; flexível para self-hosted | operar Elasticsearch/OpenSearch exige recursos e experiência |
+| **Splunk Observability Cloud** | SaaS | escala enterprise, logs/SIEM e APM integrados | custo e complexidade de contrato |
+| **AWS CloudWatch + X-Ray + Application Signals** | cloud AWS | logs, métricas, traces, alarmes e integração com IAM; suporta OTel/ADOT | multi-cloud exige correlação com outros provedores; custo de ingestão/consulta |
+| **Azure Monitor + Application Insights + Managed Grafana** | cloud Azure | APM com Application Insights, Log Analytics/KQL, alertas e integração Azure | custos de Log Analytics e dependência do ecossistema Azure |
+| **Google Cloud Observability** | cloud GCP | Cloud Logging, Monitoring, Trace e Profiler integrados, com SLOs nativos | custos de ingestão/retenção e foco no ecossistema GCP |
+| **OpenObserve** | open source | leve, logs/métricas/traces, OTLP, retenção em S3/object storage e UI completa | comunidade/ecossistema menor; HA/RBAC dependem da edição e operação |
+| **SigNoz** | open source | OTel-native, APM/traces/métricas/logs, apoiado em ClickHouse, dashboards e alertas | exige operar ClickHouse/Collector e dimensionar storage |
+| **Grafana LGTM/PLG** (Grafana, Prometheus/Mimir, Loki, Tempo, Alloy) | open source | ecossistema maduro, PromQL/LogQL/TraceQL, dashboards e neutralidade de fornecedor | são várias peças para operar; correlação exige configuração e disciplina |
+| **Jaeger + Prometheus** | open source | tracing distribuído e métricas consagrados, ampla adoção | não formam uma suíte única de logs/APM; integração é por composição |
+
+Além dessas, provedores de nuvem oferecem serviços gerenciados de Prometheus/Grafana (por exemplo, Amazon Managed Service for Prometheus e Azure Managed Grafana) e distribuições de OpenTelemetry, o que permite combinar OTel + backend gerenciado sem trocar a instrumentação.
+
+### Como escolher
+
+- **OpenTelemetry primeiro.** Se a aplicação emite OTLP e usa semantic conventions, o backend fica intercambiável; evite SDK/agente proprietário como única fonte de verdade.
+- **Onde os dados ficam e quem acessa.** Residência, LGPD/GDPR, retenção, RBAC, auditoria, mascaramento de PII e separação por tenant pesam mais que a lista de features em ambientes regulados.
+- **Custo total.** Avalie ingestão, armazenamento, cardinalidade de métricas, retenção, consultas e egresso. SaaS cobra por consumo; self-hosted cobra em pessoas, máquinas e plantão. Object storage e sampling ajudam a controlar o custo.
+- **Esforço de operação.** Prometheus/Loki/Tempo/ClickHouse/Elasticsearch self-hosted dão controle, mas exigem HA, backup, upgrade e capacidade; SaaS reduz operação, mas cria dependência de contrato e conectividade.
+- **Cobertura do problema.** Um backend pode ser excelente em logs e fraco em APM/RUM/synthetic, ou o contrário. Liste os sinais e fluxos que o time precisa investigar antes de comparar preços.
+- **Caminho de saída.** Collector + OTLP + schema aberto reduzem lock-in; formatos e APIs proprietárias dificultam a migração.
+
+O laboratório usa OpenObserve local porque cabe em um host pequeno, aceita OTLP e fluent forward e guarda dados em volume local com retenção curta. Como a instrumentação é OpenTelemetry, trocar o backend por SigNoz, Grafana LGTM, CloudWatch, Azure Monitor ou Datadog não exige reinstrumentar os serviços — só redirecionar o Collector e adaptar dashboards e alertas.
 
 ## Amostragem
 
@@ -98,9 +296,7 @@ Amostragem reduz custo. As opções mais comuns:
 | Tail sampling | decide no collector, olhando o trace completo | exige collector com buffer |
 | Always-on | 100% no laboratório | custo alto em produção |
 
-O laboratório usa **100%** para que a aula sempre encontre o trace. Em produção,
-a recomendação é começar com uma fração e usar tail sampling para manter erros
-e latência alta. A decisão não é só técnica: entra no FinOps.
+O laboratório usa **100%** para que a aula sempre encontre o trace. Em produção, a recomendação é começar com uma fração e usar tail sampling para manter erros e latência alta. A decisão não é só técnica: entra no FinOps.
 
 ## Collector: receiver, processor, exporter
 
@@ -116,25 +312,45 @@ No laboratório:
 - **processors**: `memory_limiter` e `batch`;
 - **exporter**: OTLP HTTP para o OpenObserve.
 
-O padrão **gateway** concentra a saída e simplifica credenciais. O padrão
-**agent** coloca um collector por nó/host e reduz tráfego entre zonas. A Live 3
-usa gateway; a evolução é documentada no [avançado](/observabilidade/avancado).
-
-## Log router não é SDK de logs
-
-Há duas rotas possíveis para logs:
-
-1. **stdout → driver → Fluent Bit → Collector** (escolhida);
-2. aplicação → SDK de logs OTel → Collector.
-
-A primeira mantém o log nativo do framework, funciona com containers que não
-sabem OTel e permite trocar o backend sem tocar no código. A segunda dá
-semântica OTel, mas acopla a aplicação ao SDK e aumenta o risco de perda. O
-laboratório usa a primeira e reserva o exporter de logs para evolução.
+O padrão **gateway** concentra a saída e simplifica credenciais. O padrão **agent** coloca um collector por nó/host e reduz tráfego entre zonas. A Live 3 usa gateway; a evolução é documentada no [avançado](/observabilidade/avancado).
 
 ## O que é observabilidade de verdade
 
-Ter dashboard não é ter observabilidade. Observabilidade é conseguir responder
-perguntas novas com os dados disponíveis, sem deploy. No laboratório, a
-pergunta nova é: **"por que este checkout demorou 2 segundos?"** A resposta
-existe porque há trace, log correlacionado e span de dependência.
+Ter dashboard não é ter observabilidade. Observabilidade é conseguir responder perguntas novas com os dados disponíveis, sem deploy. No laboratório, a pergunta nova é: **“por que este checkout demorou 2 segundos?”** A resposta existe porque há trace, log correlacionado, métrica de tendência e span de dependência — e, quando o problema é de recurso no código, o profile ajuda a descer até a função.
+
+## Referências
+
+- [OpenTelemetry — Observability Primer](https://opentelemetry.io/docs/concepts/observability-primer/)
+- [OpenTelemetry — What is OpenTelemetry?](https://opentelemetry.io/docs/what-is-opentelemetry/)
+- [OpenTelemetry — Signals](https://opentelemetry.io/docs/concepts/signals/)
+- [OpenTelemetry — Traces](https://opentelemetry.io/docs/concepts/signals/traces/)
+- [OpenTelemetry — Metrics](https://opentelemetry.io/docs/concepts/signals/metrics/)
+- [OpenTelemetry — Logs](https://opentelemetry.io/docs/concepts/signals/logs/)
+- [OpenTelemetry — Baggage](https://opentelemetry.io/docs/concepts/signals/baggage/)
+- [OpenTelemetry — Profiles](https://opentelemetry.io/docs/concepts/signals/profiles/)
+- [OpenTelemetry — Instrumentation](https://opentelemetry.io/docs/concepts/instrumentation/)
+- [OpenTelemetry — Context Propagation](https://opentelemetry.io/docs/concepts/context-propagation/)
+- [OpenTelemetry — Semantic Conventions](https://opentelemetry.io/docs/specs/semconv/)
+- [The Twelve-Factor App — XI. Logs](https://12factor.net/logs)
+- [MDN — Performance Monitoring: RUM vs. synthetic monitoring](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Rum-vs-Synthetic)
+- [Graylog — GELF](https://go2docs.graylog.org/current/getting_in_log_data/gelf.html)
+- [Elastic — Elastic Common Schema (ECS)](https://www.elastic.co/guide/en/ecs/current/index.html)
+- [Datadog — Documentação](https://docs.datadoghq.com/)
+- [New Relic — Documentação](https://docs.newrelic.com/)
+- [Dynatrace — Documentação](https://docs.dynatrace.com/docs)
+- [Elastic Observability](https://www.elastic.co/observability)
+- [Splunk Observability Cloud](https://docs.splunk.com/Observability)
+- [AWS — Amazon CloudWatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html)
+- [AWS — X-Ray](https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html)
+- [AWS — OpenTelemetry (ADOT)](https://aws.amazon.com/otel/)
+- [Microsoft Azure — Azure Monitor](https://learn.microsoft.com/en-us/azure/azure-monitor/overview)
+- [Microsoft Azure — Application Insights](https://learn.microsoft.com/en-us/azure/azure-monitor/app/app-insights-overview)
+- [Google Cloud — Observability](https://cloud.google.com/products/operations)
+- [Google Cloud — Cloud Trace](https://cloud.google.com/trace/docs)
+- [Google Cloud — Cloud Profiler](https://cloud.google.com/profiler/docs)
+- [OpenObserve — Documentação](https://openobserve.ai/docs/)
+- [SigNoz — Documentação](https://signoz.io/docs/)
+- [Grafana — Documentação](https://grafana.com/docs/)
+- [Prometheus — Overview](https://prometheus.io/docs/introduction/overview/)
+- [Jaeger — Documentação](https://www.jaegertracing.io/docs/)
+- [OpenSearch — Observing your data](https://opensearch.org/docs/latest/observing-your-data/index/)

@@ -17,7 +17,14 @@ export class TraceConsoleLogger extends ConsoleLogger {
     const span = trace.getActiveSpan();
     if (!span) return params;
     const { traceId, spanId } = span.spanContext();
-    return [...params, { trace_id: traceId, span_id: spanId }];
+    const traceFields = { trace_id: traceId, span_id: spanId };
+    // O Logger do Nest acrescenta o contexto como último parâmetro string.
+    // Mantemos o contexto no fim para o ConsoleLogger não tratá-lo como
+    // mensagem separada e duplicar o log em JSON.
+    if (typeof params[params.length - 1] === 'string') {
+      return [...params.slice(0, -1), traceFields, params[params.length - 1]];
+    }
+    return [...params, traceFields];
   }
 
   log(message: any, ...optionalParams: any[]): void {

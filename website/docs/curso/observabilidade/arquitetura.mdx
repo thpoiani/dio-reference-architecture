@@ -34,6 +34,11 @@ flowchart TB
     PED[pedidos]
     KONG[kong]
   end
+  subgraph DADOS["dados-pedidos"]
+    COL
+    PED
+    MY[(MySQL)]
+  end
   subgraph PONTE["ponte-pagamentos"]
     COL
     PAG[pagamentos]
@@ -47,6 +52,7 @@ flowchart TB
   PED -. OTLP .-> COL
   KONG -. OTLP .-> COL
   PAG -. OTLP .-> COL
+  COL -. mysql metrics .-> MY
   CAT -. stdout .-> FB
   PED -. stdout .-> FB
   KONG -. stdout .-> FB
@@ -62,16 +68,21 @@ conforme o [ADR-0026](https://github.com/thpoiani/dio-reference-architecture/blo
 | Componente | Redes | Por quê |
 | --- | --- | --- |
 | `openobserve` | `admin`, `interna` | UI no loopback; coleta na rede interna |
-| `otel-collector` | `interna`, `ponte-pagamentos` | recebe apps e pagamentos |
+| `otel-collector` | `interna`, `ponte-pagamentos`, `dados-pedidos` | recebe apps/pagamentos e lê métricas/DBM do MySQL |
 | `fluent-bit` | `admin`, `interna` | recebe o driver via host e entrega ao collector |
 | `caddy` | `publica`, `interna` | borda e OTLP |
 | `kong` | `interna` | gateway e OTLP |
 | `pedidos` | `interna`, `dados-pedidos`, `ponte-pagamentos` | domínio e OTLP |
 | `pagamentos` | `ponte-pagamentos`, `cde` | domínio, CDE e OTLP |
+| `mysql-atividade-dbm` | `dados-pedidos` | mantém activity sample ativa para o DBM do OpenObserve |
 | `catalogo` | `interna`, `dados-catalogo` | domínio e OTLP |
 
 O collector em `ponte-pagamentos` é o que permite receber traces de pagamentos
 sem dar ao OpenObserve acesso à CDE. A UI não enxerga a CDE; recebe telemetria.
+Ele também entra em `dados-pedidos` para ler métricas e eventos de Database
+Monitoring do MySQL com o usuário somente leitura `otel`; o banco continua sem
+porta publicada no host e o `mysql-atividade-dbm` só gera uma sessão ativa no
+schema `pedidos` para o gráfico de load.
 
 ## Portas
 

@@ -13,6 +13,7 @@ const redirects = {
   'especificacoes/pedidos': 'fundamentos/especificacoes/pedidos',
   'especificacoes/pagamentos': 'fundamentos/especificacoes/pagamentos',
   glossario: 'fundamentos/glossario',
+  'observabilidade/borda-e-dependencias': 'observabilidade/instrumentacao',
 };
 
 module.exports = function legacyRedirects(context) {

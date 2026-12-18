@@ -1,0 +1,56 @@
+name: dio-live03
+
+# Live 03 — stack único de observabilidade.
+# Sobe borda, domínio, mensageria/projeção e o plano de observabilidade
+# (OpenObserve, Collector, Fluent Bit, Kafka, simulador contínuo) no mesmo
+# projeto e nas mesmas redes.
+#
+#   docker compose -f compose.live03.observability.yaml \
+#     --profile core --profile observability up -d
+#
+# O simulador-observabilidade gera fluxos contínuos pela borda; os logs e
+# traces aparecem no OpenObserve em http://127.0.0.1:8091.
+#
+# Requer Docker Compose com suporte a !override (2.24+).
+
+include:
+  # O override vem primeiro para que o driver fluentd e OTEL_SDK_DISABLED=false
+  # prevaleçam sobre o ambiente base dos serviços incluídos depois.
+  - path: compose.observability.yaml
+  - path: platform/borda/compose.yaml
+  - path: platform/compose.yaml
+  - path: platform/mensageria/compose.yaml
+  - path: platform/observability/compose.yaml
+  - path: services/catalogo/compose.yaml
+  - path: services/pedidos/compose.yaml
+  - path: services/pagamentos/compose.yaml
+
+networks:
+  publica:
+    name: dio-publica
+  interna:
+    name: dio-interna
+    internal: true
+  dados-catalogo:
+    name: dio-dados-catalogo
+    internal: true
+  dados-pedidos:
+    name: dio-dados-pedidos
+    internal: true
+  ponte-pagamentos:
+    name: dio-ponte-pagamentos
+    internal: true
+  cde:
+    name: dio-cde
+    internal: true
+  admin:
+    name: dio-admin
+
+services:
+  # O checkout completo passa pela projeção local de produtos. Na Live 03
+  # esses dois serviços entram junto do profile observability para o simulador
+  # conseguir concluir pedidos e gerar spans de pagamentos/provedor.
+  backfill-produtos:
+    profiles: !override [observability, mensageria, simulacao, verificacao]
+  pedidos-projecao:
+    profiles: !override [observability, mensageria, verificacao, simulacao]

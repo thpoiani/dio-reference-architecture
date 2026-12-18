@@ -30,7 +30,14 @@ public class ConsumidorEventosProduto {
           .flatMap(
               (atualizacao) ->
                   aplicador.aplicar(repositorio.buscar(atualizacao.produtoId()), atualizacao))
-          .ifPresent(repositorio::salvar);
+          .ifPresent(
+              produto -> {
+                repositorio.salvar(produto);
+                LOG.info(
+                    "produto.projetado produtoId={} disponivel={}",
+                    produto.produtoId(),
+                    produto.disponivel());
+              });
     } catch (RuntimeException ex) {
       LOG.warn("Falha ao aplicar fato de produto na projeção", ex);
     }
